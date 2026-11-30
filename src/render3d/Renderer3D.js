@@ -629,9 +629,9 @@ export class Renderer3D {
         v.lid.rotation.x = -k * 1.9;
       }
       if (v.spin) { v.spin.rotation.y = time * 2.2; v.spin.position.y = (v.def.kind === 'drive' ? 30 : 28) + Math.sin(time * 3) * 2; }
-      if (v.door) { // D150: swings open (0.35 s), stays, closes behind (0.5 s); the gold — brighter on the way the marker leads
+      if (v.door) { // D150: swings open (0.35 s), stays, closes behind (D152, user: faster — 1.5 s open, shut in 0.18 s); the gold — brighter on the way the marker leads
         const t0 = run.doorOpen ? run.doorOpen.get(v.def.stairs) : undefined, age = t0 === undefined ? Infinity : time - t0;
-        let k = age < 0 ? 0 : age < 0.35 ? age / 0.35 : age < 2.4 ? 1 : age < 2.9 ? 1 - (age - 2.4) / 0.5 : 0;
+        let k = age < 0 ? 0 : age < 0.35 ? age / 0.35 : age < 1.5 ? 1 : age < 1.68 ? 1 - (age - 1.5) / 0.18 : 0;
         k = k * k * (3 - 2 * k);
         v.door.hinge.rotation.y = -k * 1.65;
         v.door.gap.visible = k > 0.01; // (the dark doorway only while it stands open)

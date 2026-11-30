@@ -94,8 +94,6 @@ const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, x: s.
 
 /** D151: the frame round a stairs door (on its wall's face, at the door's level). */
 const doorFrame = (s) => { const type = s.door.view === 'mf_alley_door' ? 'mf_frame_roof' : 'mf_frame_stair'; return { type, x: s.door.x, y: s.door.y - 0.75 + 2.7, elev: s.door.elev, h: PROP_TYPES[type].h, rot: FACE_S }; };
-/** D151: the frame round a doorway of a wall running east-west (its south face — the one the camera sees). */
-const gapFrame = (P, type, x0, x1, wallY) => ({ type, x: P.X((x0 + x1) / 2), y: P.Y(wallY) + T2 + 2.3, w: P.X(x1) - P.X(x0) + 7.5, h: PROP_TYPES[type].h, rot: FACE_S });
 /** D151: a stair zone's flight drawn from the user's pictures (`flight` — its type), rising as its steps do. */
 function flightOf(z) {
   const [x0, y0, x1, y1] = z.rect, s = z.steps;
@@ -227,10 +225,9 @@ export const FLAT = {
   shelters: [R.r(567, 157, 713, 293), R.r(446, 238, 494, 282)],
 
   props: [
-    // D151: the frames of the stairs' doors and of the doorways the camera faces (A: the flat's door; B: the middle
-    // flat's; C: the side door to the alley)
-    ...STAIRS.map(doorFrame), gapFrame(A, 'mf_frame_interior', 126, 178, 135), gapFrame(B, 'mf_frame_stair', 131, 183, 220),
-    gapFrame(C, 'mf_frame_roof', 202, 254, 126),
+    // D151: the frames of the stairs' doors (D152, user: the frames stretched over the flats' wide doorways stood in the
+    // rooms like gates — gone; the doorways keep their open leaves)
+    ...STAIRS.map(doorFrame),
     // ======================= A — the 4th floor (L02-1, left) =======================
     // the bathroom: toilet, basin, bidet on the west wall; the bath on the north wall (D151: the stash behind its tiled
     // panel — taken, the panel lies on the floor by it and the bath shows its open side)

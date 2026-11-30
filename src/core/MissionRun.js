@@ -20,7 +20,7 @@ import { TutorialDirector } from '../systems/TutorialDirector.js';
 import { MissionTakedown } from '../systems/MissionTakedown.js';
 import { HUMAN_TYPES } from '../data/humans.js';
 import { CAPS } from '../data/balance.js';
-import { FACING, INTERACT, COVER, TRANSIT, muzzleOf, barrelOffsetAngle } from '../data/player.js';
+import { FACING, INTERACT, COVER, TRANSIT, FOLLOW, muzzleOf, barrelOffsetAngle } from '../data/player.js';
 
 const AIM = { x: 0, y: 0 };
 const BODY_FADE = 30; // s a dead body stays (presentation; bodies never block anything)
@@ -54,6 +54,7 @@ export class MissionRun {
     this.restartPoint = null;   // D141: a story level's restart point (MissionTasks: the current objective's start)
     this.transit = null;        // D150: going through a stairs door — { s, t0, moved } (the fade; the hero walks in / out)
     this.doorOpen = new Map();  // D150: a stairs door's id → the game time it opened (the renderer swings its leaf)
+    this.follow = null;         // D152: the enemies coming after him through a door (FOLLOW)
     this.lastTime = 0;
 
     this.levelWorld = new LevelWorld(level);
@@ -508,7 +509,46 @@ export class MissionRun {
     this.cancelGrenadeAim();
     this.interactTarget = null;
     this.events.emit('stairsUse', s.id);
+    this._queueFollowers(s, time); // D152
     return true;
+  }
+
+  /** D152: the enemies of his floor who know of him — they will come after him through the other door (FOLLOW). */
+  _queueFollowers(s, time) {
+    const lw = this.levelWorld, areaOf = (x, y) => { const id = lw.zoneAt(x, y), z = id && lw._zone(id); return z ? z.area || null : null; };
+    const knows = (e) => e.ai.mode === 'combat' || e.ai.mode === 'alert' || e.ai.mode === 'search';
+    const d = (e) => Math.hypot(e.x - s.door.x, e.y - s.door.y);
+    const list = this.enemies.filter((e) => e.alive && !e.type.unarmed && !e.captured && !e.dummy && knows(e) && areaOf(e.x, e.y) === s.area)
+      .sort((a, b) => d(a) - d(b)).slice(0, FOLLOW.max);
+    const arrive = TRANSIT.out + TRANSIT.hold + TRANSIT.in;
+    this.follow = list.length ? { to: s.to, queue: list, came: [], next: time + arrive + this.rng.range(FOLLOW.first[0], FOLLOW.first[1]), opened: false } : null;
+  }
+
+  /** D152: the next one comes through the door (it swings open a moment before) — while fewer than maxIn of them stand. */
+  _followUpdate(time) {
+    const f = this.follow;
+    f.came = f.came.filter((e) => e.alive && !e.captured);
+    f.queue = f.queue.filter((e) => e.alive && !e.captured);
+    if (!f.queue.length) { if (!f.came.length) this.follow = null; return; }
+    if (f.came.length >= FOLLOW.maxIn) { f.next = Math.max(f.next, time + FOLLOW.after); f.opened = false; return; }
+    const q = this.level.stairs.find((o) => o.id === f.to);
+    if (!q) { this.follow = null; return; }
+    if (!f.opened && time >= f.next - FOLLOW.doorLead) { f.opened = true; this.openDoor(q.id, time); }
+    if (time < f.next) return;
+    const e = f.queue.shift();
+    this._bringThrough(e, q, time);
+    f.came.push(e);
+    const pair = f.came.length < FOLLOW.maxIn && f.queue.length > 0 && this.rng.next() < FOLLOW.pair;
+    f.next = time + (pair ? FOLLOW.pairGap : this.rng.range(FOLLOW.gap[0], FOLLOW.gap[1]));
+    f.opened = pair; // (a second right behind: the door still open)
+  }
+
+  /** D152: one of them steps out of the door `q` — hunting the hero on this floor (his post here now). */
+  _bringThrough(e, q, time) {
+    const [x, y, a] = q.out, p = this.player, ai = e.ai;
+    e.x = e.prevX = x; e.y = e.prevY = y; e.vx = 0; e.vy = 0; e.faceAngle = a;
+    ai.post = { x, y, angle: a }; ai.patrol = null;
+    ai.mode = 'alert'; ai.aware = true; ai.lastSeenX = p.x; ai.lastSeenY = p.y; ai.reactAt = time + 0.3; ai.routeGoalX = NaN;
   }
 
   /** D150: a stairs door swings open now (the hero / the enemies through it). */
@@ -643,6 +683,7 @@ export class MissionRun {
     if (this.mode && this.mode.preUpdate) this.mode.preUpdate(input, dt, time); // D85: stance, takedown, copy (stealth)
     this.controller.update(p, input, dt, time);
     this._transitStep(time); // D150
+    if (this.follow) this._followUpdate(time); // D152
     p.regenerate(dt, time); // D128: the wounds heal once he takes no damage for a while (no medkits)
 
     if (input.consumePressed('switchWeapon')) this.switchWeapon();

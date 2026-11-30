@@ -142,3 +142,11 @@ export const INTERACT = {
 
 /** D150: through a stairs door (core/MissionRun.js useStairs) — s of the fade to black, the black, the fade back; the walk's pace. */
 export const TRANSIT = { out: 0.42, hold: 0.12, in: 0.55, walk: 0.55 };
+/**
+ * D152 (user: the hero leaving through a door in a fight — they come after him, one, sometimes two, with a pause; never
+ * more than two through at once — the next waits till one of them is down): the enemies of his floor who know of him
+ * (combat / alert / search), nearest the door first, at most `max`; the first `first` s after his arrival, the next
+ * `gap` s after, with `pair` chance a second right behind (`pairGap` s); `maxIn` alive through the door at once, a
+ * pause `after` s once one of them falls.
+ */
+export const FOLLOW = { max: 4, first: [1.2, 2.2], gap: [1.8, 3.2], pair: 0.3, pairGap: 0.7, maxIn: 2, after: 1.5, doorLead: 0.45 };
