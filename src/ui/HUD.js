@@ -38,7 +38,7 @@ export class HUD {
     this.game = game;
     const $ = (id) => document.getElementById(id);
     this.el = {
-      blood: $('bloodFrame'), ammo: $('hudAmmo'), mag: $('hudMag'), weaponName: $('hudWeaponName'),
+      blood: $('bloodFrame'), stairFade: $('stairFade'), ammo: $('hudAmmo'), mag: $('hudMag'), weaponName: $('hudWeaponName'),
       gun: $('hudGun'), weapon: $('hudWeapon'), reloadFill: $('hudReloadFill'), slots: $('hudSlots'),
       objKicker: $('hudObjKicker'), objText: $('hudObjText'), objective: $('hudObjective'), levelName: $('hudLevelName'),
       items: $('hudItems'),
@@ -174,7 +174,7 @@ export class HUD {
   /** "E · OPEN" above the crate in reach (a button: tap opens it). */
   _crateLabel(run, running) {
     const c = this.cache, el = this.el.crate, r3 = this.game.renderer3d, it = run.interactTarget;
-    let on = running && !!it && !!r3 && it.def.kind !== 'search'; // (D141: a search spot has its own label — _stealthHud)
+    let on = running && !!it && !!r3 && it.def.kind !== 'search' && it.def.kind !== 'door'; // (D141: a search spot has its own label — _stealthHud; D150: a door too)
     if (on) {
       r3.projectToScreen(it.def.x, it.def.y, 40, PT);
       on = !this._underHud(el, PT.x, PT.y, -1);
@@ -206,6 +206,7 @@ export class HUD {
     if (running && m.takedownTarget && !this.game.touchMode) { key = m.takedownTarget.capture ? 'capture' : 'takedown'; x = r3._lx(m.takedownTarget); y = r3._ly(m.takedownTarget); } // (D148: the dispatcher — taken alive)
     else if (running && it && it.def.kind === 'terminal') { key = m.copying ? `copy:${Math.floor(run.copyProgress * 100)}` : 'copy'; x = it.def.x; y = it.def.y; h = 40; }
     else if (running && it && it.def.kind === 'activate') { key = 'activate'; x = it.def.x; y = it.def.y; h = 44; } // D143: "E · START"
+    else if (running && it && it.def.kind === 'door') { key = 'door'; x = it.def.x; y = it.def.y; h = (it.def.elev || 0) + 68; } // D150: "E · GO DOWN"
     else if (running && it && (it.def.kind === 'search' || it.def.kind === 'inspect')) { // D141: "E · SEARCH" / "SEARCHING 60%" over the spot (D148: "E · EXAMINE")
       const s = m.searching, ins = it.def.kind === 'inspect';
       key = s && s.pk === it ? `${ins ? 'inspecting' : 'searching'}:${Math.floor(s.progress * 100)}` : ins ? 'inspect' : 'search'; x = it.def.x; y = it.def.y; h = (it.def.h || 48) + 10;
@@ -225,6 +226,7 @@ export class HUD {
       else if (key.startsWith('inspecting:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.inspecting', { p: key.slice(11) }); }
       else if (key === 'search') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.search'); }
       else if (key === 'activate') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T((it && it.def.label) || 'hud.activate'); } // (D146: the alarm panel's own words)
+      else if (key === 'door') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T((it && it.def.label) || 'hud.goUp'); }
       else if (key.startsWith('searching:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.searching', { p: key.slice(10) }); }
       else if (key.startsWith('note:')) { el.ctxKey.textContent = ''; el.ctxText.textContent = T(key === 'note:found' ? 'hud.searchFound' : 'hud.searchEmpty'); }
       else if (key) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = m.copying ? T('hud.copying', { p: Math.floor(run.copyProgress * 100) }) : T('hud.copy'); }
@@ -524,6 +526,9 @@ export class HUD {
     const btnKey = offer || '';
     if (btnKey !== c.coverBtn && el.coverBtn) { c.coverBtn = btnKey; el.coverBtn.classList.toggle('on', !!offer); el.coverBtn.classList.toggle('active', offer === 'leave'); }
     this._coverLabel(run, offer === 'take' && !this.game.touchMode && !run.interactTarget);
+    // D150: through a stairs door — the screen's black follows the run's fade (smooth out and in)
+    const fd = running || run.transit ? Math.round((run.transitFade || 0) * 100) : 0;
+    if (fd !== c.fade && el.stairFade) { c.fade = fd; el.stairFade.style.opacity = String(fd / 100); }
     // D149: sneaking — the touch button lit, the "C · SNEAKING" tag on the HUD plate
     const sneak = running && run.modeId === 'mission' && !!run.player.sneak;
     if (sneak !== c.sneak) { c.sneak = sneak; if (el.sneakBtn) el.sneakBtn.classList.toggle('active', sneak); if (el.sneak) el.sneak.classList.toggle('on', sneak); }

@@ -50,6 +50,7 @@ export class Human {
     this.capture = !!spawn.capture;
     this.captured = false;
     this.fleeTo = spawn.flee || null;
+    this.castFace = Number.isFinite(spawn.castFace) ? spawn.castFace : NaN; // D150: where he looks casting off (his boat)
     this.wakeOn = spawn.wakeOn || null;
     this.active = !spawn.wakeOn;
     this.noFade = !!spawn.noFade || !!spawn.dead;

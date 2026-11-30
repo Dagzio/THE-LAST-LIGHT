@@ -272,8 +272,8 @@ export const PROP_MODELS = {
   mt_container_blue: { view: 'container_blue', atlas: 'marseille_l03', box: true },
   mt_container_green: { view: 'container_green', atlas: 'marseille_l03', box: true },
   mt_container_rust: { view: 'container_green_red_roof', atlas: 'marseille_l03', box: true },
-  mt_container_open_side: { view: 'container_side_open', atlas: 'marseille_l03', box: true },
-  mt_container_open_end: { view: 'container_end_open', atlas: 'marseille_l03', box: true },
+  mt_container_open_side: { view: 'container_side_open', atlas: 'marseille_l03', build: 'containerOpenSide' }, // D150: real parts
+  mt_container_open_end: { view: 'container_end_open', atlas: 'marseille_l03', build: 'containerOpenEnd' },
   mt_pallet: { view: 'timber_pallet', atlas: 'marseille_l03' },
   mt_crate: { view: 'wood_shipping_crate', atlas: 'marseille_l03' },
   mt_box: { view: 'wood_cargo_box', atlas: 'marseille_l03' },

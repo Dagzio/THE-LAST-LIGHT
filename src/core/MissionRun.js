@@ -20,7 +20,7 @@ import { TutorialDirector } from '../systems/TutorialDirector.js';
 import { MissionTakedown } from '../systems/MissionTakedown.js';
 import { HUMAN_TYPES } from '../data/humans.js';
 import { CAPS } from '../data/balance.js';
-import { FACING, INTERACT, COVER, muzzleOf, barrelOffsetAngle } from '../data/player.js';
+import { FACING, INTERACT, COVER, TRANSIT, muzzleOf, barrelOffsetAngle } from '../data/player.js';
 
 const AIM = { x: 0, y: 0 };
 const BODY_FADE = 30; // s a dead body stays (presentation; bodies never block anything)
@@ -29,6 +29,8 @@ const IDLE_INPUT = {
   getMove(o) { o.x = 0; o.y = 0; return o; }, isDown() { return false; }, consumePressed() { return false; }, peekPressed() { return false; },
   getAimWorld() { return null; }, getLastAimWorld() { return null; }, analogActive() { return false; },
 };
+/** D150: through a stairs door the hero walks on his own (into the door, then out of the other one) — no controls. */
+const TRANSIT_INPUT = { ...IDLE_INPUT, mx: 0, my: 0, getMove(o) { o.x = this.mx; o.y = this.my; return o; } };
 /** D88: slot of a hero gun (0 pistols, 1 SMG, 2 M4A1). */
 const slotOf = (id) => (WEAPONS[id] && WEAPONS[id].gun === 'pistol' ? 0 : Math.max(0, HERO_WEAPONS.indexOf(id)));
 
@@ -50,7 +52,8 @@ export class MissionRun {
     this.victory = false;
     this.liveUntil = -Infinity; // D132: game time until which a finished run still steps (no controls)
     this.restartPoint = null;   // D141: a story level's restart point (MissionTasks: the current objective's start)
-    this.stairsReadyAt = 0;     // D149: a flight of stairs can be taken again from this time (no bounce back)
+    this.transit = null;        // D150: going through a stairs door — { s, t0, moved } (the fade; the hero walks in / out)
+    this.doorOpen = new Map();  // D150: a stairs door's id → the game time it opened (the renderer swings its leaf)
     this.lastTime = 0;
 
     this.levelWorld = new LevelWorld(level);
@@ -340,6 +343,7 @@ export class MissionRun {
   /** Opens the crate in reach (E / the touch button): its item goes to the hero once. */
   interact(time = this.lastTime) {
     const pk = this.interactTarget;
+    if (pk && pk.def.kind === 'door') return this.useStairs(pk.def.stairs, time); // D150: a stairs door (E / the button)
     if (!pk || pk.openedAt >= 0 || this.over || !this.player.alive || pk.def.kind !== 'crate') return false;
     pk.openedAt = time;
     const d = pk.def, count = pk.count || 1; // D85: the survival director fills its crates
@@ -378,7 +382,7 @@ export class MissionRun {
 
   _updatePickups(time) {
     const p = this.player;
-    if (!p.alive) { this.interactTarget = null; return; }
+    if (!p.alive || this.transit) { this.interactTarget = null; return; } // (D150: not while going through a door)
     let best = null, bestD = Infinity;
     for (const pk of this.pickups) {
       if (pk.taken) continue;
@@ -387,7 +391,7 @@ export class MissionRun {
       const d = Math.hypot(p.x - pk.def.x, p.y - pk.def.y);
       if (pk.def.kind === 'crate') {
         if (pk.openedAt < 0 && d <= INTERACT.radius + p.radius && d < bestD) { best = pk; bestD = d; }
-      } else if (pk.def.kind === 'terminal' || pk.def.kind === 'search' || pk.def.kind === 'activate' || pk.def.kind === 'inspect') { // (D148: a scene's spot)
+      } else if (pk.def.kind === 'terminal' || pk.def.kind === 'search' || pk.def.kind === 'activate' || pk.def.kind === 'inspect' || pk.def.kind === 'door') { // (D148: a scene's spot; D150: a stairs door)
         // D85 stealth: the copy is held at the terminal (the stealth director advances it) — not a walk-over pickup;
         // D141: a search spot is held the same way, a computer to start is pressed (MissionTasks). D143 (user: searched
         // through a wall): those only from their own room
@@ -489,25 +493,64 @@ export class MissionRun {
   }
 
   /**
-   * D149 (level 2: the house's floors are drawn apart, joined by their stairs): stepping onto a flight's far end
-   * (level.stairs[].rect) takes the hero to the other floor's flight (`to`: x, y, facing) — a short fade; the enemies
-   * keep to their floor. Not mid-roll, not in a takedown, not again for a moment.
+   * D149 / D150 (user: through the stairs by a door and the interact button, not abruptly): level 2's floors are drawn
+   * apart, joined by their stairs — each flight ends at a door (level.stairs[].door, a 'door' pickup); E / the button at
+   * it: the hero walks into it as the screen fades, comes out of the other floor's door (`to`) as it clears. Invulnerable
+   * meanwhile, no controls; the enemies keep to their floor. Game clock only.
    */
-  _stairs(time) {
-    const S = this.level.stairs, p = this.player;
-    if (!S || this.over || !p.alive || p.dodging || p.takedown || time < this.stairsReadyAt) return;
-    for (const s of S) {
-      const r = s.rect;
-      if (p.x < r[0] || p.x > r[2] || p.y < r[1] || p.y > r[3]) continue;
-      const [x, y, a] = s.to;
+  useStairs(id, time = this.lastTime) {
+    const S = this.level.stairs, s = S && S.find((q) => q.id === id), p = this.player;
+    if (!s || this.transit || this.over || !p.alive || p.dodging || p.takedown) return false;
+    this.transit = { s, t0: time, moved: false };
+    this.openDoor(s.id, time);
+    p.invulnerableUntil = Math.max(p.invulnerableUntil, time + TRANSIT.out + TRANSIT.hold + TRANSIT.in + 0.3);
+    p.cover = null; p.peek = null; p.crouched = false;
+    this.cancelGrenadeAim();
+    this.interactTarget = null;
+    this.events.emit('stairsUse', s.id);
+    return true;
+  }
+
+  /** D150: a stairs door swings open now (the hero / the enemies through it). */
+  openDoor(id, time = this.lastTime) {
+    this.doorOpen.set(id, time);
+    this.events.emit('doorOpen', id);
+  }
+
+  /** D150: the walk through a door — the input it gives the hero now (into the door, then out of the other one). */
+  _transitInput() {
+    const tr = this.transit, p = this.player, I = TRANSIT_INPUT;
+    const st = tr.moved ? tr.arrive : tr.s, d = st.door;
+    if (!tr.moved) { const dx = d.x - p.x, dy = d.y - p.y, L = Math.hypot(dx, dy); const k = L > 12 ? TRANSIT.walk / L : 0; I.mx = dx * k; I.my = dy * k; }
+    else { const a = st.out[2]; I.mx = Math.cos(a) * TRANSIT.walk; I.my = Math.sin(a) * TRANSIT.walk; }
+    return I;
+  }
+
+  /** D150: at the black — on to the other door; the fade done — the controls back. */
+  _transitStep(time) {
+    const tr = this.transit, p = this.player;
+    if (!tr) return;
+    const k = time - tr.t0;
+    if (!tr.moved && k >= TRANSIT.out + TRANSIT.hold) {
+      const q = this.level.stairs.find((o) => o.id === tr.s.to);
+      const [x, y, a] = q.out;
       p.x = p.prevX = x; p.y = p.prevY = y; p.vx = 0; p.vy = 0;
-      if (Number.isFinite(a)) { p.aimAngle = p.bodyAngle = a; p.facingX = Math.cos(a); p.facingY = Math.sin(a); }
-      p.cover = null; p.peek = null; p.crouched = false;
-      this.cancelGrenadeAim();
-      this.stairsReadyAt = time + 0.6;
-      this.events.emit('stairs', s.id);
-      return;
+      p.aimAngle = p.bodyAngle = a; p.facingX = Math.cos(a); p.facingY = Math.sin(a);
+      tr.moved = true; tr.arrive = q;
+      this.openDoor(q.id, time);
+      this.events.emit('stairs', tr.s.id);
     }
+    if (k >= TRANSIT.out + TRANSIT.hold + TRANSIT.in) this.transit = null;
+  }
+
+  /** D150: the screen's black through a door (0 … 1; smooth in and out). */
+  get transitFade() {
+    const tr = this.transit;
+    if (!tr) return 0;
+    const k = this.lastTime - tr.t0, sm = (v) => { v = Math.min(1, Math.max(0, v)); return v * v * (3 - 2 * v); };
+    if (k < TRANSIT.out) return sm(k / TRANSIT.out);
+    if (k < TRANSIT.out + TRANSIT.hold) return 1;
+    return 1 - sm((k - TRANSIT.out - TRANSIT.hold) / TRANSIT.in);
   }
 
   /** D149: a target on another floor — the marker leads to this floor's flight towards it (its `leads`, else `forward`). */
@@ -519,11 +562,12 @@ export class MissionRun {
     if (!here || !there || here === there) return t;
     const s = S.find((q) => q.area === here && q.leads && q.leads.includes(there)) || S.find((q) => q.area === here && q.forward);
     if (!s) return t;
-    out.x = (s.rect[0] + s.rect[2]) / 2; out.y = (s.rect[1] + s.rect[3]) / 2;
+    out.x = s.door.x; out.y = s.door.y; out.door = s.id; // D150: the way on — its door (lit gold; no ring under it)
     return out;
   }
 
   objectiveTarget(out = {}) {
+    out.door = null;
     return this._viaStairs(this._objectiveTarget(out), out);
   }
 
@@ -595,9 +639,10 @@ export class MissionRun {
     const p = this.player;
     p.prevX = p.x; p.prevY = p.y;
     for (let i = 0; i < this.enemies.length; i++) { const e = this.enemies[i]; e.prevX = e.x; e.prevY = e.y; }
+    if (this.transit) input = this._transitInput(); // D150: through a stairs door — he walks on his own
     if (this.mode && this.mode.preUpdate) this.mode.preUpdate(input, dt, time); // D85: stance, takedown, copy (stealth)
     this.controller.update(p, input, dt, time);
-    this._stairs(time); // D149
+    this._transitStep(time); // D150
     p.regenerate(dt, time); // D128: the wounds heal once he takes no damage for a while (no medkits)
 
     if (input.consumePressed('switchWeapon')) this.switchWeapon();

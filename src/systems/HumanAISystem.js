@@ -12,6 +12,7 @@ import { AI_TUNING as T } from '../data/humans.js';
 import { muzzleOf } from '../data/player.js';
 import { BLOCK } from './Collision.js';
 import { STEALTH } from '../data/stealth.js';
+import { TASKS } from '../data/tasks.js';
 
 const SNEAK = STEALTH.missionSneak; // D149
 
@@ -221,7 +222,7 @@ export class HumanAISystem {
 
   _perceive(e, p, enemies, time) {
     const ai = e.ai;
-    if (ai.mode === 'flee') { ai.sees = false; return; } // D148: running, he looks only where he runs
+    if (ai.mode === 'flee' || ai.mode === 'cast') { ai.sees = false; return; } // D148: running, he looks only where he runs
     let sees = this._sees(e, p);
     // D148: an attacker keeps heading for his spot — he only notes the hero to shoot at him on the way
     if (ai.mode === 'assault') {
@@ -271,7 +272,7 @@ export class HumanAISystem {
   /** Something suspicious at (x, y): go and look (never interrupts a fight). */
   alert(e, x, y, time) {
     const ai = e.ai;
-    if (!e.alive || ai.mode === 'combat' || ai.mode === 'flee' || ai.mode === 'assault' || ai.mode === 'grabbed') return;
+    if (!e.alive || ai.mode === 'combat' || ai.mode === 'flee' || ai.mode === 'cast' || ai.mode === 'assault' || ai.mode === 'grabbed') return;
     if (e.type.unarmed && e.fleeTo) { this.flee(e, time); return; } // D148
     ai.mode = 'alert';
     ai.aware = true;
@@ -280,11 +281,16 @@ export class HumanAISystem {
     ai.routeGoalX = NaN; // new route
   }
 
-  /** D148: an unarmed man alarmed runs for his way out (`fleeTo`); with none he stays put. */
+  /**
+   * D148: an unarmed man alarmed runs for his way out (`fleeTo`); with none he stays put. D150 (user: he got away too
+   * fast): first he freezes a moment (TASKS.capture.startle), then runs — slower than the hero; at his way out he casts
+   * off for TASKS.capture.cast s (mode 'cast': still to be caught from behind), only then he is gone.
+   */
   flee(e, time) {
     const ai = e.ai;
-    if (!e.alive || !e.fleeTo || e.captured || ai.mode === 'flee' || ai.mode === 'grabbed') return;
+    if (!e.alive || !e.fleeTo || e.captured || ai.mode === 'flee' || ai.mode === 'cast' || ai.mode === 'grabbed') return;
     ai.mode = 'flee'; ai.aware = true; ai.goalX = e.fleeTo[0]; ai.goalY = e.fleeTo[1]; ai.routeGoalX = NaN;
+    ai.fleeAt = time + TASKS.capture.startle;
     ai.progressAt = time; ai.progressX = e.x; ai.progressY = e.y;
     this.events.emit('flees', e);
   }
@@ -431,14 +437,20 @@ export class HumanAISystem {
         }
         break;
       }
-      case 'flee': { // D148: for his way out at a run; reached — gone
+      case 'flee': { // D148: for his way out at a run; D150: a frozen moment first; reached — he casts off
+        if (time < ai.fleeAt) { face = Math.atan2(p.y - e.y, p.x - e.x); turn = 6; ai.progressAt = time; break; }
         if (!this._next(e, ai.goalX, ai.goalY, NEXT)) {
-          if (Math.hypot(e.x - ai.goalX, e.y - ai.goalY) < 60) { if (!e.escaped) { e.escaped = true; this.events.emit('escaped', e); } }
+          if (Math.hypot(e.x - ai.goalX, e.y - ai.goalY) < 60) { ai.mode = 'cast'; ai.castUntil = time + TASKS.capture.cast; this.events.emit('casting', e); }
           else ai.routeGoalX = NaN; // (knocked off his way — a new one next step)
           break;
         }
         const dx = NEXT.x - e.x, dy = NEXT.y - e.y, d = Math.hypot(dx, dy) || 1;
-        mx = dx / d; my = dy / d; speed = S.combat; face = Math.atan2(dy, dx); turn = 8;
+        mx = dx / d; my = dy / d; speed = S.combat; face = Math.atan2(dy, dx); turn = 8; ai.runFace = face;
+        break;
+      }
+      case 'cast': { // D150: at his boat, his back to the quay — untying, starting it; done — gone
+        face = Number.isFinite(e.castFace) ? e.castFace : ai.runFace ?? face; turn = 5;
+        if (time >= ai.castUntil && !e.escaped) { e.escaped = true; this.events.emit('escaped', e); }
         break;
       }
       case 'assault': { // D148: to his spot, the gun on the hero while he sees him

@@ -72,11 +72,12 @@ export const HUMAN_TYPES = {
     hp: 1, armor: 0, radius: 15, scale: 1, speed: { patrol: 0, combat: 0 }, view: { range: 0, fov: 0, near: 0 },
     reaction: 1, keepRange: 0, tint: 0xffffff,
   },
-  // D148 (level 3): the port's dispatcher — Corvin's man, unarmed; taken alive from behind (MissionTasks 'capture')
+  // D148 (level 3): the port's dispatcher — Corvin's man, unarmed; taken alive from behind (MissionTasks 'capture').
+  // D150 (user: he got away too fast to catch): he runs slower than the hero (95) — an office man, not a runner
   dispatcher: {
     id: 'dispatcher', nameKey: 'enemy.dispatcher', model: 'enemy', weapon: 'enemy_pistol', unarmed: true,
     hp: 40, armor: 0, radius: 15, scale: 1,
-    speed: { patrol: 28, combat: 92 },
+    speed: { patrol: 28, combat: 64 },
     view: { range: 300, fov: 110, near: 70 },
     reaction: 0.7, keepRange: 400, tint: 0xd9c9a6,
   },

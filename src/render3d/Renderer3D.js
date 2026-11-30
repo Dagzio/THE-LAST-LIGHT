@@ -21,6 +21,9 @@ import { dodgeOf, AIM_HEIGHT } from '../data/player.js';
 import { STEALTH } from '../data/stealth.js';
 import { StealthOverlay } from './StealthOverlay.js';
 import { BLOCK } from '../systems/Collision.js';
+import { PROP_MODELS } from '../data/propModels.js';
+import { PROP_TYPES } from '../data/props.js';
+import { VIEW_ATLASES, propViewTexture } from './propViews.js';
 
 // D93 (user: the level showed black with the dialogue on top): the textures still downloading (every TextureLoader goes
 // through the default manager) — the level counts as loaded only once none is pending
@@ -550,6 +553,33 @@ export class Renderer3D {
         for (const s of [-1, 1]) root.add(new THREE.Mesh(new THREE.BoxGeometry(2.4, 13, 21).translate(s * 19, 6.5, 0), trim));
         root.add(body, band, lid);
         root.rotation.y = 0.15;
+      } else if (def.kind === 'door') {
+        // D150: a stairs door — its leaf (the level's own picture, real size) hinged at its left edge, swinging out when
+        // someone comes through; a gold frame round it (the way on lights up)
+        const type = def.view || 'mf_door_leaf', m = PROP_MODELS[type], T = PROP_TYPES[type], A = m && VIEW_ATLASES[m.atlas], it = A && A.items[m.view];
+        if (it && T) {
+          const w = T.w, h = T.h, [rx, ry, rw, rh] = it.front, geo = new THREE.PlaneGeometry(w, h).toNonIndexed(), uv = geo.attributes.uv;
+          const u0 = (rx + 0.5) / A.width, u1 = (rx + rw - 0.5) / A.width, v0 = 1 - (ry + rh - 0.5) / A.height, v1 = 1 - (ry + 0.5) / A.height;
+          for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) > 0.5 ? u1 : u0, uv.getY(i) > 0.5 ? v1 : v0);
+          geo.translate(w / 2, h / 2, 0);
+          const leafMat = new THREE.MeshLambertMaterial({ map: propViewTexture(4, m.atlas), alphaTest: 0.5, side: THREE.DoubleSide });
+          const hinge = new THREE.Group();
+          hinge.position.set(-w / 2, 0, 0.5);
+          hinge.add(new THREE.Mesh(geo, leafMat));
+          // the dark doorway behind the leaf (seen as it opens)
+          const gap = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0.15), this._doorwayMat || (this._doorwayMat = new THREE.MeshBasicMaterial({ color: 0x07080a })));
+          // the gold frame — one flat ring round the doorway (one draw call)
+          const glow = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+          const t = 2.4, ring = new THREE.Shape([new THREE.Vector2(-w / 2 - t, 0), new THREE.Vector2(w / 2 + t, 0), new THREE.Vector2(w / 2 + t, h + t), new THREE.Vector2(-w / 2 - t, h + t)]);
+          ring.holes.push(new THREE.Path([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(-w / 2, h), new THREE.Vector2(w / 2, h), new THREE.Vector2(w / 2, 0)]));
+          const frame = new THREE.Mesh(new THREE.ShapeGeometry(ring).translate(0, 0, 0.9), glow);
+          const halo = new THREE.Mesh(new THREE.PlaneGeometry(w + 16, h + 12).translate(0, (h + 12) / 2 - 2, 0.3), new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending }));
+          root.add(gap, hinge, frame, halo);
+          root.rotation.y = -(def.rot | 0) * (Math.PI / 2);
+          g.add(root);
+          gap.visible = false;
+          return { def, root, lid, spin, dot, door: { hinge, glow, halo, gap } };
+        }
       } else if (def.kind === 'medkit') {
         root.add(new THREE.Mesh(new THREE.BoxGeometry(16, 8, 11).translate(0, 4, 0), white));
         root.add(new THREE.Mesh(new THREE.BoxGeometry(9, 0.6, 2.6).translate(0, 8.2, 0), red));
@@ -593,10 +623,21 @@ export class Renderer3D {
         v.lid.rotation.x = -k * 1.9;
       }
       if (v.spin) { v.spin.rotation.y = time * 2.2; v.spin.position.y = (v.def.kind === 'drive' ? 30 : 28) + Math.sin(time * 3) * 2; }
+      if (v.door) { // D150: swings open (0.35 s), stays, closes behind (0.5 s); the gold — brighter on the way the marker leads
+        const t0 = run.doorOpen ? run.doorOpen.get(v.def.stairs) : undefined, age = t0 === undefined ? Infinity : time - t0;
+        let k = age < 0 ? 0 : age < 0.35 ? age / 0.35 : age < 2.4 ? 1 : age < 2.9 ? 1 - (age - 2.4) / 0.5 : 0;
+        k = k * k * (3 - 2 * k);
+        v.door.hinge.rotation.y = -k * 1.65;
+        v.door.gap.visible = k > 0.01; // (the dark doorway only while it stands open)
+        const lead = this._leadDoor === v.def.stairs, pulse = 0.5 + 0.5 * Math.sin(time * 4.2);
+        v.door.glow.opacity = (lead ? 0.65 : 0.38) + (lead ? 0.35 : 0.18) * pulse;
+        v.door.halo.material.opacity = (lead ? 0.16 : 0.07) + (lead ? 0.14 : 0.05) * pulse;
+      }
     }
     const it = run.interactTarget;
-    this.reachRing.visible = !!it;
-    if (it) { this._flat(this.reachRing, it.def.x, it.def.y, (it.def.hidden ? 44 : 30) + Math.sin(time * 6) * 2, 1.2, 0.85); } // D88: round the chest prop
+    const ring = !!it && it.def.kind !== 'door'; // (D150: a stairs door has its gold frame instead)
+    this.reachRing.visible = ring;
+    if (ring) { this._flat(this.reachRing, it.def.x, it.def.y, (it.def.hidden ? 44 : 30) + Math.sin(time * 6) * 2, 1.2, 0.85); } // D88: round the chest prop
     // D90: the lesson's objects lit up (training ground) — instead of the area marker
     const hl = run.mode && run.mode.highlights && !run.over ? run.mode.highlights() : null;
     // D92: the level's pointed supplies (the office's SMG crate) — lit too, the objective marker stays
@@ -604,13 +645,17 @@ export class Renderer3D {
     this._syncHighlights(hl && hl.length ? (ptr && ptr.length ? hl.concat(ptr) : hl) : ptr, time);
     // objective marker over the current target (yellow chevron + ring)
     const t = hl && hl.length ? null : run.objectiveTarget(OBJ_PT);
-    this.objMarker.visible = this.objRing.visible = !!t && !run.over;
+    // D150 (user): towards a stairs door — no ring on the floor, the door lights up gold; the chevron over it stays
+    const st = t && t.door && this.map && this.map.stairs ? this.map.stairs.find((q) => q.id === t.door) : null;
+    this._leadDoor = st ? st.id : null;
+    this.objMarker.visible = !!t && !run.over;
+    this.objRing.visible = !!t && !run.over && !st;
     if (t) {
-      this.objMarker.position.set(t.x, 70 + Math.sin(time * 3.2) * 4, t.y);
+      this.objMarker.position.set(t.x, (st ? st.door.elev + 74 : 70) + Math.sin(time * 3.2) * 4, t.y);
       this.objMarker.quaternion.copy(FACE_CAM);
       // D126 (user: the office's last ring flickered in the stairs): at 2.6 — over flat floor props (the stairs' steps
       // rise 1 → 2 units; at 1.0 it fought the first step and hid under the others)
-      this._flat(this.objRing, t.x, t.y, 26 + (time * 18) % 14, 2.6, 0.65 - ((time * 18) % 14) / 30);
+      if (!st) this._flat(this.objRing, t.x, t.y, 26 + (time * 18) % 14, 2.6, 0.65 - ((time * 18) % 14) / 30); // (D150: not under a door)
     }
   }
 

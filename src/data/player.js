@@ -139,3 +139,6 @@ export const INTERACT = {
   radius: 46,               // units from the hero's centre to a crate's centre (E / the touch button)
   pickupRadius: 30,         // key card, drive, intel: picked up by walking over them (D128: no medkits)
 };
+
+/** D150: through a stairs door (core/MissionRun.js useStairs) — s of the fade to black, the black, the fade back; the walk's pace. */
+export const TRANSIT = { out: 0.42, hold: 0.12, in: 0.55, walk: 0.55 };

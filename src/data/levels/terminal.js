@@ -53,7 +53,8 @@ function yardBoxes() {
   const out = [];
   for (const c of YARD_BOXES) {
     const [type, x, y, along, top] = c;
-    const rot = along === 'x' ? (Math.round(x) % 2 ? FACE_W : FACE_E) : (Math.round(y) % 2 ? FACE_S : FACE_N);
+    // (D150: an open-sided one shows its open side to the camera — south; an open end faces south too)
+    const rot = type === 'mt_container_open_side' ? FACE_E : type === 'mt_container_open_end' ? FACE_S : along === 'x' ? (Math.round(x) % 2 ? FACE_W : FACE_E) : (Math.round(y) % 2 ? FACE_S : FACE_N);
     out.push({ type, x, y, rot });
     if (top) out.push({ type: top, x, y, rot: rot ^ 2, elev: 78, solid: false }); // (stacked: drawn on top, the bottom one collides)
   }
@@ -197,6 +198,8 @@ export const TERMINAL = {
     at(Y1, 'mt_crate', 650, 330, { solid: false }), at(Y1, 'mt_box', 668, 345, { solid: false }),
     { type: 'mt_crate', x: 1120, y: 1598, solid: false }, { type: 'mt_crate', x: 1160, y: 1600, solid: false }, // (cargo inside the open containers)
     { type: 'mt_box', x: 1240, y: 2094, solid: false }, { type: 'mt_crate', x: 1380, y: 2094, solid: false },
+    ...[0, 1, 2].map((k) => ({ type: 'mt_pallet', x: 2005, y: 1440, elev: k * 4.5 })), ...[0, 1].map((k) => ({ type: 'mt_pallet', x: 2005, y: 1520, elev: k * 4.5 })),
+    { type: 'mt_crate', x: 2000, y: 1600, solid: false }, { type: 'mt_crate', x: 2012, y: 1640, solid: false }, { type: 'mt_box', x: 2000, y: 1600, elev: 32.4, solid: false },
     // the floodlight masts, the fences' posts and lanterns, the gates standing open
     at(Y1, 'mt_mast', 163, 231), at(Y1, 'mt_mast', 1283, 233),
     { type: 'mt_gate_leaf', x: 360, y: 2490, rot: FACE_E, yaw: -0.6 }, { type: 'mt_gate_ped', x: 1960, y: 2490, rot: FACE_S, yaw: 0.9 },
@@ -311,7 +314,7 @@ export const TERMINAL = {
     { type: 'assaulter', x: 2065, y: 1850, angle: PI },
     { type: 'cleaner', x: 2285, y: 1400, angle: PI / 2, patrol: [[2285, 1400, 2, PI / 2], [2285, 2000, 3, -PI / 2]] },
     // the dispatcher at his screens (unarmed, busy — his back to the room; alarmed: he runs for his boat)
-    { type: 'dispatcher', x: 2350, y: 2145, angle: -PI / 2, busy: true, harmless: true, capture: true, tag: 'dispatcher', flee: [2540, 1460] },
+    { type: 'dispatcher', x: 2350, y: 2145, angle: -PI / 2, busy: true, harmless: true, capture: true, tag: 'dispatcher', flee: [2540, 1460], castFace: 0.62 }, // (D150: casting off he faces his boat)
     // the pier: the sniper in the crane's cab over the water (never reached), two of the cleaners
     { type: 'sniper', x: 700, y: 440, angle: 0.4, elev: 228, tag: 'sniper', wakeOn: 'sniper' },
     { type: 'cleaner', x: 2000, y: 760, angle: PI / 2, patrol: [[2000, 760, 2, PI / 2], [2400, 1000, 2, PI]] },
@@ -340,7 +343,7 @@ export const TERMINAL = {
   ],
 
   objectives: [
-    { id: 'capture', type: 'capture', tag: 'dispatcher', textKey: 'obj.term.capture', done: 'captured' },
+    { id: 'capture', type: 'capture', tag: 'dispatcher', textKey: 'obj.term.capture', chaseKey: 'obj.term.chase', castKey: 'obj.term.boat', done: 'captured' },
     { id: 'talk', type: 'call', textKey: 'obj.term.talk', dialogue: 'term.talk', done: 'talked', gives: 'pierGate' },
     { id: 'pier', type: 'reach', room: 'pier_w', textKey: 'obj.term.pier', target: [1030, 1330], done: 'atPier' },
     { id: 'sniper', type: 'clear', tag: 'sniper', via: 'rifle_case', textKey: 'obj.term.sniper', done: 'sniperDown', startDialogue: 'term.sniper' },

@@ -52,7 +52,7 @@ export class MissionTakedown {
     }
     const e = this._findTakedown();
     // D148: the man to be taken alive can be caught from behind running too (the hero is faster)
-    const runner = e && e.capture && e.ai.mode === 'flee';
+    const runner = e && e.capture && (e.ai.mode === 'flee' || e.ai.mode === 'cast'); // (D150: at his boat too)
     this.takedownTarget = e && !e.captured && (runner || (!e.ai.aware && e.ai.mode !== 'search' && !e.ai.investigate && !(e.ai.suspicion > 0.3))) ? e : null;
     if (this.takedownTarget) {
       const viaE = !run.interactTarget && input.consumePressed('interact'); // (touch: the context button; as in stealth)

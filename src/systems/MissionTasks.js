@@ -64,6 +64,7 @@ export class MissionTasks {
     // D148: the facts the level's objectives complete / give (the run itself knows keycard / drive / copy)
     for (const o of run.level.objectives) for (const k of [o.done, o.gives]) if (k && !(k in run.has)) run.has[k] = false;
     this.inspected = new Set();  // the scene's spots looked at (pickup ids)
+    this.pending = [];           // D150: an objective's enemies still to come (through a door, one after another)
     this.defendTime = 0;         // s done of a 'defend'
     this.nextWaveAt = Infinity;
     this.waveIdx = 0;
@@ -162,9 +163,10 @@ export class MissionTasks {
   objectiveProgress() {
     const o = this.objective;
     if (!o) return null;
-    if (o.type === 'clear') return this._tagged(o.tag).length;
+    if (o.type === 'clear') return this._tagged(o.tag).length + this.pending.filter((q) => q.s.tag === o.tag).length;
     if (o.type === 'inspect') { const s = this._spots(o); return `${s.filter((pk) => pk.taken).length}/${s.length}`; }
     if (o.type === 'defend') return Math.min(100, Math.floor((this.defendTime / o.duration) * 100));
+    if (o.type === 'capture') { const t = this._captureTarget(o); return t && t.ai.mode === 'cast' ? Math.max(0, Math.ceil(t.ai.castUntil - this.run.lastTime)) : null; } // D150
     if (o.type !== 'hold' || !this.activated) return null;
     return Math.min(100, Math.floor((this.holdProgress / o.duration) * 100));
   }
@@ -172,8 +174,15 @@ export class MissionTasks {
   /** The objective's text now (a hold not started yet has its own: "start the download"). */
   objectiveTextKey() {
     const o = this.objective;
+    if (o && o.type === 'capture') { // D150: he runs — "stop him"; at his boat — "N s left"
+      const t = this._captureTarget(o);
+      return t && !t.captured ? (t.ai.mode === 'flee' ? o.chaseKey : t.ai.mode === 'cast' ? o.castKey : null) || null : null;
+    }
     return o && o.type === 'hold' && o.activate && !this.activated ? o.activateKey : null;
   }
+
+  /** D150: the man of a 'capture' objective. */
+  _captureTarget(o) { return this.run.enemies.find((e) => e.capture && e.tag === o.tag) || null; }
 
   /** The per cent over the hold's computer (HUD label): { x, y, p, paused } or null. */
   holdLabel() {
@@ -228,12 +237,33 @@ export class MissionTasks {
     if (o && o.type === 'inspect' && o.id === pk.def.task && this._spots(o).every((q) => q.taken) && o.done) run.has[o.done] = true;
   }
 
-  /** D148: the enemies an objective brings at its start (`spawn`: hunting the hero with `hunt`, else on their posts). */
+  /**
+   * D148: the enemies an objective brings at its start (`spawn`: hunting the hero with `hunt`, else on their posts).
+   * D150 (user: the first ones in the flat came out of thin air): `door` — they come through that stairs door (it swings
+   * open a moment before each), `delay` — s after the start, one after another.
+   */
   _spawnFor(o) {
-    const run = this.run;
+    const t = this.run.lastTime;
+    this.pending = [];
     for (const s of o.spawn || []) {
-      const e = run._spawnEnemy(s, !!s.hunt);
-      if (e && s.assault) run.ai.assault(e, s.assault[0], s.assault[1], run.lastTime);
+      if (s.door || s.delay > 0) this.pending.push({ s, at: t + (s.delay || 0), opened: false });
+      else this._spawnOne(s);
+    }
+  }
+
+  _spawnOne(s) {
+    const run = this.run, e = run._spawnEnemy(s, !!s.hunt);
+    if (e && s.assault) run.ai.assault(e, s.assault[0], s.assault[1], run.lastTime);
+  }
+
+  /** D150: the pending ones — the door opens, then he steps through it. */
+  _pendingUpdate(time) {
+    for (let i = this.pending.length - 1; i >= 0; i--) {
+      const q = this.pending[i];
+      if (q.s.door && !q.opened && time >= q.at - TASKS.doorLead) { q.opened = true; this.run.openDoor(q.s.door, time); }
+      if (time < q.at) continue;
+      this.pending.splice(i, 1);
+      this._spawnOne(q.s);
     }
   }
 
@@ -275,11 +305,12 @@ export class MissionTasks {
     if (!o || run.over || !p.alive) return;
     this._alarmUpdate(time); // D146
     if (this.lights) this.lights.update(dt, time); // D148
+    if (this.pending.length) this._pendingUpdate(time); // D150
     // D145: 'reach' — done once the hero is in its room (the parking crossed: on the service stairs)
     if (o.type === 'reach' && o.room && run.levelWorld.zoneAt(p.x, p.y) === o.room) { run.has[o.done] = true; return; }
     // D148: the other sub-tasks of Marseille
     if (o.type === 'call') { if (o.gives) run.give(o.gives, time); if (o.done) run.has[o.done] = true; return; } // (its words played at its start)
-    if (o.type === 'clear') { if (!this._tagged(o.tag).length && o.done) run.has[o.done] = true; return; }
+    if (o.type === 'clear') { if (!this._tagged(o.tag).length && !this.pending.length && o.done) run.has[o.done] = true; return; }
     if (o.type === 'capture') {
       const t = run.enemies.find((e) => e.capture && e.tag === o.tag);
       if (t && t.captured && o.done) run.has[o.done] = true;

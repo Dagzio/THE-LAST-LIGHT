@@ -17,4 +17,12 @@ export const TASKS = {
   defend: {
     lastWave: 10,
   },
+  // D150: an objective's enemies through a stairs door — it swings open this long before each one steps through
+  doorLead: 0.45,
+  // D150 (user: the dispatcher got away the moment he reached the pier): at his boat he casts off for `cast` s — still
+  // to be taken (from behind) meanwhile; on the alarm he first freezes `startle` s
+  capture: {
+    cast: 8,
+    startle: 1.1,
+  },
 };

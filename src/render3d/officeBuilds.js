@@ -208,4 +208,53 @@ export const OFFICE_BUILDS = {
       box(ctx, out, x, top, z, mw * 0.08, H * 0.05, 1, { all: cab, top: null, bottom: null }, yaw);
     }
   },
+
+  // D150 (user: the open containers showed voids — the top picture of their wooden floor lay at the roof, their open
+  // sides see-through to nothing): built from real parts — the floor down on the ground, the closed walls (inside and
+  // out: double-sided), the frame's rails and corner posts, the door leaves swung open; no roof (as in the reference,
+  // the cargo seen inside from above).
+  /** A container open along its left side (−x; the swung doors' room is that side's strip of the footprint). */
+  containerOpenSide(ctx, out, W, D, H) {
+    const bx0 = -W / 2 + W * 0.29, bx1 = W / 2, bw = bx1 - bx0, cx = (bx0 + bx1) / 2, side = ['right', 0, 0, 1, 1], rail = ['right', 0, 0, 1, 0.07];
+    const fl = quad(ctx, ['top', 0.3, 0.012, 0.985, 0.988], bw, D * 0.98); fl.rotateX(-Math.PI / 2); fl.translate(cx, 1.2, 0); out.push(fl);
+    plane(ctx, out, bx1, 0, 0, D, H, side, Math.PI / 2);                                  // the closed long side
+    plane(ctx, out, cx, 0, D / 2, bw, H, ['right', 0, 0, 0.2, 1], 0);                     // the ends
+    plane(ctx, out, cx, 0, -D / 2, bw, H, ['right', 0.8, 0, 1, 1], Math.PI);
+    box(ctx, out, bx0, H - 3, 0, 2.4, 3, D, { all: rail, bottom: null });                // the open side's top rail, its sill
+    box(ctx, out, bx0, 0, 0, 2.4, 2.6, D, { all: rail, bottom: null });
+    box(ctx, out, bx1 - 1.2, H - 2.4, 0, 2.4, 2.4, D, { all: rail, bottom: null });      // the top frame round the open top
+    for (const z of [-D / 2 + 1.2, D / 2 - 1.2]) box(ctx, out, cx, H - 2.4, z, bw, 2.4, 2.4, { all: rail, bottom: null });
+    for (const z of [-D / 2 + 1.5, D / 2 - 1.5]) box(ctx, out, bx0, 0, z, 3, H, 3, { all: ['right', 0, 0, 0.02, 1], bottom: null });
+    // two leaves swung out from the open side's ends (55° off it)
+    const L = Math.min(D * 0.1, (W * 0.27) / Math.sin(0.96)), th = 0.96;
+    for (const sg of [1, -1]) {
+      const g = quad(ctx, ['right', sg > 0 ? 0 : 0.9, 0, sg > 0 ? 0.1 : 1, 1], L, H);
+      g.translate(L / 2, H / 2, 0);
+      g.rotateY(sg > 0 ? Math.PI / 2 + th : -(Math.PI / 2 + th));
+      g.translate(bx0, 0, sg * (D / 2 - 1.5));
+      out.push(g);
+    }
+  },
+
+  /** A container open at its front end (+z; the swung doors' room is the front strip of the footprint). */
+  containerOpenEnd(ctx, out, W, D, H) {
+    const bw = Math.min(W, 73.1), bx = bw / 2, dz = D * 0.07, zb = -D / 2, zf = D / 2 - dz, len = zf - zb, cz = (zb + zf) / 2;
+    const fl = quad(ctx, ['top', 0.16, 0.01, 0.985, 0.92], bw, len); fl.rotateX(-Math.PI / 2); fl.translate(0, 1.2, cz); out.push(fl);
+    plane(ctx, out, -bx, 0, cz, len, H, ['left', 0, 0, 0.93, 1], -Math.PI / 2);         // the long sides
+    plane(ctx, out, bx, 0, cz, len, H, ['left', 0, 0, 0.93, 1], Math.PI / 2);
+    plane(ctx, out, 0, 0, zb, bw, H, ['front', 0.12, 0, 0.88, 1], Math.PI);              // the closed back end
+    const rail = ['left', 0, 0, 0.93, 0.07];
+    box(ctx, out, 0, H - 3, zf, bw, 3, 2.4, { all: ['front', 0.12, 0, 0.88, 0.07], bottom: null }); // the open end's header
+    for (const x of [-bx + 1.2, bx - 1.2]) box(ctx, out, x, H - 2.4, cz, 2.4, 2.4, len, { all: rail, bottom: null });
+    for (const x of [-bx + 1.5, bx - 1.5]) box(ctx, out, x, 0, zf - 1.5, 3, H, 3, { all: ['front', 0.12, 0, 0.16, 1], bottom: null });
+    // the two door leaves swung open (120° from shut)
+    const Lw = bw / 2, a = (2 * Math.PI) / 3;
+    for (const sg of [-1, 1]) {
+      const g = quad(ctx, sg < 0 ? ['front', 0.12, 0, 0.5, 1] : ['front', 0.5, 0, 0.88, 1], Lw, H);
+      g.translate(Lw / 2, H / 2, 0);
+      g.rotateY(sg < 0 ? -a : a - Math.PI);
+      g.translate(sg * bx, 0, zf);
+      out.push(g);
+    }
+  },
 };

@@ -1709,8 +1709,8 @@ body[data-mode="mission"] .hud-sneak { display: inline-flex; }
 body.touch .hud-sneak { display: none; }
 .hud-sneak.on { color: #c4f5bc; text-shadow: 0 0 8px rgba(159, 227, 160, 0.7); }
 .hud-sneak kbd { padding: 2px 5px; border: 1px solid currentColor; border-radius: 3px; font: inherit; }
-.stair-fade { position: absolute; inset: 0; z-index: 5; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.4s ease-out; }
-.stair-fade.on { opacity: 1; transition: none; }
+/* D150: through a stairs door — its opacity follows the run's fade each frame (ui/HUD.js) */
+.stair-fade { position: absolute; inset: 0; z-index: 5; background: #000; opacity: 0; pointer-events: none; }
 .cover-neon { display: none; }
 /* D109: the cover icon — a filled crouching man and a brick wall (dark seams), a little larger than the line icons */
 .cover-neon .ico-cover { width: 60%; height: 60%; }
