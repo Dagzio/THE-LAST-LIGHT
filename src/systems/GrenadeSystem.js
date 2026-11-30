@@ -2,6 +2,8 @@
 // thrown by hand to a point (≤ maxThrowRange), lobbed over obstacles, blast after flightTime on the game clock: radial
 // damage + a small knockback; walls and closed doors shield the enemies behind them. One grenade is taken from the
 // stock only after the instance was created. Damage goes through DamageCalculator; kills are reported once.
+// D161 (user, the audit): the hero is hurt by his own blast too (× selfDamageMult); a tied man is neither hurt nor
+// thrown about, a takedown's victim is not torn out of the hero's hands.
 import { GRENADES, GRENADE_ORDER, GRENADE_RULES } from '../data/grenades.js';
 import { computeDamage, NEUTRAL_MODIFIERS } from './DamageCalculator.js';
 import { CollisionWorld, BLOCK } from './Collision.js';
@@ -124,32 +126,41 @@ export class GrenadeSystem {
     return true;
   }
 
-  update(enemies, time) {
+  update(enemies, time, player = null) {
     for (let i = this.flying.length - 1; i >= 0; i--) {
       const g = this.flying[i];
       if (time < g.t1) continue;
       this.flying.splice(i, 1);
-      this._blast(g, enemies, time);
+      this._blast(g, enemies, time, player);
     }
     for (let i = this.blasts.length - 1; i >= 0; i--) if (time - this.blasts[i].at > 1.0) this.blasts.splice(i, 1);
   }
 
-  _blast(g, enemies, time) {
+  _blast(g, enemies, time, player = null) {
     const G = GRENADES[g.type];
     const x = g.x1, y = g.y1;
     this.blasts.push({ type: g.type, x, y, r: G.radius, at: time });
     for (const e of enemies) {
-      if (!e.alive) continue;
+      if (!e.alive || e.tied || (e.onlyBy && !e.onlyBy.includes(g.type))) continue; // (D161: a tied man — out of the fight; the sniper's cab — out of reach)
       const dx = e.x - x, dy = e.y - y, d = Math.hypot(dx, dy);
       if (d > G.radius + e.radius) continue;
       if (this.world && !this.world.clear(x, y, e.x, e.y)) continue; // walls / closed doors shield
       const falloff = 1 - 0.5 * Math.min(1, d / G.radius);        // full in the centre, half at the edge
       const killed = this._hit(e, G.damage * falloff, G, time);
-      if (!killed && G.knockback > 0) {
+      if (!killed && G.knockback > 0 && !(e.ai && e.ai.mode === 'grabbed')) {
         const k = d || 1;
         e.x += (dx / k) * G.knockback * 0.5;
         e.y += (dy / k) * G.knockback * 0.5;
         if (this.world) this.world.pushOut(e);
+      }
+    }
+    if (player && player.alive) {
+      const dx = player.x - x, dy = player.y - y, d = Math.hypot(dx, dy);
+      if (d <= G.radius + player.radius && (!this.world || this.world.clear(x, y, player.x, player.y))) {
+        const falloff = 1 - 0.5 * Math.min(1, d / G.radius);
+        const res = computeDamage(G.damage * falloff * GRENADE_RULES.selfDamageMult, G, NO_ARMOR, NEUTRAL_MODIFIERS, this.rng);
+        const applied = player.applyDamage(res.amount, time);
+        if (applied > 0) this.events.emit('playerHit', player.x, player.y, applied, g.type, Math.atan2(dy, dx));
       }
     }
     this.events.emit('grenadeBlast', g.type, x, y, G.radius);

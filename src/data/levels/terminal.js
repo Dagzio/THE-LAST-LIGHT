@@ -366,13 +366,18 @@ export const TERMINAL = {
     // the dispatcher at his screens (unarmed, busy — his back to the room; alarmed: he runs for his boat)
     { type: 'dispatcher', x: 2350, y: 2145, angle: -PI / 2, busy: true, harmless: true, capture: true, tag: 'dispatcher', flee: [2540, 1460], castFace: 0.62 }, // (D150: casting off he faces his boat)
     // the pier: the sniper in the crane's cab over the water (never reached), two of the cleaners
-    { type: 'sniper', x: 700, y: 440, angle: 0.4, elev: 228, tag: 'sniper', wakeOn: 'sniper' },
+    // (D161, user — the audit: he was shot from under the crane with any gun): his cab's glass is armoured — only the
+    // sniper rifle (the watch platform's) gets through; out of a grenade's reach
+    { type: 'sniper', x: 700, y: 440, angle: 0.4, elev: 228, tag: 'sniper', wakeOn: 'sniper', onlyBy: ['sniper'] },
     { type: 'cleaner', x: 2000, y: 760, angle: PI / 2, patrol: [[2000, 760, 2, PI / 2], [2400, 1000, 2, PI]] },
     { type: 'assaulter', x: 2480, y: 1250, angle: PI, patrol: [[2480, 1250, 3, PI], [1900, 1250, 2, 0]] },
   ],
 
   pickups: [
     { id: 'rifle_case', kind: 'crate', item: 'sniper', x: 1510, y: 872, elev: 70 }, // the watch platform's rifle
+    // D161 (user, the audit: the rifle's rounds ran short for the cover): its rounds by it — opened only once the rifle
+    // is carried (`for`: never lost to a gun not taken yet)
+    { id: 'ammo_tower', kind: 'crate', item: 'ammo', count: 2, for: 'sniper', x: 1510, y: 935, elev: 70 },
     { id: 'ammo_yard', kind: 'crate', item: 'ammo', count: 2, x: 1290, y: 2240 },
     { id: 'grenades_box', kind: 'crate', item: 'grenades', count: 2, x: 700, y: 1500 },
     { id: 'ammo_pier', kind: 'crate', item: 'ammo', count: 2, x: 1350, y: 1250 },
@@ -401,7 +406,8 @@ export const TERMINAL = {
       id: 'cover', type: 'defend', textKey: 'obj.term.cover', duration: 90, guard: [2160, 600, 2292, 720], reachFor: 3,
       gives: 'gangway', done: 'gangway', startDialogue: 'term.cover', look: [2226, 600], target: [1510, 900],
       spawnPoints: { west: { x: 600, y: 1250 }, gate: { x: 1030, y: 1420 }, east: { x: 3100, y: 900 } },
-      waves: { first: 4, every: [7, 10], group: [1, 2], maxAlive: 5, types: ['cleaner', 'assaulter', 'cleaner', 'shield'], from: ['west', 'east', 'gate', 'west', 'east'] },
+      // (D161, user — the audit: no shield troopers in the waves — three rounds of the rifle each)
+      waves: { first: 4, every: [7, 10], group: [1, 2], maxAlive: 5, types: ['cleaner', 'assaulter', 'cleaner', 'assaulter'], from: ['west', 'east', 'gate', 'west', 'east'] },
     },
     { id: 'board', textKey: 'obj.term.board', target: 'exit' },
   ],

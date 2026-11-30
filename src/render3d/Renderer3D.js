@@ -48,10 +48,15 @@ const SUN_Y = SUN_Z.clone().cross(SUN_X);
 // hard to see"): exposure 1.0 → 1.3 (ACES keeps the lamps from blowing out), a brighter fill; the characters get a
 // little self-light of their own texture and a rim along the silhouette (hero cool, enemies warm) — readable in any room
 const LIGHTING = { hemi: 0.68, key: 1.2, exposure: 1.3 };
+// D161 (user, the audit: at night the characters were lost on the dark ground; the enemy types could not be told
+// apart): brighter rims and self light; the armoured types (the heavy, the shield trooper) — a red rim at a glance
 const CHAR_LOOK = {
-  hero: { selfLight: 0.2, rim: 0xcfe6ff, rimStrength: 0.75, rimPower: 2.2 },
-  enemy: { selfLight: 0.14, rim: 0xffb48a, rimStrength: 0.5, rimPower: 2.4 },
+  hero: { selfLight: 0.24, rim: 0xcfe6ff, rimStrength: 1.0, rimPower: 2.2 },
+  enemy: { selfLight: 0.18, rim: 0xffb48a, rimStrength: 0.72, rimPower: 2.4 },
+  armored: { selfLight: 0.18, rim: 0xff4a24, rimStrength: 1.6, rimPower: 1.7 },
 };
+// D161: the takedown's kick (the clip's time → the takedown's) — the victim goes down on his knees from here
+const KICK_T = ((STEALTH.takedown.kickAt - STEALTH.takedown.clipFrom) / (STEALTH.takedown.clipTo - STEALTH.takedown.clipFrom)) * STEALTH.takedown.duration;
 const MAX_BULLETS = 200;
 const MAX_BARS = 32;
 const MAX_POOLS = 40;
@@ -60,7 +65,7 @@ const CAM_LEAD = 0.18; // D107: the phone camera's lead ahead of the moving hero
 const TILT = (CAMERA.tilt * Math.PI) / 180;
 const SHOT_FLASH = 0.05;
 // D151: the pose state of a render-only person (level.actors): standing still, no gun work (`busy` set per actor)
-const ACTOR_ST = { speed: 0, moveRel: 0, shotAge: Infinity, throwAge: Infinity, aim: false, reload: -1, hitAge: Infinity, deadAge: -1, busy: false };
+const ACTOR_ST = { speed: 0, moveRel: 0, shotAge: Infinity, throwAge: Infinity, aim: false, reload: -1, hitAge: Infinity, deadAge: -1, busy: false, unarmed: true }; // (D161: their own arms)
 // D92: the fall of the dead — the clips fall forward ~25 units (hips) and lie ~60 long; the turn towards free room
 const DEATH_FALL = 62;     // units of floor the fall needs ahead (a band DEATH_WIDE wide: the arms spread)
 const DEATH_WIDE = 16;
@@ -272,7 +277,8 @@ export class Renderer3D {
 
   /** Shared skinned material per template + tint. */
   _material(tpl, tint = 0xffffff, look = CHAR_LOOK.enemy) {
-    let m = tpl.materials.get(tint);
+    const mk = `${tint}:${look.rim}`; // (D161: the armoured types' own rim)
+    let m = tpl.materials.get(mk);
     if (!m) {
       // D86: self-light (the texture as emissive, a fraction) + a rim light on the silhouette (fresnel to the camera)
       m = new THREE.MeshLambertMaterial({ map: tpl.texture, color: tint, emissive: 0xffffff, emissiveMap: tpl.texture, emissiveIntensity: look.selfLight });
@@ -283,16 +289,16 @@ export class Renderer3D {
         sh.fragmentShader = 'uniform vec3 rimColor;\nuniform float rimPower;\n' + sh.fragmentShader.replace('#include <opaque_fragment>',
           'outgoingLight += rimColor * pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), rimPower);\n#include <opaque_fragment>');
       };
-      tpl.materials.set(tint, m);
+      tpl.materials.set(mk, m);
     }
     return m;
   }
 
-  _newView(key, tint, gunId, scale = 1, variant = 0) {
+  _newView(key, tint, gunId, scale = 1, variant = 0, look = null) {
     const tpl = this.templates && this.templates[key];
     if (!tpl) return null;
     const hero = key === 'hero';
-    const v = tpl.instantiate(this._material(tpl, tint, hero ? CHAR_LOOK.hero : CHAR_LOOK.enemy), variant, !hero); // D82: enemies mix clip variants
+    const v = tpl.instantiate(this._material(tpl, tint, look || (hero ? CHAR_LOOK.hero : CHAR_LOOK.enemy)), variant, !hero); // D82: enemies mix clip variants
     if (scale !== 1) v.wrap.scale.multiplyScalar(scale);
     for (const [id, g] of Object.entries(this.gunGeos || {})) v.addGun(id, g.geometry, hero ? this._stenciled(g.material) : g.material);
     if (hero) this._xray(v);
@@ -458,7 +464,21 @@ export class Renderer3D {
     };
     this.iconAlert = new THREE.InstancedMesh(new THREE.PlaneGeometry(13, 13), iconMat(glyph('?', '#ffd23a')), MAX_BARS);
     this.iconCombat = new THREE.InstancedMesh(new THREE.PlaneGeometry(13, 13), iconMat(glyph('!', '#ff4a3a')), MAX_BARS);
-    for (const im of [this.iconAlert, this.iconCombat]) { im.frustumCulled = false; im.renderOrder = 14; im.count = 0; }
+    // D161: a shield by an armoured enemy's bar; handcuffs over a tied man
+    this.iconArmor = new THREE.InstancedMesh(new THREE.PlaneGeometry(8, 8), iconMat((g) => {
+      g.fillStyle = 'rgba(10,12,16,0.8)'; g.beginPath(); g.arc(32, 32, 30, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ff7a4a'; g.beginPath(); g.moveTo(32, 9); g.lineTo(53, 17); g.lineTo(50, 38); g.quadraticCurveTo(44, 50, 32, 57); g.quadraticCurveTo(20, 50, 14, 38); g.lineTo(11, 17); g.closePath(); g.fill();
+    }), MAX_BARS);
+    this.iconTied = new THREE.InstancedMesh(new THREE.PlaneGeometry(12, 12), iconMat((g) => {
+      g.fillStyle = 'rgba(10,12,16,0.75)'; g.beginPath(); g.arc(32, 32, 28, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#d9e2ec'; g.lineWidth = 5; g.beginPath(); g.arc(22, 36, 10, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(42, 36, 10, 0, Math.PI * 2); g.stroke();
+      g.lineWidth = 4; g.beginPath(); g.moveTo(27, 22); g.quadraticCurveTo(32, 14, 37, 22); g.stroke();
+    }), MAX_BARS);
+    for (const im of [this.iconAlert, this.iconCombat, this.iconArmor, this.iconTied]) { im.frustumCulled = false; im.renderOrder = 14; im.count = 0; }
+    this.heroRing = new THREE.Mesh(ringQuad, ringMat('mark', 0xcfe6ff, 0.3));
+    this.heroRing.scale.setScalar(17);
+    this.heroRing.renderOrder = 3;
+    this.heroRing.visible = false;
     // objective marker (a bobbing chevron) + a pulsing ring on the floor under it
     this.objMarker = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), iconMat((g) => {
       g.fillStyle = '#ffcf3a'; g.strokeStyle = '#3a2a00'; g.lineWidth = 4;
@@ -518,7 +538,7 @@ export class Renderer3D {
     this.particles = new THREE.Points(this.particleGeo, new THREE.PointsMaterial({ size: 4, vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true }));
     this.particles.frustumCulled = false;
     this.scene.add(this.bullets, this.reticle, this.aimDots, this.aimRing, this.grenadeMesh, ...this.blastRings, this.hpBack, this.hpFill,
-      this.iconAlert, this.iconCombat, this.objMarker, this.objRing, this.reachRing, this.hlBars, this.hlRings, this.hlArrows, this.pools, this.blobs, this.particles);
+      this.iconAlert, this.iconCombat, this.iconArmor, this.iconTied, this.heroRing, this.objMarker, this.objRing, this.reachRing, this.hlBars, this.hlRings, this.hlArrows, this.pools, this.blobs, this.particles);
     this.fx = new LevelFx(this.scene); // D148: torches, searchlights, the sniper's laser
     this.rain = new Rain(this.scene);  // D151: Marseille's rain over the open air
   }
@@ -803,6 +823,7 @@ export class Renderer3D {
     this._buildPickups(level);
     // D85: the stealth run's view cones / suspicion bars / noise rings
     if (level.modeId === 'stealth' || level.modeId === 'tutorial') this.stealthOverlay = new StealthOverlay(this.scene, FACE_CAM, this.quality === 'low' ? 12 : 24); // D88: the tutorial's stealth yard
+    else if (level.modeId === 'mission') this.stealthOverlay = new StealthOverlay(this.scene, FACE_CAM, this.quality === 'low' ? 12 : 20, true); // D161: a story level's sectors, meters, radio calls
     if (this.rain) this.rain.setLevel(level, QUALITY_PRESETS[this.quality]); // D151
     this._resize(true);
     this.rig.snap(spawnX, spawnY, level.width, level.height);
@@ -862,9 +883,8 @@ export class Renderer3D {
       let v = this.actorViews[i];
       if (!v) {
         if (!this.templates || !this.templates[a.model]) continue;
-        v = this.actorViews[i] = this._newView(a.model, 0xffffff, 'pistol', 1, 1000 + i);
+        v = this.actorViews[i] = this._newView(a.model, 0xffffff, null, 1, 1000 + i); // (D161: no gun — their own arms)
         if (!v) continue;
-        if (v.gun) v.gun.visible = false;
       }
       v.group.visible = this._onScreen(a.x, a.y);
       if (!v.group.visible) continue;
@@ -1092,9 +1112,9 @@ export class Renderer3D {
       // D148: a type with its own model (Marseille's cleaners) — else the level's enemy model (the training ground's)
       const own = L.model && L.model !== 'enemy' && this.templates && this.templates[L.model] ? L.model : null;
       const key = own || enemyModelOf(this.map);
-      v = this._newView(this.templates && this.templates[key] ? key : 'enemy', L.tint ?? 0xffffff, gunModelOf(e.gun ? e.gun.stats.id : 'enemy_rifle'), L.scale || 1, Math.abs(e.id));
+      v = this._newView(this.templates && this.templates[key] ? key : 'enemy', L.tint ?? 0xffffff, gunModelOf(e.gun ? e.gun.stats.id : 'enemy_rifle'), L.scale || 1, Math.abs(e.id), L.armor > 0 ? CHAR_LOOK.armored : null);
       if (!v) return null;
-      if (L.unarmed && e.id >= 0) { v.setGun('pistol'); if (v.gun) v.gun.visible = false; } // D148: the dispatcher carries nothing (the pistol's arms, no gun)
+      if (L.unarmed && e.id >= 0) v.setGun(null); // D148: the dispatcher carries nothing (D161: and his arms are his own)
       if (e.id >= 0) this.views.set(e.id, v);
     }
     return v;
@@ -1156,7 +1176,7 @@ export class Renderer3D {
     if (h.flash.visible) h.flash.rotation.x = (w.lastShotAt * 97.3) % (Math.PI * 2);
 
     // ---- enemies
-    let bars = 0, alerts = 0, combats = 0, pools = 0, blobs = 0, mags = 0;
+    let bars = 0, alerts = 0, combats = 0, pools = 0, blobs = 0, mags = 0, shields = 0, tieds = 0;
     const seen = this._seen || (this._seen = new Set());
     seen.clear();
     const floor = this._areaAt(run.player.x, run.player.y); // D149
@@ -1179,20 +1199,26 @@ export class Renderer3D {
       if (!vis) continue;
       const g = e.gun, ai = e.ai;
       const sp = e.alive ? Math.hypot(e.vx, e.vy) : 0;
+      // D161 (user, the audit: the victim just stood, then fell by a random death): held in a takedown — the kick takes
+      // him down on his knees (a flinch), the blow — he falls on from there
+      const td = run.player.takedown, held = e.alive && td && td.e === e ? time - td.t0 : -1;
+      const kicked = held >= KICK_T, unarmed = !!e.type.unarmed;
       v.update(dt, {
         speed: sp,
         moveRel: sp > 1 ? Math.atan2(e.vy, e.vx) - e.faceAngle : 0,
         shotAge: time - g.lastShotAt,
         throwAge: Infinity,
-        aim: e.alive && (ai.mode === 'combat' || ai.mode === 'assault' || time - g.lastShotAt < 1.2), // (D160: the gun up whenever he fights — the elite pistols fired from a lowered gun)
+        aim: !unarmed && e.alive && (ai.mode === 'combat' || ai.mode === 'assault' || time - g.lastShotAt < 1.2), // (D160: the gun up whenever he fights — the elite pistols fired from a lowered gun)
         armsReady: true, // D119: the pistol held two-handed while walking (the hero's arms)
-        leftGrip: true,  // D120: the left hand put on the pistol by IK (their arms differ from the clips' rig)
+        leftGrip: !unarmed, // D120: the left hand put on the pistol by IK (their arms differ from the clips' rig)
+        unarmed,         // D161: the dispatcher — his own arms, no invisible pistol
         reload: g.reloading ? Math.min(1, (time - g.reloadStartedAt) / Math.max(0.01, g.reloadEndsAt - g.reloadStartedAt)) : -1,
         reloadClip: pistolReloadOf(g.reloadStartedAt + e.id),
-        hitAge: time - e.lastHitAt,
+        hitAge: kicked ? held - KICK_T : time - e.lastHitAt,
         deadAge: e.alive ? -1 : time - e.deathAt,
+        deathFrom: e.killedBy === 'takedown', // D161: he falls on from his knees
         busy: !!e.busy && e.alive && ai.mode === 'idle' && sp < 2, // D83: going through the files until alerted
-        crouch: e.alive && e.crouch && sp < 2, // D117: crouched in place (the grenade yard's dummies)
+        crouch: e.alive && ((e.crouch && sp < 2) || kicked), // D117: crouched in place (the grenade yard's dummies); D161: kicked down
         kneelAim: !!e.crouch && !e.captured, // D126: …kneeling, the pistol aimed in both hands (D148: a captive just kneels)
         tied: !!e.tied, // D159: the captive's hands tied behind his back
       });
@@ -1215,12 +1241,17 @@ export class Renderer3D {
       if (v.flash.visible) v.flash.rotation.x = (g.lastShotAt * 91.7) % (Math.PI * 2);
       if (!e.alive) continue;
       const top = 62 * (e.type.scale || 1);
-      if (e.hp < e.maxHp && bars < MAX_BARS) {
+      // D161 (user, the audit: a 45 HP man and a 230 HP one looked alike until hit): an armoured one shows his bar in a
+      // fight too, a shield badge at its left end
+      const armored = e.type.armor > 0, fighting = ai.mode === 'combat' || ai.mode === 'assault';
+      if ((e.hp < e.maxHp || (armored && fighting)) && bars < MAX_BARS) {
         const bw = 30, fill = Math.max(0, e.hp / e.maxHp), bz = ey - 4;
         P.set(ex, top + 4, bz); S.set(bw + 2, 4.5, 1); M.compose(P, FACE_CAM, S); this.hpBack.setMatrixAt(bars, M);
         P.set(ex - (bw * (1 - fill)) / 2, top + 4.3, bz + 0.2); S.set(Math.max(0.01, bw * fill), 3, 1); M.compose(P, FACE_CAM, S); this.hpFill.setMatrixAt(bars, M);
         bars++;
+        if (armored && shields < MAX_BARS) { P.set(ex - bw / 2 - 5, top + 4.3, bz + 0.3); S.set(1, 1, 1); M.compose(P, FACE_CAM, S); this.iconArmor.setMatrixAt(shields++, M); }
       }
+      if (e.tied && tieds < MAX_BARS) { P.set(ex, 50 + Math.sin(time * 2.5 + e.id) * 1.2, ey); S.set(1, 1, 1); M.compose(P, FACE_CAM, S); this.iconTied.setMatrixAt(tieds++, M); } // D161: tied
       const icon = ai.mode === 'combat' && ai.sees ? this.iconCombat : (ai.mode === 'alert' || ai.mode === 'search' || (ai.mode === 'combat' && !ai.sees)) ? this.iconAlert : null;
       if (icon) {
         const n = icon === this.iconCombat ? combats++ : alerts++;
@@ -1233,6 +1264,12 @@ export class Renderer3D {
     this.hpBack.count = this.hpFill.count = bars;
     this.iconAlert.count = Math.min(MAX_BARS, alerts);
     this.iconCombat.count = Math.min(MAX_BARS, combats);
+    this.iconArmor.count = shields; this.iconTied.count = tieds; // D161
+    this.iconArmor.visible = shields > 0; this.iconTied.visible = tieds > 0;
+    this.iconArmor.instanceMatrix.needsUpdate = this.iconTied.instanceMatrix.needsUpdate = true;
+    // D161 (user, the audit: the hero hard to find at night): a soft ring on the floor under him
+    this.heroRing.visible = p.alive;
+    if (p.alive) this.heroRing.position.set(hx, this._elevAt(run, hx, hy) + 0.7, hy);
     this.pools.count = pools;
     this.blobs.count = blobs;
     this.ammoMarks.count = mags;

@@ -33,6 +33,11 @@ const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quater
 const _axis = new THREE.Vector3();
 const _tq = new THREE.Quaternion(), _tp = new THREE.Quaternion();
 const _q3 = new THREE.Quaternion();
+// D161: the tied pose's own scratch (the IK helpers reuse the ones above), the zip tie round his wrists
+const _tw = new THREE.Quaternion(), _ta = new THREE.Vector3(), _tb = new THREE.Vector3(), _tc = new THREE.Vector3(), _td = new THREE.Vector3();
+const _te = new THREE.Vector3(), _tf = new THREE.Vector3(), _tg = new THREE.Vector3(), _th = new THREE.Vector3(), _ti = new THREE.Vector3();
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+let TIE_GEO = null, TIE_MAT = null;
 const FOOTFALLS = [0.25, 0.75]; // D90: gait phases where a foot comes down (0 = the left foot's mid-swing)
 const RAD2DEG = 180 / Math.PI, DEG2RAD = Math.PI / 180;
 const UPW = new THREE.Vector3(0, 1, 0);
@@ -389,6 +394,13 @@ export class HumanView {
     this.U.reload = act(C[pick.reload].upper);
     this.reloadDur = C[pick.reload].duration;
     for (const k of ['reload', 'hit', 'throw', 'fire']) if (this.U[k]) this.U[k].timeScale = 0; // time set from the state
+    // D161 (user, the audit: the unarmed — the dispatcher, the ship's crew — held an invisible pistol): the torso of the
+    // plain walk / run (their arms are put by _looseArms: every clip of the set holds a gun)
+    if (C.walk && C.run3) {
+      this.U.uWalk = act(C.walk.upper.clone()); this.U.uRun = act(C.run3.upper.clone()); this.U.uStand = act(C.walk.upper.clone());
+      for (const a of [this.U.uWalk, this.U.uRun, this.U.uStand]) a.timeScale = 0;
+    }
+    this.dieId = pick.die; // D161: a takedown's victim falls on from his knees (HUMAN_ANIM.takedownDeath)
     if (this.U.fire) this.U.fire.time = FIRE_POSE_T;
     // full-body layers: the death, the rolls (D82 / D83), cover (D83), busy idle (D83)
     const once = (id) => { const a = act(C[id].full); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = 0; return a; };
@@ -483,7 +495,7 @@ export class HumanView {
     // D86: the bones turned after the mixer (torso fix, recoil) and their last mixer-given rotation
     // (D120: + the left arm — the pistol's two-handed grip is set by IK after the mixer)
     // (D124: + the hips and the legs — turned / put by IK in settleLegs)
-    this.touched = ['Spine', 'RightArm', 'RightHand', 'RightForeArm', 'LeftArm', 'LeftForeArm', 'LeftHand', 'Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'].filter((n) => bones.get(n)).map((n) => [bones.get(n), bones.get(n).quaternion.clone()]); // (D159: + RightArm — the tied arms)
+    this.touched = ['Spine', 'Neck', 'Head', 'RightArm', 'RightHand', 'RightForeArm', 'LeftArm', 'LeftForeArm', 'LeftHand', 'Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'].filter((n) => bones.get(n)).map((n) => [bones.get(n), bones.get(n).quaternion.clone()]); // (D159: + RightArm — the tied arms; D161: + Neck, Head — his head hung)
     this.torsoTwist = 0;        // D86: the last torso fix (rad, dev / checks)
     this.gaitHz = 0;            // D87: the legs' cadence (gait cycles/s) this frame — the footsteps follow it
     this.footfalls = 0;         // D90: feet put down so far (the footstep one-shots follow it)
@@ -609,7 +621,8 @@ export class HumanView {
     const A = HUMAN_ANIM, w = this.w, tpl = this.tpl, L = this.L, U = this.U, R = tpl.rootSpeed;
     const k = Math.min(1, Math.max(0, dt) * A.blendRate);
     const dead = st.deadAge >= 0;
-    const pistol = this.set === 'pistol';
+    const unarmed = !!st.unarmed && !!this.U.uWalk; // D161: no gun in his hands — his own arms
+    const pistol = this.set === 'pistol' && !unarmed;
     const ease = (key, target, rate = 1) => { w[key] += (target - w[key]) * Math.min(1, k * rate); return w[key]; };
 
     // ---- full-body layers: death, the rolls (D82 / D83), cover (D83), busy idle (D83)
@@ -755,6 +768,14 @@ export class HumanView {
       U.pWalk.timeScale = U.pRun.timeScale = 0; // the arms swing in step with the legs (D86)
       U.pWalk.time = fwdWalk.time;
       U.pRun.time = fwdRun.time;
+    } else if (unarmed) {
+      // D161: unarmed — the torso of the walk / run in step with the legs (the arms: _looseArms after the mixer)
+      const moving = move * f;
+      U.uStand.setEffectiveWeight(relaxed * (1 - moving) * up);
+      U.uWalk.setEffectiveWeight(relaxed * moving * (1 - run) * up);
+      U.uRun.setEffectiveWeight(relaxed * moving * run * up);
+      U.uStand.time = 0;
+      this._inStep(U.uWalk); this._inStep(U.uRun);
     } else {
       const moving = move * f * run;
       U.idle.setEffectiveWeight(relaxed * (1 - moving) * up);
@@ -777,7 +798,7 @@ export class HumanView {
     }
     // full body
     this.die.setEffectiveWeight(1 - live);
-    if (dead) this.die.time = Math.min(this.dieDur, st.deadAge);
+    if (dead) this.die.time = Math.min(this.dieDur, st.deadAge + (st.deathFrom ? A.takedownDeath[this.dieId] || 0 : 0)); // (D161: a takedown — on from his knees)
     for (const [id, d] of Object.entries(this.dodges)) {
       d.a.setEffectiveWeight(id === this.dodgeId ? (this.dodges[this.dodgeId] ? w.dodge : 0) * (1 - (w.td || 0)) * live : 0);
       if (rolling && id === rollId) d.a.time = Math.min(0.999, st.dodge) * d.dur;
@@ -885,9 +906,11 @@ export class HumanView {
 
     // ---- procedural layer (after the clips): recoil
     if (!dead && normal > 0.05) this._procedural(st, pistol);
+    // D161: unarmed — his arms at his sides, swinging in step (before the tied arms: those take over from here)
+    if (unarmed && !dead && normal > 0.02) this._looseArms(normal, move, run);
     // D159: a captive — his arms behind his back (eased in as he goes down)
     const tk = ease('tied', st.tied && !dead ? 1 : 0, 0.5);
-    if (tk > 0.01) this._tied(tk);
+    if (tk > 0.01) this._tied(tk); else if (this._tie) this._tie.visible = false;
     // D86: eased — the leftover sway of the stride no longer rocks the whole body from side to side
     this.aimYaw += (yawNow * aimW - this.aimYaw) * Math.min(1, Math.max(0, dt) * A.aimYawRate);
   }
@@ -907,13 +930,78 @@ export class HumanView {
    */
   _tied(k) {
     this.group.updateMatrixWorld(true);
-    const wq = this.wrap.getWorldQuaternion(_tq);
-    for (const [side, s] of [['Left', 1], ['Right', -1]]) {
-      const arm = this.bones.get(`${side}Arm`), fore = this.bones.get(`${side}ForeArm`), hand = this.bones.get(`${side}Hand`);
-      if (!arm || !fore || !hand) continue;
-      this._aimBone(arm, fore, _v.set(s * 0.22, -0.86, -0.46).normalize().applyQuaternion(wq), k);
-      this._aimBone(fore, hand, _v.set(-s * 0.86, 0.12, -0.5).normalize().applyQuaternion(wq), k);
+    const wq = _tw.copy(this.wrap.getWorldQuaternion(_tq)); // (its own copy: the helpers reuse the scratch ones)
+    const s = this.tpl.height / 56;
+    // D161 (user, the audit: on one knee he looked about to spring up; elbows out like wings, the hands apart): down on
+    // both knees — each thigh straight down from the hips, each shin back along the floor
+    for (const [side, sx] of [['Left', 1], ['Right', -1]]) {
+      const up = this.bones.get(`${side}UpLeg`), leg = this.bones.get(`${side}Leg`), foot = this.bones.get(`${side}Foot`);
+      if (!up || !leg || !foot) continue;
+      this._aimBone(up, leg, _ta.set(sx * 0.12, -1, 0.08).normalize().applyQuaternion(wq), k);
+      this._aimBone(leg, foot, _ta.set(sx * 0.05, -0.1, -1).normalize().applyQuaternion(wq), k);
     }
+    // the head hung
+    const across = _ta.set(1, 0, 0).applyQuaternion(wq);
+    this._rotateWorld(this.bones.get('Neck'), across, 0.3 * k);
+    this._rotateWorld(this.bones.get('Head'), across, 0.22 * k);
+    // the wrists together at the small of his back (two-bone IK), the elbows back and a little out
+    const hips = this.bones.get('Hips');
+    if (!hips) return;
+    hips.updateMatrixWorld(true);
+    const small = _tc.set(0, 4 * s, -7 * s).applyQuaternion(wq).add(hips.getWorldPosition(_tb));
+    for (const [sd, sx] of [['Left', 1], ['Right', -1]]) {
+      const UA = this.bones.get(`${sd}Arm`), FA = this.bones.get(`${sd}ForeArm`), HD = this.bones.get(`${sd}Hand`);
+      if (!UA || !FA || !HD) continue;
+      const T = _td.set(sx * 1.4 * s, 0, 0).applyQuaternion(wq).add(small);
+      this._reach(UA, FA, HD, T, k);
+      // the pole: the elbow swung round the shoulder → wrist line towards his back and a little out
+      const A = UA.getWorldPosition(_te), axis = _tf.copy(T).sub(A).normalize();
+      const E = FA.getWorldPosition(_tg).sub(A), P = _th.set(sx * 0.45, -0.1, -1).applyQuaternion(wq);
+      E.addScaledVector(axis, -E.dot(axis)); P.addScaledVector(axis, -P.dot(axis));
+      if (E.lengthSq() > 1e-6 && P.lengthSq() > 1e-6) this._rotateWorld(UA, axis, (Math.sign(axis.dot(_ti.crossVectors(E, P))) || 1) * E.angleTo(P) * k);
+    }
+    // the zip tie round the wrists
+    const lh = this.leftHand, rh = this.hand;
+    if (!lh || !rh) return;
+    if (!this._tie) {
+      if (!TIE_GEO) { TIE_GEO = new THREE.BoxGeometry(1, 1.3, 1.5); TIE_MAT = new THREE.MeshLambertMaterial({ color: 0x15171a }); }
+      this._tie = new THREE.Mesh(TIE_GEO, TIE_MAT);
+      this.group.add(this._tie);
+    }
+    const a = lh.getWorldPosition(_tb), b = rh.getWorldPosition(_tc);
+    const gq = this.group.getWorldQuaternion(_tq).invert();
+    const dir = _te.copy(b).sub(a).applyQuaternion(gq), len = dir.length();
+    this._tie.position.copy(this.group.worldToLocal(_td.copy(a).add(b).multiplyScalar(0.5)));
+    if (len > 1e-4) this._tie.quaternion.setFromUnitVectors(X_AXIS, dir.multiplyScalar(1 / len));
+    this._tie.scale.set(Math.max(2.2, len + 1.6), 1, 1);
+    this._tie.visible = k > 0.6;
+  }
+
+  /**
+   * D161: an unarmed man's arms — down at his sides, a little out, the elbows a little bent; moving (mv 0…1, run 0…1)
+   * each swings forward and back against the leg of its side (the gait phase: 0 — the left foot's mid-swing), running
+   * the elbows bend more. Directions in his own frame (forward +z, left +x, up +y), blended by k.
+   */
+  _looseArms(k, mv, rn) {
+    const LA = HUMAN_ANIM.looseArms;
+    this.group.updateMatrixWorld(true);
+    const wq = _tw.copy(this.wrap.getWorldQuaternion(_tq));
+    const amp = mv * (LA.walk + (LA.run - LA.walk) * rn), bend = LA.bend + (LA.runBend - LA.bend) * rn * mv;
+    const sw = Math.sin(this.phase * Math.PI * 2);
+    for (const [side, sx, sg] of [['Left', 1, -1], ['Right', -1, 1]]) {
+      const UA = this.bones.get(`${side}Arm`), FA = this.bones.get(`${side}ForeArm`), HD = this.bones.get(`${side}Hand`);
+      if (!UA || !FA || !HD) continue;
+      const a = sg * sw * amp; // + forward
+      this._aimBone(UA, FA, _ta.set(sx * 0.17, -Math.cos(a), Math.sin(a)).normalize().applyQuaternion(wq), k);
+      const b = a + bend + Math.max(0, a) * 0.5;
+      this._aimBone(FA, HD, _ta.set(sx * 0.06, -Math.cos(b), Math.sin(b)).normalize().applyQuaternion(wq), k);
+    }
+  }
+
+  /** D161: an upper-body layer in step with the legs (the shared gait phase, offset by its clip's left-foot swing). */
+  _inStep(a) {
+    const id = this.idOf.get(a), ph = this.phase + (this.tpl.gait[id] || 0);
+    a.time = (ph - Math.floor(ph)) * a.getClip().duration * 0.999;
   }
 
   /** D159: turns `bone` so the line to its `child` points along the world direction `dir` (blended by k). */

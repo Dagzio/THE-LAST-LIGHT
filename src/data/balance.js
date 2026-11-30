@@ -3,9 +3,10 @@
 export const DAMAGE = {
   minDamage: 1,                // clamp
   illuminatedBonus: 0,         // no light beam in KILL LIST
-  // where a bullet lands relative to the target's facing: the sides take × sideMult (D52), the back × backMult only
-  // for types with rearArmor / boss
-  directional: { frontCos: 0.5, backCos: -0.5, sideMult: 0.85, backMult: 0.65 },
+  // where a bullet lands relative to the target's facing (the hero's rounds into enemies). D161 (user, the audit: the
+  // flank was punished — the side took ×0.85, the back ×1): the side × sideMult, the back × backMult — going round
+  // an enemy pays
+  directional: { frontCos: 0.5, backCos: -0.5, sideMult: 1, backMult: 1.5 },
 };
 
 export const PROJECTILES = {

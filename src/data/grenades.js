@@ -22,6 +22,9 @@ export const GRENADE_RULES = {
   bounce: 0.45,             // a bounce keeps this part of the distance left and of the speed
   bounceMin: 12,            // world units: it always rolls back at least this far off a face
   maxBounces: 3,
+  // D161 (user, the audit: a frag at his own feet cost nothing): the hero in the blast takes its damage × this (the same
+  // falloff, walls shield him too; a roll's invulnerability saves him)
+  selfDamageMult: 0.6,
   arcHeight: 26,            // presentation: the lob's bump over its straight drop from the hand (low — under the walls)
   previewDots: 14,          // dotted trajectory while aiming
 };

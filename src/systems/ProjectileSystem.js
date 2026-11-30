@@ -98,6 +98,12 @@ export class ProjectileSystem {
         return;
       }
       const stats = p.stats || this.getWeaponStats(p.weaponId);
+      // D161: behind armoured glass (the sniper's cab) — only the weapons listed get through; the others stop on it
+      if (hit.onlyBy && !hit.onlyBy.includes(stats.id)) {
+        this.events.emit('outOfReach', hit, time);
+        this._blocked(p, hitT);
+        return;
+      }
       const r = computeDamage(stats.damage, stats, hit, this.modifiers, this.rng, hitDirectionMult(hit, p.vx, p.vy));
       // D85: the silenced pistol fells an enemy who is not fighting the hero (unaware) — ×sneakMult
       if (stats.sneakMult && hit.ai && hit.ai.mode !== 'combat') r.amount *= stats.sneakMult;

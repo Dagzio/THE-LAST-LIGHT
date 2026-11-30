@@ -354,6 +354,10 @@ export class MissionRun {
       this.giveWeapon(pk.item);
     } else if (item === 'grenades') {
       this.grenades.add('frag', count);
+    } else if (item === 'ammo' && d.for) {
+      // D161: a box for one gun (the watch platform's sniper rounds) — its magazines for it only
+      const w = this.weaponStates[d.for];
+      if (w) this.giveAmmo(w.stats.ammo, w.stats.magazineSize * count);
     } else if (item === 'ammo') {
       // D88: a box of rounds — a magazine's worth for every carried gun (count = magazines)
       for (const id of this.inventory) { const w = this.weaponStates[id]; this.giveAmmo(w.stats.ammo, w.stats.magazineSize * count); }
@@ -391,6 +395,7 @@ export class MissionRun {
       if (pk.def.refill > 0 && pk.openedAt >= 0 && time - pk.openedAt >= pk.def.refill) pk.openedAt = -1;
       const d = Math.hypot(p.x - pk.def.x, p.y - pk.def.y);
       if (pk.def.kind === 'crate') {
+        if (pk.def.for && !this.inventory.includes(pk.def.for)) continue; // D161: a box for a gun not carried yet waits
         if (pk.openedAt < 0 && d <= INTERACT.radius + p.radius && d < bestD) { best = pk; bestD = d; }
       } else if (pk.def.kind === 'terminal' || pk.def.kind === 'search' || pk.def.kind === 'activate' || pk.def.kind === 'inspect' || pk.def.kind === 'door') { // (D148: a scene's spot; D150: a stairs door)
         // D85 stealth: the copy is held at the terminal (the stealth director advances it) — not a walk-over pickup;
@@ -700,6 +705,7 @@ export class MissionRun {
     const aimAt = (this.mode && this.mode.aimTargets) || this.enemies;
     // D107 (user): in cover the aim still locks — in high cover only a target he can really fire at from there
     const coverOk = p.cover && p.cover.kind === 'high' ? this._coverOk || (this._coverOk = (e) => this.controller.canFireAt(this.player, e.x, e.y)) : null;
+    this.autoAim.weaponId = this.weapon.weaponId; // (D161: a target only some guns hurt)
     if (this.autoFire && !this.grenadeArmed && p.alive) this.autoAim.update(p, aimAt, this.weapon.stats.range, this._peekFrom(p), coverOk);
     else this.autoAim.reset();
     const trigger = fire && !this.holdFire && !this.grenadeArmed && !p.dodging && !p.takedown; // D82: no shots mid-roll
@@ -720,7 +726,7 @@ export class MissionRun {
     this.ai.update(this.enemies, p, dt, time);
     if (this.mode) this.mode.update(dt, time); // D85: the mode's rules (detection level / alarm, spawns, supplies)
     this.projectileSystem.update(this.enemies, dt, time);
-    this.grenades.update(this.enemies, time);
+    this.grenades.update(this.enemies, time, p); // (D161: his own blast hurts him too)
     this._updatePickups(time);
     this._updateObjectives();
     if (!p.alive) this._setDefeat('player');

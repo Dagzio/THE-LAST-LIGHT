@@ -414,6 +414,8 @@ const ROWS = [
   ['alert.suspicious', 'SUSPICIOUS', 'ПІДОЗРА', 'ПОДОЗРЕНИЕ', 'VERDACHT', 'SOSPETTO', 'SOUPÇON', 'SOSPECHA', 'SUSPEITA', 'اشتباه', '警戒'],
   ['alert.search', 'SEARCHING', 'ПОШУК', 'ПОИСК', 'SUCHE', 'RICERCA', 'RECHERCHE', 'BÚSQUEDA', 'BUSCA', 'تفتيش', '捜索'],
   ['alert.alarm', 'ALARM', 'ТРИВОГА', 'ТРЕВОГА', 'ALARM', 'ALLARME', 'ALERTE', 'ALARMA', 'ALARME', 'إنذار', '警報'],
+  ['alert.combat', 'COMBAT', 'БІЙ', 'БОЙ', 'KAMPF', 'SCONTRO', 'COMBAT', 'COMBATE', 'COMBATE', 'اشتباك', '交戦'], // D161: a story level's scale
+  ['alert.radio', 'RADIO CALL', 'ВИКЛИК ПО РАЦІЇ', 'ВЫЗОВ ПО РАЦИИ', 'FUNKSPRUCH', 'CHIAMATA RADIO', 'APPEL RADIO', 'LLAMADA DE RADIO', 'CHAMADA DE RÁDIO', 'نداء لاسلكي', '無線連絡'],
   ['vis.hidden', 'HIDDEN', 'СХОВАНИЙ', 'СКРЫТ', 'VERBORGEN', 'NASCOSTO', 'CACHÉ', 'OCULTO', 'OCULTO', 'مختبئ', '隠密'],
   ['vis.dim', 'IN SHADOW', 'У ТІНІ', 'В ТЕНИ', 'IM SCHATTEN', 'IN OMBRA', 'DANS L’OMBRE', 'EN SOMBRA', 'NA SOMBRA', 'في الظل', '影の中'],
   ['vis.lit', 'EXPOSED', 'НА СВІТЛІ', 'НА СВЕТУ', 'IM LICHT', 'ALLA LUCE', 'EXPOSÉ', 'EXPUESTO', 'EXPOSTO', 'مكشوف', '光の中'],
@@ -461,6 +463,7 @@ const ROWS = [
   ['weapon.rifle', 'M4A1 ASSAULT RIFLE', 'ШТУРМОВА ГВИНТІВКА M4A1', 'ШТУРМОВАЯ ВИНТОВКА M4A1', 'STURMGEWEHR M4A1', 'FUCILE D’ASSALTO M4A1', 'FUSIL D’ASSAUT M4A1', 'FUSIL DE ASALTO M4A1', 'FUZIL DE ASSALTO M4A1', 'بندقية هجومية M4A1', 'アサルトライフル M4A1'],
   ['banner.rifle', 'M4A1 TAKEN', 'M4A1 ВЗЯТО', 'M4A1 ВЗЯТ', 'M4A1 GENOMMEN', 'M4A1 PRESO', 'M4A1 PRIS', 'M4A1 OBTENIDO', 'M4A1 OBTIDO', 'تم أخذ M4A1', 'M4A1 入手'],
   ['banner.ammo', '+{n} ROUNDS', '+{n} НАБОЇВ', '+{n} ПАТРОНОВ', '+{n} SCHUSS', '+{n} COLPI', '+{n} BALLES', '+{n} BALAS', '+{n} BALAS', '+{n} طلقة', '弾薬 +{n}'],
+  ['banner.armoredCab', 'ARMOURED GLASS — USE THE SNIPER RIFLE', 'БРОНЕСКЛО — ПОТРІБНА СНАЙПЕРСЬКА ГВИНТІВКА', 'БРОНЕСТЕКЛО — НУЖНА СНАЙПЕРСКАЯ ВИНТОВКА', 'PANZERGLAS — NIMM DAS SCHARFSCHÜTZENGEWEHR', 'VETRO BLINDATO — SERVE IL FUCILE DI PRECISIONE', 'VITRE BLINDÉE — IL FAUT LE FUSIL DE PRÉCISION', 'CRISTAL BLINDADO — USA EL FUSIL DE FRANCOTIRADOR', 'VIDRO BLINDADO — USE O FUZIL DE PRECISÃO', 'زجاج مصفّح — استخدم بندقية القنص', '防弾ガラス — 狙撃銃を使え'], // D161
   ['banner.noAmmo', 'NO AMMO', 'НЕМАЄ НАБОЇВ', 'НЕТ ПАТРОНОВ', 'KEINE MUNITION', 'MUNIZIONI FINITE', 'PLUS DE MUNITIONS', 'SIN MUNICIÓN', 'SEM MUNIÇÃO', 'لا ذخيرة', '弾切れ'],
   // D89 training ground: a round stopped on a lesson's target
   ['banner.useTakedown', 'BULLETS WON’T WORK — SNEAK UP', 'КУЛІ НЕ ДІЮТЬ — ПІДКРАДИСЯ', 'ПУЛИ НЕ БЕРУТ — ПОДКРАДИСЬ', 'KUGELN NUTZLOS — ANSCHLEICHEN', 'I PROIETTILI NON BASTANO — AVVICINATI', 'BALLES INUTILES — APPROCHE-TOI', 'LAS BALAS NO SIRVEN — ACÉRCATE', 'BALAS NÃO ADIANTAM — APROXIME-SE', 'الرصاص لا ينفع — تسلّل', '弾は効かない — 忍び寄れ'],

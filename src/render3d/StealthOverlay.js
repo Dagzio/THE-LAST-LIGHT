@@ -7,8 +7,12 @@
 // frame, round robin), the colour and the suspicion fill ease too; soft edges — the alpha falls off towards the
 // sides and the far end (apex → middle ring → rim).
 // Cost: ONE mesh for all cones (≤ MAX_CONES × 2 fans × RAYS × 9 vertices), two instanced meshes (bars, rings).
+// D161 (user, the audit — a story level): `mission` — fainter sectors only for the guards not fighting (their real
+// sector: the torch's light is narrower), as far as they see the hero now (sneaking: SNEAK.rangeMult); the meter's bar;
+// the red bar of a radio call to the alarm (run.mode.radioCall); no sector for the sniper (his laser warns).
 import * as THREE from '../../lib/three.module.js';
 import { BLOCK } from '../systems/Collision.js';
+import { STEALTH } from '../data/stealth.js';
 
 const RAYS = 24;
 const MAX_CONES = 12;
@@ -28,8 +32,10 @@ const smoothstep = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
 
 export class StealthOverlay {
   /** @param {THREE.Scene} scene  @param {THREE.Quaternion} faceCam the billboard rotation (bars face the camera) */
-  constructor(scene, faceCam, rays = RAYS) {
+  constructor(scene, faceCam, rays = RAYS, mission = false) {
     this.scene = scene;
+    this.mission = mission;
+    this._sneak = false;
     this.faceCam = faceCam;
     this.rays = rays;
     const verts = MAX_CONES * 2 * rays * 9;
@@ -84,12 +90,13 @@ export class StealthOverlay {
     this.frame++;
     const dt = this.lastTime < 0 ? 0 : Math.min(0.1, Math.max(0, time - this.lastTime));
     this.lastTime = time;
-    const p = run.player, world = run.world;
+    const p = run.player, world = run.world, mission = this.mission, md = run.mode;
+    this._sneak = mission && p.stance === 'crouch';
     // the nearest on-screen living enemies
     const list = this._list || (this._list = []);
     list.length = 0;
     for (const e of run.enemies) {
-      if (!e.alive || e.ai.mode === 'grabbed' || e.noCone || !onScreen(e.x, e.y)) continue;
+      if (!e.alive || e.ai.mode === 'grabbed' || e.noCone || e.captured || !onScreen(e.x, e.y)) continue;
       list.push(e);
     }
     list.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
@@ -120,14 +127,17 @@ export class StealthOverlay {
       c.bright += ((state === 'calm' ? 0 : 1) - c.bright) * easeC;
       const at = posOf ? posOf(e) : e;
       const half = this._half(e);
-      const baseA = 0.34 + 0.08 * c.bright;
-      v = this._fan(v, c, at.x, at.y, e.faceAngle, half, 1, c.col, baseA);
-      if (c.s > 0.02) v = this._fan(v, c, at.x, at.y, e.faceAngle, half, Math.min(1, c.s), c.col, 0.6);
+      // D161: a story level — no sector while he fights (or for the sniper), fainter when calm
+      const cone = !mission || !(state === 'combat' || ai.mode === 'assault' || ai.mode === 'flee' || ai.mode === 'cast' || e.type.sniper);
+      const baseA = mission ? 0.26 + 0.12 * c.bright : 0.34 + 0.08 * c.bright;
+      if (cone) v = this._fan(v, c, at.x, at.y, e.faceAngle, half, 1, c.col, baseA);
+      if (cone && c.s > 0.02) v = this._fan(v, c, at.x, at.y, e.faceAngle, half, Math.min(1, c.s), c.col, 0.6);
       // the suspicion bar over his head; D88: a guard who spotted the hero — his radio call (red, fills to the alarm)
-      const radio = ai.mode === 'combat' && Number.isFinite(ai.radioAt) && ai.radioFor > 0 ? 1 - Math.max(0, ai.radioAt - time) / ai.radioFor : -1;
+      const radio = mission ? (md && md.radioCall ? md.radioCall(e, time) : -1)
+        : ai.mode === 'combat' && Number.isFinite(ai.radioAt) && ai.radioFor > 0 ? 1 - Math.max(0, ai.radioAt - time) / ai.radioFor : -1;
       const fill = radio >= 0 ? radio : s;
       if ((radio >= 0 || (s > 0.02 && s < 1)) && bars < MAX_CONES) {
-        const top = 62 * (e.type.scale || 1) + 10, w = radio >= 0 ? 32 : 26;
+        const top = 62 * (e.type.scale || 1) + 27, w = radio >= 0 ? 32 : 26; // (D161: above the HP bar and the '?' / '!' badge)
         P.set(at.x, top, at.y - 4); S.set(w + 2, 4, 1); M.compose(P, this.faceCam, S); this.barBack.setMatrixAt(bars, M);
         P.set(at.x - (w * (1 - fill)) / 2, top + 0.2, at.y - 3.8); S.set(Math.max(0.01, w * fill), 2.6, 1); M.compose(P, this.faceCam, S); this.barFill.setMatrixAt(bars, M);
         this.barFill.setColorAt(bars, radio >= 0 ? BAR_RED : BAR_AMBER);
@@ -159,8 +169,11 @@ export class StealthOverlay {
     if (this.frame % 120 === 0) { const ids = new Set(run.enemies.map((e) => e.id)); for (const id of this.cache.keys()) if (!ids.has(id)) this.cache.delete(id); }
   }
 
-  _range(e) { const busy = e.busy && e.ai.mode === 'idle'; return e.type.view.range * (busy ? 0.6 : 1); }
-  _half(e) { const busy = e.busy && e.ai.mode === 'idle'; return ((e.type.view.fov * Math.PI) / 360) * (busy ? 0.75 : 1); }
+  _range(e) {
+    if (this.mission) return e.type.view.range * (this._sneak ? STEALTH.missionSneak.rangeMult : 1); // (D161: as far as he sees the hero now)
+    const busy = e.busy && e.ai.mode === 'idle'; return e.type.view.range * (busy ? 0.6 : 1);
+  }
+  _half(e) { const busy = !this.mission && e.busy && e.ai.mode === 'idle'; return ((e.type.view.fov * Math.PI) / 360) * (busy ? 0.75 : 1); }
 
   _cone(e) {
     let c = this.cache.get(e.id);

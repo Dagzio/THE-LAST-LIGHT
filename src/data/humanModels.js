@@ -46,6 +46,12 @@ export const HUMAN_ANIM = {
   // circle allows (the circle is wider than the body's depth); presentation only
   coverHugHigh: 7,
   coverHugLow: 6,
+  // D161 (user, the audit): the unarmed (the dispatcher, the ship's crew) — the user's clips all hold a gun, so their
+  // arms hang at their sides (elbows a little bent), swinging in step with the legs: `walk` / `run` rad each way, the
+  // elbow bent `bend` standing … `runBend` running; a takedown's victim, kicked to his knees, falls on from there —
+  // each death clip from where its hips are at a kneel's height (measured on the clips)
+  looseArms: { walk: 0.36, run: 0.62, bend: 0.22, runBend: 1.25 },
+  takedownDeath: { die: 1.05, die2: 1.3, die3: 0.95 },
   // D110 / D114 (user): turning on the spot (standing, below `below` u/s) faster than `from` rad/s plays the user's turn
   // clips' legs (render3d/humans.js; the hero and the enemies)
   // D124 (user: the D123 turns looked like sliding round on the spot): standing (below `below` u/s) the legs keep their

@@ -32,7 +32,7 @@ export function computeDamage(base, source, target, mods, rng, dirMult = 1) {
   result.crit = critChance > 0 && rng.next() < critChance;
   if (result.crit) dmg *= source.critMultiplier || 1;     // 5
   if (target.illuminated) dmg *= 1 + DAMAGE.illuminatedBonus; // 6
-  if (dirMult > 0 && dirMult < 1) dmg *= dirMult;          // 6b
+  if (dirMult > 0 && Number.isFinite(dirMult)) dmg *= dirMult; // 6b (D161: a bonus too — the back)
   dmg -= target.armor || 0;                                // 7 (flat)
   if (!Number.isFinite(dmg) || dmg < DAMAGE.minDamage) dmg = DAMAGE.minDamage; // 8
   result.amount = dmg;
@@ -49,6 +49,5 @@ export function hitDirectionMult(e, vx, vy) {
   if (!(v > 0) || !Number.isFinite(e.faceAngle)) return 1;
   const c = -(Math.cos(e.faceAngle) * vx + Math.sin(e.faceAngle) * vy) / v; // cos(facing, direction to the shooter)
   if (c >= D.frontCos) return 1;
-  if (c > D.backCos) return D.sideMult;
-  return e.type && (e.type.boss || e.type.rearArmor) ? D.backMult : 1;
+  return c > D.backCos ? D.sideMult : D.backMult;
 }

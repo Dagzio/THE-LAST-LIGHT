@@ -34,6 +34,8 @@ export class MissionTakedown {
   applyCheckpoint(cp) { if (this.tasks) this.tasks.applyCheckpoint(cp); }
   get alarmOn() { return !!this.tasks && this.tasks.alarmOn; }        // D146
   alarmPanels() { return this.tasks ? this.tasks.alarmPanels() : null; }
+  /** D161: an enemy's radio call in progress (0…1) or −1. */
+  radioCall(e, time) { return this.tasks ? this.tasks.radioCall(e, time) : -1; }
   dispose() { if (this.tasks) this.tasks.dispose(); }
 
   /** Before the hero moves: a takedown in progress goes on; F / E (touch) starts one on an unaware guard from behind. */

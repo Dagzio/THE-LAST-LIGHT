@@ -144,6 +144,16 @@ export class MissionTasks {
     this._save(); // a key moment: the alarm is down
   }
 
+  /**
+   * D161 (user, the audit: the radio call was invisible in a story level): this enemy's call to the alarm in progress,
+   * 0…1 (the red bar over him, the HUD's scale), or −1 — no call on (none, the alarm already up or cut, not watched now).
+   */
+  radioCall(e, time) {
+    const A = this.run.level.alarm;
+    if (!A || this.alarm !== null || !e.alive || !(e.alarmAt > 0) || !this._alarmWatch()) return -1;
+    return Math.min(1, Math.max(0, 1 - (e.alarmAt - time) / A.radio));
+  }
+
   /** The alarm panels to point at while it rings (the run's pointers: a frame + the second arrow). */
   alarmPanels() {
     if (this.alarm !== 'on') return null;

@@ -18,6 +18,28 @@ const OBJ = { x: 0, y: 0 };
 const OBJ2 = { x: 0, y: 0 };
 
 /** D91: the HUD things a control's tag must not cover. */
+/**
+ * D161: a story level's alert now — [level 0…3, its words]: the alarm ringing (3); a fight (2 — a radio call to the
+ * alarm on: "RADIO CALL"); a guard looking for the hero / a meter rising (1); calm (0).
+ */
+function missionAlert(run) {
+  const m = run.mode, t = run.lastTime;
+  if (m.alarmOn) return [3, 'alert.alarm'];
+  let fight = false, call = false, search = false, sus = false;
+  for (const e of run.enemies) {
+    if (!e.alive || e.captured) continue;
+    const ai = e.ai;
+    if (m.radioCall && m.radioCall(e, t) >= 0) call = true;
+    if (ai.mode === 'combat' || ai.mode === 'assault') fight = true;
+    else if (ai.mode === 'alert' || ai.mode === 'search' || ai.mode === 'flee' || ai.investigate) search = true;
+    else if ((ai.suspicion || 0) > 0.05) sus = true;
+  }
+  if (call) return [2, 'alert.radio'];
+  if (fight) return [2, 'alert.combat'];
+  if (search) return [1, 'alert.search'];
+  return sus ? [1, 'alert.suspicious'] : [0, 'alert.calm'];
+}
+
 const TAG_OBSTACLES = '.ring-btn, .hud-objective, .stealth-hud, .hud-plate, .hud-weapon, .act-btn, .neon-btn, .touch-stick, .kiosk-prompt';
 
 /** D90: the HUD element of each control lit up by the training ground: [keyboard, touch] selectors. */
@@ -93,6 +115,9 @@ export class HUD {
     // D88: rounds taken (a body, a box), the gun empty with nothing to switch to
     ev.on('ammoPickup', (type, n) => this._showBanner('banner.ammo', { n }));
     ev.on('noAmmo', () => this._showBanner('banner.noAmmo'));
+    // D161: rounds stopping on the sniper's armoured cab — what gets through (once in a while, not every round)
+    let reachNote = -Infinity;
+    ev.on('outOfReach', () => { const t = performance.now(); if (t - reachNote > 6000) { reachNote = t; this._showBanner('banner.armoredCab'); } });
     ev.on('doorUnlocked', (id) => { if (id !== 'exit') this._showBanner('banner.doorOpen'); });
     game.sm.onChange(() => { if (!game.sm.inMap) { this._hideBanner(); this._hideCall(); } });
     this.el.banner.addEventListener('animationend', () => this._hideBanner());
@@ -121,7 +146,7 @@ export class HUD {
       hitFlash: null, lastHitAt: null, objKey: '', objIdx: -1, levelKey: '', items: '', slots: '', gKey: '', dashPct: -1,
       dashCooling: false, crateOn: null, cx: -1, cy: -1, arrowOn: null, ax: -1, ay: -1, aa: -1, interact: null,
       coverOn: null, kx: -1, ky: -1, coverBtn: '', crateLabel: '', tutKey: '',
-      alert: -1, vis: '', ctxKey: '', cxx: -1, cxy: -1, crouch: null, survKey: '',
+      alert: -1, alertKey: '', vis: '', ctxKey: '', cxx: -1, cxy: -1, crouch: null, survKey: '',
     };
   }
 
@@ -199,6 +224,14 @@ export class HUD {
       }
       const v = m.heroVisibility, vis = v < 0.38 ? 'hidden' : v < 0.7 ? 'dim' : 'lit';
       if (vis !== c.vis) { c.vis = vis; el.vis.dataset.vis = vis; el.visText.textContent = T(`vis.${vis}`); }
+    } else if (run.modeId === 'mission') { // D161 (user, the audit): a story level's scale — shown while it is not calm
+      const [lv, lk] = missionAlert(run);
+      if (lk !== c.alertKey) {
+        c.alertKey = lk;
+        el.stealth.dataset.level = String(lv);
+        el.stealth.classList.toggle('on', lv > 0);
+        el.alertLabel.textContent = T(lk);
+      }
     }
     // the context label over the target
     let key = '', x = 0, y = 0, h = 66;

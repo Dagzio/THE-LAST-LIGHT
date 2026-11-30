@@ -11,6 +11,13 @@ export const STEALTH = {
   // button): sneaking in a mission he moves at `speed`, is never felt from behind (the guards' near sense), and is
   // seen only within `rangeMult` of their view range (cone and line of sight as always); a fight sees him whole
   missionSneak: { speed: 52, rangeMult: 0.6 },
+  // D161 (user, the audit: in a story level a guard whose sector the hero entered fought at once — the lessons taught a
+  // meter): a story level's guard spots the hero over `fillNear`…`fillFar` s of sight (close … at the edge of his
+  // range; × `periphMult` at the side of his sector, × the part of him seen in cover), `awareMult` × faster once he
+  // knows of the hero (alerted, looking into a noise); from `noticeAt` he stops and turns to look; out of sight for
+  // `decayAfter` s the meter falls `decay` /s — from `investigateAt` up he first goes to look at the spot. Off the screen
+  // he notices nothing (a fight goes on). Drawn: render3d/StealthOverlay.js (the sector, the bar), the HUD's scale.
+  missionSpot: { fillNear: 0.4, fillFar: 0.8, periphFrom: 0.6, periphMult: 0.6, awareMult: 2, noticeAt: 0.12, investigateAt: 0.5, decayAfter: 1, decay: 0.5 },
   runNoise: { radius: 150, every: 0.35 },           // a running hero is heard this far, a ring every 0.35 s
   noise: { roll: 180, takedown: 60, silenced: 140 }, // units
   // detection (per enemy suspicion 0…1; the per-tick rate, §3.4)

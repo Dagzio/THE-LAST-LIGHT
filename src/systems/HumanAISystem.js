@@ -15,6 +15,7 @@ import { STEALTH } from '../data/stealth.js';
 import { TASKS } from '../data/tasks.js';
 
 const SNEAK = STEALTH.missionSneak; // D149
+const SPOT = STEALTH.missionSpot;   // D161
 
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -99,7 +100,7 @@ export class HumanAISystem {
     const dt = Number.isFinite(ai.thoughtAt) ? Math.min(0.5, time - ai.thoughtAt) : 0;
     ai.thoughtAt = time;
     let seen = false, rate = 0;
-    if (p.alive) {
+    if (p.alive && this._onScreen(e)) { // (D161: off the screen he notices nothing)
       const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy);
       const busy = e.busy && ai.mode === 'idle';
       const search = this.searching(time);
@@ -224,6 +225,8 @@ export class HumanAISystem {
     const ai = e.ai;
     if (ai.mode === 'flee' || ai.mode === 'cast') { ai.sees = false; return; } // D148: running, he looks only where he runs
     let sees = this._sees(e, p);
+    // D161 (user, the audit: spotted by a guard the player could not see): off the screen nothing new is noticed
+    if (sees && ai.mode !== 'combat' && ai.mode !== 'assault' && !this._onScreen(e)) sees = false;
     // D148: an attacker keeps heading for his spot — he only notes the hero to shoot at him on the way
     if (ai.mode === 'assault') {
       if (sees && !ai.sees) ai.reactAt = Math.max(ai.reactAt, time + e.type.reaction);
@@ -232,19 +235,25 @@ export class HumanAISystem {
       return;
     }
     if (sees && e.type.unarmed) { this.flee(e, time); ai.sees = false; return; } // D148: the dispatcher runs
-    // D126: a hero in cover, only partly showing, is not spotted at once — the glimpse builds by the part seen
-    const C = T.coverSpot, gdt = Number.isFinite(ai.glimpseAt) ? Math.min(0.5, time - ai.glimpseAt) : 0;
+    // D161 (the audit): the meter — he spots the hero over a moment of sight, not at once (D126: in cover by the part
+    // of him seen)
+    const gdt = Number.isFinite(ai.glimpseAt) ? Math.min(0.5, time - ai.glimpseAt) : 0;
     ai.glimpseAt = time;
-    if (sees && ai.mode !== 'combat' && p.cover) {
-      const part = this.bodySeen(e, p, p.lowProfile ? BLOCK.SIGHT | BLOCK.LOW : BLOCK.SIGHT);
-      if (part < C.full) {
-        ai.glimpse = Math.min(1, (ai.glimpse || 0) + gdt * C.rate * part);
-        if (ai.glimpse < 1) sees = false;
+    if (ai.mode !== 'combat') {
+      const s0 = ai.suspicion || 0;
+      if (sees) {
+        ai.suspicion = Math.min(1, s0 + gdt * this._spotRate(e, p));
+        ai.seenAt = time; ai.lastSeenX = p.x; ai.lastSeenY = p.y;
+        if (ai.suspicion < 1) sees = false;
+      } else if (s0 > 0 && !(time - (ai.seenAt ?? -Infinity) <= SPOT.decayAfter)) {
+        // lost him after a good look: he goes to see what it was
+        if (s0 >= SPOT.investigateAt && (ai.mode === 'idle' || ai.mode === 'patrol' || ai.mode === 'return')) this.investigate(e, ai.lastSeenX, ai.lastSeenY, time, s0);
+        ai.suspicion = Math.max(0, s0 - SPOT.decay * gdt);
       }
-    } else if (!sees) ai.glimpse = Math.max(0, (ai.glimpse || 0) - gdt * C.fade);
+    }
     if (sees) {
-      ai.glimpse = 0;
       if (ai.mode !== 'combat') {
+        ai.suspicion = 1;
         ai.reactAt = Math.max(ai.reactAt > time ? ai.reactAt : 0, time + e.type.reaction * (ai.aware ? 0.6 : 1));
         if (!ai.aware) this.events.emit('spotted', e);
         ai.mode = 'combat';
@@ -255,6 +264,23 @@ export class HumanAISystem {
       ai.lastSeenX = p.x; ai.lastSeenY = p.y; ai.lastSeenAt = time;
     }
     ai.sees = sees;
+  }
+
+  /**
+   * D161: how fast a story level's guard spots the hero in sight (the meter's /s): `fillNear`…`fillFar` s by the distance
+   * within his range (sneaking: the shorter one), slower at the side of his sector and by the part of him seen in cover,
+   * faster once the guard knows of him.
+   */
+  _spotRate(e, p) {
+    const V = e.type.view, ai = e.ai, dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy);
+    const R = V.range * (p.stance === 'crouch' ? SNEAK.rangeMult : 1);
+    const k = clamp01((d - V.near) / Math.max(1, R - V.near));
+    const half = (V.fov * Math.PI) / 360, a = Math.abs(angDiff(Math.atan2(dy, dx), e.faceAngle));
+    const periph = d > V.near && a > SPOT.periphFrom * half ? SPOT.periphMult : 1;
+    let part = p.cover ? this.bodySeen(e, p, p.lowProfile ? BLOCK.SIGHT | BLOCK.LOW : BLOCK.SIGHT) : 1;
+    if (part >= T.coverSpot.full) part = 1;
+    const aware = ai.aware || ai.investigate || ai.mode === 'alert' || ai.mode === 'search';
+    return (part * periph * (aware ? SPOT.awareMult : 1)) / (SPOT.fillNear + (SPOT.fillFar - SPOT.fillNear) * k);
   }
 
   /** An enemy who spotted the hero alerts the others near him (in sight of him or in the same room). */
@@ -373,8 +399,9 @@ export class HumanAISystem {
     const ai = e.ai, S = e.type.speed;
     let mx = 0, my = 0, speed = 0, face = e.faceAngle, turn = 4;
     // D85 stealth: noticing something (the meter rising) — he stops and turns towards it
-    const noticing = this.stealth && (ai.mode === 'idle' || ai.mode === 'patrol' || ai.mode === 'return')
-      && ai.suspicion >= this.stealth.noticeAt && time - ai.seenAt < 1;
+    // D161: in a story level too (its own meter)
+    const noticing = (ai.mode === 'idle' || ai.mode === 'patrol' || ai.mode === 'return')
+      && ai.suspicion >= (this.stealth ? this.stealth.noticeAt : SPOT.noticeAt) && time - ai.seenAt < 1;
     if (noticing) {
       face = Math.atan2(ai.lastSeenY - e.y, ai.lastSeenX - e.x);
       turn = 2;
@@ -410,7 +437,7 @@ export class HumanAISystem {
         }
         const dx = NEXT.x - e.x, dy = NEXT.y - e.y, d = Math.hypot(dx, dy) || 1;
         // D85: investigating (stealth) is a brisk walk, not a charge
-        mx = dx / d; my = dy / d; speed = ai.investigate ? S.patrol * this.stealth.investigate.speedMult : S.combat; face = Math.atan2(dy, dx); turn = 7;
+        mx = dx / d; my = dy / d; speed = ai.investigate ? S.patrol * (this.stealth || STEALTH).investigate.speedMult : S.combat; face = Math.atan2(dy, dx); turn = 7;
         break;
       }
       case 'combat': {

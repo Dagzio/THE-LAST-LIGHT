@@ -1675,6 +1675,9 @@ button.hud-weapon { pointer-events: auto; background: none; border: 0; padding: 
 .stealth-hud { display: none; align-items: center; gap: 10px; margin-top: 8px; padding: 5px 12px; background: rgba(8, 11, 16, 0.78);
   font-family: var(--font-display); font-weight: 800; font-stretch: condensed; letter-spacing: 0.08em; color: #cfd6df; font-size: 15px; }
 body[data-mode="stealth"] #screen-game .stealth-hud { display: inline-flex; }
+/* D161: a story level — the scale only while it is not calm, no visibility eye (no light rules there) */
+body[data-mode="mission"] #screen-game .stealth-hud.on { display: inline-flex; }
+body[data-mode="mission"] #screen-game .stealth-hud .vis-label { display: none; }
 .alert-pips { display: inline-flex; gap: 3px; }
 .alert-pips i { width: 14px; height: 6px; background: rgba(255, 255, 255, 0.14); }
 .stealth-hud[data-level="0"] .alert-pips i:nth-child(-n+1) { background: #8fd0ff; }

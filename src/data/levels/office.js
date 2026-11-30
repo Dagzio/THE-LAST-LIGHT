@@ -251,26 +251,24 @@ export const OFFICE = {
   ],
 
   // enemies: type (data/humans.js), post, facing (rad: 0 east, π/2 south, π west, −π/2 north), optional patrol loop
+  // D161 (user, the audit: level 1 was the densest of all — 16 on the floor): 5 taken off where two shared a room or a
+  // way (the break room's, the security room's patrol, the open space's standing gunman, the conference's second, the
+  // server room's standing one) — 11 on the floor, a quiet way through is real
   enemies: [
     // D92 (user): the two nearest the start are gone; a guard (pistol, idle) stands right of the turnstiles
     { type: 'thug', x: 1395, y: 1172, angle: Math.PI },
     { type: 'gunman', x: 400, y: 1040, angle: 0, patrol: [[400, 1040], [1750, 1040]] },
-    { type: 'thug', x: 560, y: 1230, angle: Math.PI / 2 },
     { type: 'thug', x: 330, y: 1580, angle: 0, patrol: [[330, 1580], [690, 1580]] },
     { type: 'heavy', x: 1990, y: 1300, angle: Math.PI, carries: null },
-    { type: 'gunman', x: 1750, y: 1250, angle: Math.PI / 2, patrol: [[1750, 1250], [1750, 1400]] },
     // D118 (user: he searches the cabinet by the door — the hero can sneak up behind him): his back to the room, facing
     // the bookcase, going through it (usy); unaware he can be taken down silently (F)
     { type: 'thug', x: 1730, y: 1500, angle: -Math.PI / 2, busy: true },
     { type: 'thug', x: 300, y: 540, angle: 0, patrol: [[300, 540], [1200, 540]] },
-    { type: 'gunman', x: 1150, y: 840, angle: Math.PI },
     { type: 'thug', x: 350, y: 300, angle: 0, busy: true }, // D83: going through the files
     { type: 'gunman', x: 600, y: 840, angle: 0, patrol: [[600, 840], [1100, 840]] },
     { type: 'thug', x: 1700, y: 330, angle: Math.PI },
-    { type: 'thug', x: 1380, y: 560, angle: -Math.PI / 4 },
     { type: 'gunman', x: 1400, y: 800, angle: 0, patrol: [[1400, 800], [1700, 800]] },
     { type: 'gunman', x: 1840, y: 450, angle: Math.PI / 2, patrol: [[1840, 440], [1840, 800]] },
-    { type: 'gunman', x: 2000, y: 770, angle: Math.PI / 2 },
     ...PARKING.enemies, // D145: the parking's night shift
   ],
   // after the drive is taken (the "turn" of the level): they come in already hunting the player
