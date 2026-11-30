@@ -98,7 +98,7 @@ export const Sfx = (() => {
      * D56: a looping recorded file (the keeper's footsteps) from its start. Returns a handle { rate(r), stop(),
      * done } or null (sound off / muted / file not loaded). Mute, sound off and a rebuild stop it.
      */
-    loop(name, rate = 1, fadeIn = 0, at = 0) {
+    loop(name, rate = 1, fadeIn = 0, at = 0, filtered = false) {
       const a = ctx(), buf = bufs[name], f = files[name];
       if (!on || muted.size > 0 || !a || !buf || !f) return null;
       wake();
@@ -111,7 +111,9 @@ export const Sfx = (() => {
         s.playbackRate.value = rate;
         // (D151: an ambient loop fades in, from a point of its own — rain never restarts at the same drop)
         if (fadeIn > 0) { g.gain.value = 0; g.gain.setTargetAtTime(f.gain, a.currentTime, fadeIn / 3); } else g.gain.value = f.gain;
-        s.connect(g);
+        // (D155: an ambient loop through a low-pass — muffled under a roof, open outside)
+        const lp = filtered ? a.createBiquadFilter() : null;
+        if (lp) { lp.type = 'lowpass'; lp.frequency.value = 20000; lp.Q.value = 0.5; s.connect(lp); lp.connect(g); } else s.connect(g);
         g.connect(a.destination);
         s.start(0, f.trim + (at > 0 ? at % Math.max(0.01, buf.duration - f.trim) : 0));
         const h = {
@@ -119,6 +121,8 @@ export const Sfx = (() => {
           rate(r) { if (!h.done) s.playbackRate.setTargetAtTime(r, a.currentTime, 0.05); },
           /** D151: its level (× the file's), eased over ~`ease` s. */
           gain(v, ease = 0.4) { if (!h.done) g.gain.setTargetAtTime(f.gain * v, a.currentTime, ease / 3); },
+          /** D155: the low-pass's cut-off (Hz; a filtered loop only), eased over ~`ease` s. */
+          muffle(hz, ease = 0.4) { if (!h.done && lp) lp.frequency.setTargetAtTime(hz, a.currentTime, ease / 3); },
           stop(fade = 0) { // (D132: fade — seconds of a soft fade-out, the heartbeat)
             if (h.done) return;
             h.done = true;

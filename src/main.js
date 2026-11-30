@@ -156,8 +156,8 @@ function wireLevelSounds(events, game) {
       let h = loops[key];
       if (h && h.done) h = loops[key] = null;
       if (!want[key]) { if (h) { h.stop(AMBIENCE.fade); loops[key] = null; } continue; }
-      if (!h && Sfx.has(C.sfx)) h = loops[key] = Sfx.loop(C.sfx, 1, AMBIENCE.fade, Math.random() * 60);
-      if (h) h.gain(inside ? C.in : C.out);
+      if (!h && Sfx.has(C.sfx)) h = loops[key] = Sfx.loop(C.sfx, 1, AMBIENCE.fade, Math.random() * 60, true);
+      if (h) { h.gain(inside ? C.in : C.out, AMBIENCE.ease); h.muffle(inside ? C.muffle : AMBIENCE.open, AMBIENCE.ease); } // (D155)
     }
   });
 }

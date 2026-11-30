@@ -21,7 +21,7 @@ export class Rain {
     this.level = level;
     const A = level && level.ambience;
     const n = Math.round(RAIN.drops * (quality && quality.particles != null ? quality.particles : 1));
-    if (!A || !A.rain || n < 50 || (level.indoor && level.indoor.all)) return;
+    if (!A || !A.rain || A.rainFx === false || n < 50 || (level.indoor && level.indoor.all)) return; // (D155: rainFx false — heard, not drawn)
     const W = Math.ceil(level.width / RAIN.cell), H = Math.ceil(level.height / RAIN.cell), data = new Uint8Array(W * H);
     const I = level.indoor || {};
     for (let j = 0; j < H; j++) {

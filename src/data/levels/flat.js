@@ -132,7 +132,7 @@ export const FLAT = {
   // D151 (the user's sounds; STORY_DESIGN_D133: night, the downpour): the rain (muffled in the house; the alley, the fire
   // escape, the roofs open — the stair hut roofed), sirens once the shooting is over, the helicopter, the doors
   sounds: ['door', 'heliLoop', 'sirenLoop', 'rainLoop'],
-  ambience: { rain: true, siren: 'cleared' },
+  ambience: { rain: true, rainFx: false, siren: 'cleared' }, // (D155, user: no rain drawn — the house is cut open, the rain showed through it; heard only)
   indoor: { areas: ['A', 'B', 'C'], zones: ['r_hut'], outdoor: ['c_alley', 'c_fire'] },
   lighting: { hemi: 0.85, key: 0.95, exposure: 1.22, sky: 0xbfcfec, ground: 0x22252c, sun: 0xd6e0f5, background: 0x05070b },
 

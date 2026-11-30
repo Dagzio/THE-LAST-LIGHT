@@ -130,11 +130,15 @@ export const LEVEL_SFX = {
 /**
  * D151: a level's ambient loops (level.ambience: { rain, siren: the fact it starts on }): the gain outdoors / under a
  * roof (the hero's zone: level.indoor — areas / zones; `all` — the whole level is inside), the fade (s).
+ * D155 (user: the rain's sound fitted to the open air): outside — full and bright; under a roof — quieter and muffled
+ * through the walls (a low-pass at `muffle` Hz; `open` Hz outside), eased over `ease` s as he goes in / out.
  */
 export const AMBIENCE = {
-  rain: { sfx: 'rainLoop', out: 1, in: 0.35 },
-  siren: { sfx: 'sirenLoop', out: 1, in: 0.55 },
-  heli: { sfx: 'heliLoop', out: 1, in: 0.6 },
+  rain: { sfx: 'rainLoop', out: 1, in: 0.3, muffle: 650 },
+  siren: { sfx: 'sirenLoop', out: 1, in: 0.55, muffle: 1400 },
+  heli: { sfx: 'heliLoop', out: 1, in: 0.6, muffle: 1200 },
+  open: 16000,
+  ease: 0.9,
   fade: 0.8,
 };
 
