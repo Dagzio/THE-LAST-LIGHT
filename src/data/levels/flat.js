@@ -17,6 +17,7 @@
 // Section 2: the street is the police's — the alley, the fire escape → [ПОБЕГ] the helicopter's searchlight over the
 // roofs (shelter in the stair hut / under the tank) → the cleaners' leader carries the liquidation order → the hatch.
 import { PROP_TYPES } from '../props.js';
+import { PROP_MODELS } from '../propModels.js';
 
 const W = (x0, y0, x1, y1, style, gaps = []) => ({ x0, y0, x1, y1, style, gaps });
 const FACE_S = 0, FACE_W = 1, FACE_N = 2, FACE_E = 3; // prop `rot`: where its front faces
@@ -94,6 +95,25 @@ const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, x: s.
 
 /** D151: the frame round a stairs door (on its wall's face, at the door's level). */
 const doorFrame = (s) => { const type = s.door.view === 'mf_alley_door' ? 'mf_frame_roof' : 'mf_frame_stair'; return { type, x: s.door.x, y: s.door.y - 0.75 + 2.7, elev: s.door.elev, h: PROP_TYPES[type].h, rot: FACE_S }; };
+/**
+ * D156 (user: every door in its frame, hung right): a doorway of a wall — its frame through the wall (cased on both
+ * faces, under the wall's lintel: level.doorHeight) and its two leaves hung on the jambs, standing open to the `side`
+ * given — on an east-west wall swung back towards it (150°: the camera sees their faces), on a north-south wall at 95° (+1: east / south of the wall, −1: west / north). `axis` 'x' — a wall running east-west at y = `at`,
+ * 'y' — north-south at x = `at`; g0…g1 — the gap along it (local units).
+ */
+function doorway(P, axis, at, g0, g1, side, frame, leaf) {
+  const ex = axis === 'x', a0 = ex ? P.X(g0) : P.Y(g0), a1 = ex ? P.X(g1) : P.Y(g1), line = ex ? P.Y(at) : P.X(at);
+  const jw = PROP_MODELS[frame].frame[0] * PROP_MODELS[frame].frame[2], gap = a1 - a0, L = gap / 2 - 1, th = ((ex ? 150 : 95) * Math.PI) / 180;
+  const out = [{ type: frame, x: ex ? (a0 + a1) / 2 : line, y: ex ? line : (a0 + a1) / 2, w: gap + 2 * jw, d: T2 * 2 + 4.5, h: PROP_TYPES[frame].h, rot: ex ? FACE_S : FACE_E, through: true }];
+  for (const [hinge, dir] of [[a0 + 1, 1], [a1 - 1, -1]]) {
+    // the leaf's line from its hinge: along the wall (closed) turned out to `side`
+    const along = dir * Math.cos(th), off = side * Math.sin(th);
+    const dx = ex ? along : off, dy = ex ? off : along;
+    const hx = ex ? hinge : line + side * T2, hy = ex ? line + side * T2 : hinge;
+    out.push({ type: leaf, x: hx + (dx * L) / 2, y: hy + (dy * L) / 2, w: L, h: PROP_TYPES[leaf].h, yaw: Math.atan2(dy, dx) });
+  }
+  return out;
+}
 /** D151: a stair zone's flight drawn from the user's pictures (`flight` — its type), rising as its steps do. */
 function flightOf(z) {
   const [x0, y0, x1, y1] = z.rect, s = z.steps;
@@ -121,6 +141,7 @@ export const FLAT = {
   width: 1600,
   height: 1800,
   wallHeight: 78,
+  doorHeight: 66, // D156: a doorway's head — the wall goes on above it (render3d/OfficeScene.js lintels)
   wallThickness: 14,
   buildingRect: [100, 1220, 1480, 1662],
   nightWindows: false, // (the office's lit night windows do not fit the old house: its own window pictures instead)
@@ -132,7 +153,9 @@ export const FLAT = {
   // D151 (the user's sounds; STORY_DESIGN_D133: night, the downpour): the rain (muffled in the house; the alley, the fire
   // escape, the roofs open — the stair hut roofed), sirens once the shooting is over, the helicopter, the doors
   sounds: ['door', 'heliLoop', 'sirenLoop', 'rainLoop'],
-  ambience: { rain: true, rainFx: false, siren: 'cleared' }, // (D155, user: no rain drawn — the house is cut open, the rain showed through it; heard only)
+  // (D156: the rain drawn only over the street, the alley, the fire escape, the roofs — the void round the cut-open house
+  // is no street, the streaks no higher than the walls; heard rising as he nears the open air)
+  ambience: { rain: true, rainVoid: false, rainTop: 50, rainAlpha: 0.5, siren: 'cleared' },
   indoor: { areas: ['A', 'B', 'C'], zones: ['r_hut'], outdoor: ['c_alley', 'c_fire'] },
   lighting: { hemi: 0.85, key: 0.95, exposure: 1.22, sky: 0xbfcfec, ground: 0x22252c, sun: 0xd6e0f5, background: 0x05070b },
 
@@ -228,6 +251,16 @@ export const FLAT = {
     // D151: the frames of the stairs' doors (D152, user: the frames stretched over the flats' wide doorways stood in the
     // rooms like gates — gone; the doorways keep their open leaves)
     ...STAIRS.map(doorFrame),
+    // D156: every doorway framed, its leaves hung on the jambs (the flat's rooms, the 3rd floor's flats, the alley door,
+    // the stair hut on the roof)
+    ...doorway(A, 'y', 120, 78, 130, 1, 'mf_frame_interior', 'mf_door_leaf'),       // the bathroom — open into the hall
+    ...doorway(A, 'x', 135, 126, 178, 1, 'mf_frame_stair', 'mf_door_leaf'),         // the flat's door — into the living room
+    ...doorway(A, 'y', 120, 258, 310, -1, 'mf_frame_interior', 'mf_door_leaf'),     // the bedroom — open into it
+    ...doorway(B, 'y', 106, 154, 206, -1, 'mf_frame_stair', 'mf_door_leaf'),        // the left flat
+    ...doorway(B, 'y', 208, 154, 206, 1, 'mf_frame_stair', 'mf_door_leaf'),         // the right flat
+    ...doorway(B, 'x', 220, 131, 183, 1, 'mf_frame_stair', 'mf_door_central'),      // the flat behind the middle door
+    ...doorway(C, 'x', 126, 202, 254, 1, 'mf_frame_roof', 'mf_alley_door'),         // the side door to the alley — open in
+    ...doorway(R, 'x', 300, 610, 670, 1, 'mf_frame_roof', 'mf_alley_door'),         // the stair hut's door — open out
     // ======================= A — the 4th floor (L02-1, left) =======================
     // the bathroom: toilet, basin, bidet on the west wall; the bath on the north wall (D151: the stash behind its tiled
     // panel — taken, the panel lies on the floor by it and the bath shows its open side)
@@ -240,7 +273,6 @@ export const FLAT = {
     A.p('mf_newel', 238, 80), A.p('mf_sconce', 265, 10.2, { rot: FACE_S }), A.p('mf_portrait', 150, 7.75, { rot: FACE_S }),
     A.p('mf_plaster_patch', 222, 7.75, { rot: FACE_S }), A.p('mf_trunk', 196, 13.6, { rot: FACE_S }), A.p('mf_basket', 226, 24),
     A.p('mf_sconce', 130, 10.2, { rot: FACE_S }),
-    A.p('mf_door_leaf', 175, 154, { rot: FACE_W }), A.p('mf_door_leaf', 122, 117, { rot: FACE_S, yaw: 0.3 }),
     // the kitchen: the L-shaped counter (hob, sink, board, bottles), the fridge, the pan rail
     A.p('mf_kitchen', 50, 178, { rot: FACE_S }), A.p('mf_fridge', 102, 153, { rot: FACE_S }), A.p('mf_pan_rail', 44, 143.7, { rot: FACE_S }),
     A.p('mf_hob', 76, 152, { elev: 27.3 }), A.p('mf_sink_double', 20, 196, { elev: 27.3, rot: FACE_E }), A.p('mf_board', 56, 151, { elev: 27.3 }),
@@ -249,11 +281,11 @@ export const FLAT = {
     // the bedroom: the bed (head on the west wall), the wardrobe, the nightstand's lamp, the runner, the door open
     A.p('mf_wardrobe', 15.4, 268, { rot: FACE_E }), A.p('mf_bed', 38.4, 318, { rot: FACE_W }), A.p('mf_nightstand', 62, 261.2, { rot: FACE_S }),
     A.p('mf_lamp_small', 62, 261, { elev: 18.6 }), A.p('mf_runner_bed', 86, 318), A.p('mf_sconce', 100, 257.2, { rot: FACE_S }),
-    A.p('mf_door_leaf', 101, 307, { rot: FACE_S, yaw: -0.25 }), A.p('mf_case', 100, 336),
+    A.p('mf_case', 100, 336),
     // the living room / study: the bookcase, the desk (the laptop, papers, a mug), the rug, the leather sofa (its
     // throw), the lamp table, the knocked-over chair, the blood — and Moro (enemies, below); boxes along the south wall
     A.p('mf_bookcase', 228, 147, { rot: FACE_S }), A.p('mf_books', 220, 147, { elev: 27.3 }), A.p('mf_shelf_plant', 240, 147, { elev: 27.3 }),
-    A.p('mf_picture', 270, 142.75, { rot: FACE_S }), A.p('mf_lamp_stand', 192, 147), A.p('mf_lamp_small', 192, 147, { elev: 21.6 }),
+    A.p('mf_picture', 270, 142.75, { rot: FACE_S }), // (D156: the floor lamp by the door gone — its leaf swings there)
     A.p('mf_rug_study', 214, 262), A.p('mf_desk', 205, 238, { rot: FACE_S }), A.p('mf_chair_curved', 205, 219, { rot: FACE_N }),
     A.p('mf_laptop', 208, 235, { elev: 22.8 }), A.p('mf_notes', 190, 242, { elev: 22.8, yaw: 0.3 }), A.p('mf_notes', 196, 246, { elev: 22.9, yaw: -0.4 }),
     A.p('mf_mug', 224, 240, { elev: 22.8 }), A.p('mf_tin', 227, 232, { elev: 22.8 }), A.p('mf_ink', 186, 233, { elev: 22.8 }),
@@ -274,10 +306,9 @@ export const FLAT = {
     B.p('mf_chair_curved', 44, 120, { rot: FACE_E }), B.p('mf_fruit', 64, 118, { elev: 22.8 }), B.p('mf_placemat', 56, 124, { elev: 22.8 }),
     B.p('mf_cloth', 72, 112, { elev: 22.9 }), B.p('mf_sofa_olive', 19.9, 180, { rot: FACE_E }),
     B.p('mf_cushion', 20, 164, { rot: FACE_E, elev: 10 }), B.p('mf_cushion', 20, 196, { rot: FACE_E, elev: 10 }), B.p('mf_rug_green', 62, 182),
-    B.p('mf_lamp_stand', 92, 204), B.p('mf_lamp_small', 92, 204, { elev: 21.6 }),
+    B.p('mf_lamp_stand', 14, 205), B.p('mf_lamp_small', 14, 205, { elev: 21.6 }), // (D156: clear of the door's leaf)
     // the stair hall: the two flights (the balustrade between them, a newel), the lamp; the flats' doors open
     B.p('mf_newel', 157, 140), B.p('mf_sconce', 157, 10.2, { rot: FACE_S }),
-    B.p('mf_door_leaf', 125, 201, { rot: FACE_S }), B.p('mf_door_leaf', 189, 201, { rot: FACE_S }), B.p('mf_door_central', 135, 241, { rot: FACE_W }),
     // the right flat: the window, a cabinet with a lamp, the laid table and its chairs, the red sofa, the rug, a plant
     B.p('mf_window', 246, 7.75, { rot: FACE_S }), B.p('mf_wall_cabinet', 283, 13.5, { rot: FACE_S }), B.p('mf_lamp_small', 283, 13, { elev: 31.5 }),
     B.p('mf_table_walnut', 266, 104), B.p('mf_chair', 266, 86, { rot: FACE_S }), B.p('mf_chair', 266, 122, { rot: FACE_N }),
@@ -286,11 +317,11 @@ export const FLAT = {
     B.p('mf_plates', 274, 107, { elev: 22.6 }), B.p('mf_bottle', 270, 97, { elev: 22.5 }), B.p('mf_mug', 260, 110, { elev: 22.5 }),
     B.p('mf_sofa_red', 283, 166, { rot: FACE_W }), B.p('mf_cushion', 283, 150, { rot: FACE_W, elev: 10 }), B.p('mf_cushion', 283, 182, { rot: FACE_W, elev: 10 }),
     B.p('mf_rug_red', 248, 166), B.p('mf_end_table', 284, 203), B.p('mf_lamp', 284, 203, { elev: 19.2 }), B.p('mf_plant', 225, 24),
-    B.p('mf_service_cabinet', 222, 208),
+    B.p('mf_service_cabinet', 252, 210), // (D156: clear of the door's leaf)
     // the flat behind the middle door: the hutch, the round table (doily, flowers), the sectional, the ottoman, the
     // sideboard with its lamp, the armchair, the trunk, the rug, plants
     B.p('mf_hutch', 60, 235.3, { rot: FACE_S }), B.p('mf_plates', 48, 235, { elev: 30 }), B.p('mf_bowl', 70, 236, { elev: 30 }),
-    B.p('mf_picture', 112, 227.75, { rot: FACE_S }), B.p('mf_portrait', 210, 227.75, { rot: FACE_S }),
+    B.p('mf_picture', 95, 227.75, { rot: FACE_S }), B.p('mf_portrait', 226, 227.75, { rot: FACE_S }), // (D156: clear of the door's leaves)
     B.p('mf_table_round', 58, 310), B.p('mf_doily', 58, 310, { elev: 22.5 }), B.p('mf_flowers', 58, 309, { elev: 22.6 }),
     B.p('mf_chair_curved', 58, 290, { rot: FACE_S }), B.p('mf_chair_curved', 58, 330, { rot: FACE_N }),
     B.p('mf_chair_curved', 38, 310, { rot: FACE_E }), B.p('mf_chair_curved', 78, 310, { rot: FACE_W }),
@@ -309,7 +340,6 @@ export const FLAT = {
     C.p('mf_newel', 136, 245),
     // the mailboxes' corner (the annex): baskets, the meters' cabinet; the side door to the alley standing open
     C.p('mf_basket', 245, 300), C.p('mf_basket_small', 247, 330), C.p('mf_service_cabinet', 250, 200, { rot: FACE_W }),
-    C.p('mf_alley_door', 252, 106, { rot: FACE_W }), C.p('mf_plaster_patch', 226, 133.7, { rot: FACE_S }),
     // the street front: the ornate double door (the police are out there), the transom, windows
     C.p('mf_door_left', 62, 357.5, { rot: FACE_S }), C.p('mf_door_right', 83, 357.5, { rot: FACE_S }), C.p('mf_transom', 72, 357.8, { rot: FACE_S }),
     C.p('mf_window_narrow', 22, 357.75, { rot: FACE_S }), C.p('mf_window_narrow', 128, 357.75, { rot: FACE_S }),
@@ -329,7 +359,7 @@ export const FLAT = {
     R.p('mf_planks', 350, 500),
     // the middle roof: the water tank on its legs, the stair hut (its lamp, a ladder), units, the chimney, the skylight
     R.p('mf_water_tank', 470, 260), R.p('mf_canister', 520, 240), R.p('mf_roof_lantern', 690, 311, { rot: FACE_S }),
-    R.p('mf_ladder', 588, 311.4, { rot: FACE_S }), R.p('mf_hvac', 610, 340, { rot: FACE_S }), R.p('mf_ac', 780, 324, { rot: FACE_S }),
+    R.p('mf_ladder', 575, 311.4, { rot: FACE_S }), // (D156: clear of the hut door's leaf) R.p('mf_hvac', 610, 340, { rot: FACE_S }), R.p('mf_ac', 780, 324, { rot: FACE_S }),
     R.p('mf_ac_top', 540, 640, { rot: FACE_N }), R.p('mf_chimney', 465, 620, { rot: FACE_S }), R.p('mf_chimney', 495, 620, { rot: FACE_S }), R.p('mf_skylight', 860, 590),
     R.p('mf_pump', 640, 645), R.p('mf_pipe', 680, 645), R.p('mf_pump', 720, 645), R.p('mf_pipe', 760, 645),
     R.p('mf_drain', 500, 500), R.p('mf_drain', 800, 450), R.p('mf_roof_lantern', 450, 231, { rot: FACE_S }), R.p('mf_roof_lantern', 850, 231, { rot: FACE_S }),

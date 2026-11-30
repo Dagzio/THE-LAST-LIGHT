@@ -263,12 +263,13 @@ export const OFFICE_BUILDS = {
    * thickness (the picture's side strips, never stretched) and the head across (its top strip) — its back on the wall.
    */
   doorFrame(ctx, out, W, D, H) {
-    const [jf, hf, W0] = ctx.m.frame, jw = jf * W0, hh = H * hf;
+    const [jf, hf, W0] = ctx.m.frame, jw = jf * W0, hh = H * hf, both = !!ctx.p.through; // (D156: a doorway's frame — through the wall, cased on both faces)
     for (const s of [-1, 1]) {
       const reg = s < 0 ? ['front', 0, 0, jf, 1] : ['front', 1 - jf, 0, 1, 1];
-      box(ctx, out, s * (W / 2 - jw / 2), 0, 0, jw, H, D, { front: reg, top: ['top', s < 0 ? 0 : 1 - jf, 0, s < 0 ? jf : 1, 1], side: reg, back: null, bottom: null });
+      box(ctx, out, s * (W / 2 - jw / 2), 0, 0, jw, H, D, { front: reg, top: ['top', s < 0 ? 0 : 1 - jf, 0, s < 0 ? jf : 1, 1], side: reg, back: both ? reg : null, bottom: null });
     }
-    box(ctx, out, 0, H - hh, 0, W - 2 * jw, hh, D, { front: ['front', jf, 0, 1 - jf, hf], top: ['top', jf, 0, 1 - jf, 1], bottom: ['front', jf, 0, 1 - jf, hf], back: null, left: null, right: null });
+    const head = ['front', jf, 0, 1 - jf, hf];
+    box(ctx, out, 0, H - hh, 0, W - 2 * jw, hh, D, { front: head, top: ['top', jf, 0, 1 - jf, 1], bottom: head, back: both ? head : null, left: null, right: null });
   },
 
   /**

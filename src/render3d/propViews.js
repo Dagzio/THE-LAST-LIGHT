@@ -176,7 +176,7 @@ function propFaces(p, out) {
   // D119: a remodelled object — real parts with the parts of its pictures (render3d/officeBuilds.js)
   if (m.build && OFFICE_BUILDS[m.build]) {
     const faces = [];
-    OFFICE_BUILDS[m.build]({ item, A, outline: v.outline, outlineWalls, p, m }, faces, W, D, p.h || heightOf(m, item, t, W, D)); // (D151: the prop itself — its steps, its frame)
+    OFFICE_BUILDS[m.build]({ item, A, outline: v.outline, outlineWalls, p, m }, faces, W, D, p.h || heightOf(m, item, t, W, D, p)); // (D151: the prop itself — its steps, its frame)
     for (const g of faces) out.push(g.applyMatrix4(base));
     return;
   }
@@ -263,7 +263,7 @@ function lowPolyFaces(p, m, item, A, t, base, W, D, surf, outline, out, id = '')
     // measured size (item.pot: height, x0…x1 of the width, z0…z1 of the depth), each side showing that side picture's
     // pot band (its own columns: the texture meets at the corners), the soil on top; the crown — walls along the top
     // picture's outline from the pot's rim up (the leaves band of the pictures), the rosette seen from above on top
-    const H = heightOf(m, item, t, W, D), [ph, x0, x1, z0, z1] = item.pot, Hp = H * ph;
+    const H = heightOf(m, item, t, W, D, p), [ph, x0, x1, z0, z1] = item.pot, Hp = H * ph;
     const px0 = (x0 - 0.5) * W, px1 = (x1 - 0.5) * W, pz0 = (z0 - 0.5) * D, pz1 = (z1 - 0.5) * D;
     const pw = px1 - px0, pd = pz1 - pz0, cx = (px0 + px1) / 2, cz = (pz0 + pz1) / 2;
     const side = (rect, w, s0, s1, ry, x, z) => {
@@ -304,7 +304,7 @@ function lowPolyFaces(p, m, item, A, t, base, W, D, surf, outline, out, id = '')
     // D116 (a round pedestal table: its outline walls showed the pictures' base plate as black arcs round it): the top —
     // its edge band along the top picture's outline and the top picture on it; under it the pedestal — the front / side
     // pictures below the top as two planes through the middle
-    const H = heightOf(m, item, t, W, D), k = m.pedestal.top ?? 0.1, Ht = H * (1 - k);
+    const H = heightOf(m, item, t, W, D, p), k = m.pedestal.top ?? 0.1, Ht = H * (1 - k);
     if (outline) { const inset = Math.min(1, 0.02 * Math.min(W, D)); for (const loop of outline) faces.push(outlineWalls(loop, W, D, H, item, A, H, inset, Ht)); }
     if (item.top) { const g = quad(item.top, W, D, A); g.rotateX(-Math.PI / 2); g.translate(0, H, 0); faces.push(g); }
     const sideP = item.left || item.right;
@@ -317,7 +317,7 @@ function lowPolyFaces(p, m, item, A, t, base, W, D, surf, outline, out, id = '')
     // D115 (the field tent: a flat roof over a triangular front left a gap): the side walls up to the eaves (`surf`), the
     // front / back pictures whole (their gables cut out by the alpha), the roof — two slopes from the eaves to the ridge
     // along the depth, each showing its half of the top picture
-    const H = heightOf(m, item, t, W, D), s = Math.min(1, Math.max(0.05, surf)), Hs = H * s, rise = H - Hs;
+    const H = heightOf(m, item, t, W, D, p), s = Math.min(1, Math.max(0.05, surf)), Hs = H * s, rise = H - Hs;
     // (the pictures are as wide as the roof: the walls stand `k` of the width / depth in from their edges — measured)
     const k = 0.03, wd = D * (1 - 2 * k);
     const wall = (rect, ry, x) => { if (!rect) return; const g = quadBand(rect, wd, Hs, A, 0, s, k, 1 - k); g.rotateY(ry); g.translate(x, Hs / 2, 0); faces.push(g); };
@@ -346,7 +346,7 @@ function lowPolyFaces(p, m, item, A, t, base, W, D, surf, outline, out, id = '')
     for (const q of faces) out.push(q.applyMatrix4(base));
     return;
   }
-  cellFaces(m, item, A, W, D, heightOf(m, item, t, W, D), surf, outline, faces);
+  cellFaces(m, item, A, W, D, heightOf(m, item, t, W, D, p), surf, outline, faces);
   for (const g of faces) out.push(g.applyMatrix4(base));
 }
 
@@ -354,7 +354,8 @@ function lowPolyFaces(p, m, item, A, t, base, W, D, surf, outline, out, id = '')
  * D111: the drawn height (units) — `drawH`, else the catalogue height scaled as the footprint is (the mean of its width
  * and depth scales: a turnstile or a whiteboard laid out narrower / deeper than the catalogue keeps a sane height).
  */
-function heightOf(m, item, t, W, D) {
+function heightOf(m, item, t, W, D, p = null) {
+  if (p && p.h > 0) return p.h; // (D156: a door's leaf widened to its doorway keeps its height)
   if (m.drawH) return m.drawH;
   const [w, d, h] = item.size || [];
   if (!(w > 0 && d > 0 && h > 0)) return t.h;

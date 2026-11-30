@@ -134,10 +134,11 @@ export const LEVEL_SFX = {
  * through the walls (a low-pass at `muffle` Hz; `open` Hz outside), eased over `ease` s as he goes in / out.
  */
 export const AMBIENCE = {
-  rain: { sfx: 'rainLoop', out: 1, in: 0.3, muffle: 650 },
+  rain: { sfx: 'rainLoop', out: 1, in: 0.12, muffle: 500 },
   siren: { sfx: 'sirenLoop', out: 1, in: 0.55, muffle: 1400 },
   heli: { sfx: 'heliLoop', out: 1, in: 0.6, muffle: 1200 },
   open: 16000,
+  near: 300, // D156: units from the open air over which the sounds rise from `in` to `out` (deep inside: `in`)
   ease: 0.9,
   fade: 0.8,
 };

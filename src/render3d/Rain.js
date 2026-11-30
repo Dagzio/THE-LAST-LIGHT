@@ -4,6 +4,7 @@
 // the fall computed in its vertex shader from the game clock (a pause holds it); the count follows the quality preset's
 // particles (none on low). A level asks for it with level.ambience.rain.
 import * as THREE from '../../lib/three.module.js';
+import { openAirMap } from '../core/openAir.js';
 
 const RAIN = { drops: 1300, box: [1000, 700], top: 420, speed: 820, len: 26, wind: [-38, 10], cell: 16, alpha: 0.32 };
 
@@ -21,17 +22,14 @@ export class Rain {
     this.level = level;
     const A = level && level.ambience;
     const n = Math.round(RAIN.drops * (quality && quality.particles != null ? quality.particles : 1));
-    if (!A || !A.rain || A.rainFx === false || n < 50 || (level.indoor && level.indoor.all)) return; // (D155: rainFx false — heard, not drawn)
-    const W = Math.ceil(level.width / RAIN.cell), H = Math.ceil(level.height / RAIN.cell), data = new Uint8Array(W * H);
-    const I = level.indoor || {};
-    for (let j = 0; j < H; j++) {
-      for (let i = 0; i < W; i++) {
-        const x = (i + 0.5) * RAIN.cell, y = (j + 0.5) * RAIN.cell;
-        const z = level.zones.find((q) => x >= q.rect[0] && x <= q.rect[2] && y >= q.rect[1] && y <= q.rect[3]);
-        const roofed = !!z && !(I.outdoor && I.outdoor.includes(z.id)) && !!((I.areas && I.areas.includes(z.area)) || (I.zones && I.zones.includes(z.id)));
-        data[j * W + i] = roofed ? 0 : 255;
-      }
-    }
+    if (!A || !A.rain || A.rainFx === false || n < 50 || (level.indoor && level.indoor.all)) return; // (rainFx false — heard, not drawn)
+    // (D156: the cells of the open air — core/openAir.js; a level's own streak height `rainTop`: the flat's are kept
+    // under its walls' tops, so the tilted camera never sees them over the rooms behind)
+    const air = openAirMap(level);
+    if (!air.any) return;
+    const W = air.W, H = air.H, data = new Uint8Array(W * H);
+    for (let k = 0; k < W * H; k++) data[k] = air.open[k] ? 255 : 0;
+    const top = A.rainTop || RAIN.top;
     this.mask = new THREE.DataTexture(data, W, H, THREE.RedFormat, THREE.UnsignedByteType);
     this.mask.magFilter = this.mask.minFilter = THREE.NearestFilter;
     this.mask.needsUpdate = true;
@@ -50,16 +48,16 @@ export class Rain {
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 }, uCenter: { value: new THREE.Vector2() }, uMask: { value: this.mask },
-        uSize: { value: new THREE.Vector2(level.width, level.height) }, uBox: { value: new THREE.Vector2(...RAIN.box) },
-        uAlpha: { value: RAIN.alpha },
+        uSize: { value: new THREE.Vector2(W * air.cell, H * air.cell) }, uBox: { value: new THREE.Vector2(...RAIN.box) },
+        uAlpha: { value: A.rainAlpha || RAIN.alpha }, uVoid: { value: A.rainVoid === false ? 0 : 1 },
       },
       vertexShader: `
         attribute vec3 seed; attribute float end;
         uniform float uTime; uniform vec2 uCenter; uniform vec2 uBox;
         varying vec2 vXZ; varying float vEnd;
         void main() {
-          float fall = fract(seed.z + uTime * ${(RAIN.speed / RAIN.top).toFixed(4)});
-          float y = ${RAIN.top.toFixed(1)} * (1.0 - fall);
+          float fall = fract(seed.z + uTime * ${(RAIN.speed / top).toFixed(4)});
+          float y = ${top.toFixed(1)} * (1.0 - fall);
           vec2 drift = vec2(${RAIN.wind[0].toFixed(1)}, ${RAIN.wind[1].toFixed(1)}) * (1.0 - fall);
           vec2 xz = uCenter + (fract(seed.xy - uCenter / uBox) - 0.5) * uBox + drift;
           vec3 p = vec3(xz.x, y, xz.y);
@@ -68,11 +66,11 @@ export class Rain {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
         }`,
       fragmentShader: `
-        uniform sampler2D uMask; uniform vec2 uSize; uniform float uAlpha;
+        uniform sampler2D uMask; uniform vec2 uSize; uniform float uAlpha; uniform float uVoid;
         varying vec2 vXZ; varying float vEnd;
         void main() {
           vec2 uv = vXZ / uSize;
-          float open = (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) ? 1.0 : texture2D(uMask, uv).r;
+          float open = (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) ? uVoid : texture2D(uMask, uv).r; // (D156: past the level's edge — its void's rule)
           if (open < 0.5) discard;
           gl_FragColor = vec4(0.78, 0.84, 0.95, uAlpha * (0.35 + 0.65 * vEnd));
         }`,

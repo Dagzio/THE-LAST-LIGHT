@@ -17,6 +17,7 @@ import { DialogueView } from './ui/DialogueView.js';
 import { LoadingView } from './ui/LoadingView.js';
 import { TouchControls } from './ui/TouchControls.js';
 import { preloadIcons } from './data/icons.js';
+import { openAirMap, openAirDistance } from './core/openAir.js';
 import { initDebugOverlay } from './ui/DebugOverlay.js';
 
 const ENEMY_SHOT_SFX = { enemy_pistol: 'pistol.shot', enemy_rifle: 'assault_rifle.shot', enemy_heavy: 'assault_rifle.shot', enemy_sniper: 'assault_rifle.shot' };
@@ -118,24 +119,18 @@ function wireCombatSounds(events, game) {
  */
 function wireLevelSounds(events, game) {
   const asked = new Set();
-  let level = null, boat = null, zoneOf = null;
+  let level = null, boat = null;
   const loops = {};
   events.on('doorOpen', () => Sfx.play('door', 0.96 + Math.random() * 0.08, { voices: 2 }));
   events.on('casting', () => { if (boat) boat.stop(0.2); boat = Sfx.play('boat', 1, { cut: true }); });
-  const indoor = (run, p) => {
-    const I = run.level.indoor;
-    if (!I) return false;
-    if (I.all) return true;
-    const id = run.levelWorld.zoneAt(p.x, p.y), z = id && zoneOf.get(id);
-    if (!z) return false;
-    if (I.outdoor && I.outdoor.includes(z.id)) return false;
-    return !!((I.areas && I.areas.includes(z.area)) || (I.zones && I.zones.includes(z.id)));
-  };
+  // D156: how open the air round him is — 1 in it, falling smoothly to 0 `near` units under a roof (openAir distance)
+  let air = null;
+  const openness = (p) => { const d = openAirDistance(air, p.x, p.y); if (!Number.isFinite(d)) return 0; const k = Math.max(0, 1 - d / AMBIENCE.near); return k * k * (3 - 2 * k); };
   game.onFrame(() => {
     const run = game.run;
     if (run && run.level !== level) {
       level = run.level;
-      zoneOf = new Map(level.zones.map((z) => [z.id, z]));
+      air = level.ambience ? openAirMap(level) : null;
       const want = {};
       for (const k of level.sounds || []) if (LEVEL_SFX[k] && !asked.has(k)) { asked.add(k); want[k] = LEVEL_SFX[k]; }
       if (Object.keys(want).length) Sfx.loadFiles(want, AUDIO_DIR);
@@ -144,7 +139,7 @@ function wireLevelSounds(events, game) {
     const live = !!run && game.sm.is(STATES.RUNNING) && !game.loading && !!run.player;
     if (boat && (!live || (run.has && run.has.captured))) { boat.stop(0.6); boat = null; }
     const A = live && run.level.ambience;
-    const inside = A ? indoor(run, run.player) : false;
+    const k = A ? openness(run.player) : 0;
     const lamps = live && run.mode && run.mode.searchlights;
     const want = {
       rain: A && A.rain ? 1 : 0,
@@ -157,7 +152,7 @@ function wireLevelSounds(events, game) {
       if (h && h.done) h = loops[key] = null;
       if (!want[key]) { if (h) { h.stop(AMBIENCE.fade); loops[key] = null; } continue; }
       if (!h && Sfx.has(C.sfx)) h = loops[key] = Sfx.loop(C.sfx, 1, AMBIENCE.fade, Math.random() * 60, true);
-      if (h) { h.gain(inside ? C.in : C.out, AMBIENCE.ease); h.muffle(inside ? C.muffle : AMBIENCE.open, AMBIENCE.ease); } // (D155)
+      if (h) { h.gain(C.in + (C.out - C.in) * k, AMBIENCE.ease); h.muffle(C.muffle * Math.pow(AMBIENCE.open / C.muffle, k), AMBIENCE.ease); } // (D156: by his distance to the open air)
     }
   });
 }

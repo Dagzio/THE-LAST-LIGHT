@@ -508,6 +508,21 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
       // (D148: a low wall's cap is its own stone, not the dark floor-plan cap of the tall walls)
       put(w.style === 'yard' || WALL_H[w.style] ? 'wallTopLight' : 'wallTop', floorRect(horiz ? a : w.x0 - h, horiz ? w.y0 - h : a, horiz ? b : w.x0 + h, horiz ? w.y0 + h : b, 100, WH + 0.2));
     }
+    // D156 (user: the doors fitted to their frames, as real): a level with doors' height (`doorHeight`) — the wall goes
+    // on over each doorway of a full-height wall (a lintel from the door's head up), the frame stands under it
+    const DH = level.doorHeight;
+    if (DH && !WALL_H[w.style] && WALLS[w.style] && !w.noLintel) {
+      const [, tile] = WALLS[w.style], style = w.style;
+      for (const [g0, g1] of w.gaps || []) {
+        const len = g1 - g0, lh = H - DH, sx = horiz ? len : T, sz = horiz ? T : len;
+        const g = new THREE.BoxGeometry(sx, lh, sz), uv = g.attributes.uv;
+        const dims = [[sz, lh], [sz, lh], [sx, sz], [sx, sz], [sx, lh], [sx, lh]];
+        for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * dims[f][0] / tile, uv.getY(i) * dims[f][1] / tile); }
+        g.translate(horiz ? (g0 + g1) / 2 : w.x0, DH + lh / 2, horiz ? w.y0 : (g0 + g1) / 2);
+        putTex('wallArr', WALLS[style][0], `wall_${style}`, g.toNonIndexed());
+        put('wallTop', floorRect(horiz ? g0 : w.x0 - h, horiz ? w.y0 - h : g0, horiz ? g1 : w.x0 + h, horiz ? w.y0 + h : g1, 100, H + 0.2));
+      }
+    }
   }
 
   // D79: baseboards, soft shadow strips along the walls, night windows on the outer walls
