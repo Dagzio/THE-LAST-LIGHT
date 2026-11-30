@@ -338,6 +338,32 @@ function buildGable(R, putTex) {
   }
 }
 
+/**
+ * D157 (user: model the houses — no black empty place round the flat): a neighbouring house (level.blocks) — its
+ * walls in the level's stone / plaster / brick from the street (the outside ground, `outY`) up to its eaves `h`, a
+ * tiled gable roof (`ridge` 'x' | 'y', `rise`) or a flat bitumen roof with a low lip. Render only (never walked).
+ */
+function buildBlock(B, putTex, outY) {
+  const [x0, y0, x1, y1] = B.rect, h = B.h, style = WALLS[B.wall] ? B.wall : 'limestone', [wf, wt] = WALLS[style], H = h - outY;
+  const side = (cx, cz, len, ry, y = outY, hh = H) => {
+    const g = new THREE.PlaneGeometry(len, hh), uv = g.attributes.uv;
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * len / wt, uv.getY(k) * hh / wt);
+    g.rotateY(ry);
+    g.translate(cx, y + hh / 2, cz);
+    putTex('wallArr', wf, `wall_${style}`, g.toNonIndexed());
+  };
+  side((x0 + x1) / 2, y1, x1 - x0, 0); side((x0 + x1) / 2, y0, x1 - x0, Math.PI);
+  side(x1, (y0 + y1) / 2, y1 - y0, Math.PI / 2); side(x0, (y0 + y1) / 2, y1 - y0, -Math.PI / 2);
+  if (B.roof === 'flat') {
+    const [rf, rt] = FLOORS.roof;
+    putTex('floorArr', rf, 'floor_roof', floorRect(x0, y0, x1, y1, rt, h));
+    const L = 5, lw = 3; // the parapet's lip round it (inner faces)
+    side((x0 + x1) / 2, y1 - lw, x1 - x0, Math.PI, h, L); side((x0 + x1) / 2, y0 + lw, x1 - x0, 0, h, L);
+    side(x1 - lw, (y0 + y1) / 2, y1 - y0, -Math.PI / 2, h, L); side(x0 + lw, (y0 + y1) / 2, y1 - y0, Math.PI / 2, h, L);
+    side((x0 + x1) / 2, y1, x1 - x0, 0, h, L); side(x0, (y0 + y1) / 2, y1 - y0, -Math.PI / 2, h, L); side(x1, (y0 + y1) / 2, y1 - y0, Math.PI / 2, h, L);
+  } else buildGable({ rect: B.rect, eave: h, height: h + (B.rise || 36), ridge: B.ridge || 'x', gable: style }, putTex);
+}
+
 /** Merges non-indexed geometries (position / normal / uv) into one. */
 function merge(list) {
   let n = 0;
@@ -456,6 +482,7 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
   let pit = 0;
   for (const z of level.zones) if (z.steps) pit = Math.min(pit, z.steps.from, z.steps.to);
   const outY = Math.min(outKey ? -0.6 : -2, pit < 0 ? pit - 4 : 0);
+  for (const B of level.blocks || []) buildBlock(B, putTex, outY); // D157: the houses round the level
   const outRect = floorRect(-pad, -pad, level.width + pad, level.height + pad, outKey ? FLOORS[outKey][1] : 100, outY);
   if (outKey) putTex('floorArr', FLOORS[outKey][0], `floor_${outKey}`, outRect); else put('outside', outRect);
 

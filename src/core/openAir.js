@@ -6,12 +6,18 @@
 // sounds (main.js). Pure data, built once per level.
 const CELL = 16;
 
-/** @returns {{ cell:number, W:number, H:number, open:Uint8Array, dist:Float32Array, any:boolean }} */
-export function openAirMap(level) {
+/**
+ * D157: `walkable` — the sound's map: only the open air one can stand in (the zones; never the void or the houses'
+ * roofs round the level); else the rain's: the street below and the neighbouring houses' roofs (level.blocks) are open
+ * too — `base` the height the rain lands on there (the roof's mean height).
+ * @returns {{ cell:number, W:number, H:number, open:Uint8Array, base:Float32Array, dist:Float32Array, any:boolean }}
+ */
+export function openAirMap(level, walkable = false) {
   const W = Math.ceil(level.width / CELL), H = Math.ceil(level.height / CELL);
-  const open = new Uint8Array(W * H), dist = new Float32Array(W * H);
+  const open = new Uint8Array(W * H), dist = new Float32Array(W * H), base = new Float32Array(W * H);
   const I = level.indoor || {}, A = level.ambience || {};
-  const voidOpen = A.rainVoid !== false && !I.all;
+  const voidOpen = !walkable && A.rainVoid !== false && !I.all;
+  const blockAt = (x, y) => (level.blocks || []).find((b) => x >= b.rect[0] && x <= b.rect[2] && y >= b.rect[1] && y <= b.rect[3]);
   let any = false;
   for (let j = 0; j < H; j++) {
     for (let i = 0; i < W; i++) {
@@ -19,7 +25,7 @@ export function openAirMap(level) {
       const z = level.zones.find((q) => x >= q.rect[0] && x <= q.rect[2] && y >= q.rect[1] && y <= q.rect[3]);
       let o;
       if (I.all) o = false;
-      else if (!z) o = voidOpen;
+      else if (!z) { o = voidOpen; const b = o && blockAt(x, y); if (b) base[j * W + i] = b.h + (b.roof === 'flat' ? 0 : (b.rise || 36) / 2); }
       else o = !!(I.outdoor && I.outdoor.includes(z.id)) || !((I.areas && I.areas.includes(z.area)) || (I.zones && I.zones.includes(z.id)));
       open[j * W + i] = o ? 1 : 0;
       if (o) any = true;
@@ -38,7 +44,7 @@ export function openAirMap(level) {
     dist[k] = Math.min(dist[k], at(i + 1, j) + 3, at(i, j + 1) + 3, at(i + 1, j + 1) + 4, at(i - 1, j + 1) + 4);
   }
   for (let k = 0; k < W * H; k++) dist[k] = dist[k] >= BIG / 2 ? Infinity : (dist[k] / 3) * CELL;
-  return { cell: CELL, W, H, open, dist, any };
+  return { cell: CELL, W, H, open, base, dist, any };
 }
 
 /** The distance (units) from a point to the open air (0 — in it; Infinity — none on the level). */

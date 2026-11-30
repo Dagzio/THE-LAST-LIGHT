@@ -130,7 +130,7 @@ function wireLevelSounds(events, game) {
     const run = game.run;
     if (run && run.level !== level) {
       level = run.level;
-      air = level.ambience ? openAirMap(level) : null;
+      air = level.ambience ? openAirMap(level, true) : null; // (D157: the walkable open air only)
       const want = {};
       for (const k of level.sounds || []) if (LEVEL_SFX[k] && !asked.has(k)) { asked.add(k); want[k] = LEVEL_SFX[k]; }
       if (Object.keys(want).length) Sfx.loadFiles(want, AUDIO_DIR);

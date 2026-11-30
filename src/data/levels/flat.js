@@ -120,6 +120,48 @@ function flightOf(z) {
   return { type: z.flight, x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, d: y1 - y0, h: Math.abs(s.to - s.from), elev: Math.min(s.from, s.to), rot: s.from < s.to ? FACE_N : FACE_S, steps: s.n };
 }
 
+/**
+ * D157 (user: model the houses — no black empty place): the neighbouring houses round the cut-open one (world units;
+ * render3d/OfficeScene.js buildBlock): walls from the street up to the eaves `h`, a tiled gable (`ridge`, `rise`) or a
+ * flat roof. Never walked: they stand only where no room is. South of the rooms and the roofs they stay low (they would
+ * hide them from the tilted camera); the lanes between them — the street below (level.outside).
+ */
+const BLOCKS = [
+  // north, behind the roofs
+  { rect: [-140, -140, 470, 313], h: 88, wall: 'limestone', ridge: 'x', rise: 40 },
+  { rect: [470, -140, 653, 253], h: 96, wall: 'plaster', roof: 'flat' },
+  { rect: [653, -140, 827, 183], h: 84, wall: 'brick', ridge: 'y', rise: 34 },
+  { rect: [827, -140, 1123, 253], h: 92, wall: 'limestone', roof: 'flat' },
+  { rect: [1123, -140, 1437, 133], h: 86, wall: 'plaster', ridge: 'x', rise: 36 },
+  { rect: [1437, -140, 1740, 433], h: 98, wall: 'brick', roof: 'flat' },
+  { rect: [1507, 433, 1740, 737], h: 90, wall: 'limestone', ridge: 'y', rise: 34 },
+  { rect: [-140, 313, 93, 707], h: 84, wall: 'brick', ridge: 'y', rise: 32 },
+  // between the roofs and the house's floors (low flat roofs right under the roofs' edge)
+  { rect: [-140, 707, 200, 1213], h: 80, wall: 'plaster', ridge: 'y', rise: 30 },
+  { rect: [200, 707, 600, 1213], h: 78, wall: 'limestone', roof: 'flat' },
+  { rect: [600, 707, 1000, 1213], h: 82, wall: 'brick', ridge: 'x', rise: 32 },
+  { rect: [1000, 737, 1333, 1213], h: 78, wall: 'plaster', roof: 'flat' },
+  { rect: [1487, 737, 1740, 1377], h: 84, wall: 'limestone', roof: 'flat' },
+  // beside the floors
+  { rect: [-140, 1213, 93, 1663], h: 84, wall: 'plaster', ridge: 'y', rise: 32 },
+  { rect: [472, 1213, 588, 1663], h: 82, wall: 'brick', ridge: 'y', rise: 30 },
+  { rect: [979, 1213, 1098, 1663], h: 86, wall: 'limestone', roof: 'flat' },
+  { rect: [1437, 1377, 1740, 1663], h: 80, wall: 'brick', ridge: 'y', rise: 30 },
+  // across the street, south (low: the camera looks over them)
+  { rect: [-140, 1790, 1740, 1960], h: 60, wall: 'limestone', ridge: 'x', rise: 26 },
+];
+/** D157: their street fronts — a row of shuttered windows under the eaves. */
+function blockWindows() {
+  const out = [];
+  for (const B of BLOCKS) {
+    const [x0, , x1, y1] = B.rect, n = Math.floor((x1 - x0 - 30) / 95);
+    if (n < 1 || B.h < 70) continue;
+    const step = (x1 - x0) / n;
+    for (let k = 0; k < n; k++) out.push({ type: 'mf_window_facade', x: x0 + step * (k + 0.5), y: y1 + 0.75, rot: FACE_S, elev: B.h - 68 });
+  }
+  return out;
+}
+
 /** The street front of a floor (outside its south wall): shuttered windows with iron guards and flower boxes. */
 function facade(P, xs, y, extra = []) {
   const out = [];
@@ -142,6 +184,8 @@ export const FLAT = {
   height: 1800,
   wallHeight: 78,
   doorHeight: 66, // D156: a doorway's head — the wall goes on above it (render3d/OfficeScene.js lintels)
+  outside: 'setts', // D157: the street below between the houses (no black void)
+  blocks: BLOCKS,   // D157: the neighbouring houses
   wallThickness: 14,
   buildingRect: [100, 1220, 1480, 1662],
   nightWindows: false, // (the office's lit night windows do not fit the old house: its own window pictures instead)
@@ -153,9 +197,9 @@ export const FLAT = {
   // D151 (the user's sounds; STORY_DESIGN_D133: night, the downpour): the rain (muffled in the house; the alley, the fire
   // escape, the roofs open — the stair hut roofed), sirens once the shooting is over, the helicopter, the doors
   sounds: ['door', 'heliLoop', 'sirenLoop', 'rainLoop'],
-  // (D156: the rain drawn only over the street, the alley, the fire escape, the roofs — the void round the cut-open house
-  // is no street, the streaks no higher than the walls; heard rising as he nears the open air)
-  ambience: { rain: true, rainVoid: false, rainTop: 50, rainAlpha: 0.5, siren: 'cleared' },
+  // (D156: the rain drawn only over the open air, its streaks no higher than the walls, heard rising as he nears the open
+  // air; D157: the houses round fill the old void — their roofs and the street below take the rain too)
+  ambience: { rain: true, rainTop: 50, rainAlpha: 0.34, rainDensity: 0.6, siren: 'cleared' }, // (D157: on the houses too; fewer, fainter)
   indoor: { areas: ['A', 'B', 'C'], zones: ['r_hut'], outdoor: ['c_alley', 'c_fire'] },
   lighting: { hemi: 0.85, key: 0.95, exposure: 1.22, sky: 0xbfcfec, ground: 0x22252c, sun: 0xd6e0f5, background: 0x05070b },
 
@@ -441,3 +485,4 @@ export const FLAT = {
   exit: { rect: [R.X(96), R.Y(522), R.X(164), R.Y(598)], x: R.X(130), y: R.Y(560) },
 };
 FLAT.props.push(...FLAT.zones.filter((z) => z.flight).map(flightOf)); // D151: the flights' pictures over their stairs
+FLAT.props.push(...blockWindows()); // D157: the neighbouring houses' windows

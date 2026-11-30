@@ -6,7 +6,8 @@
 import * as THREE from '../../lib/three.module.js';
 import { openAirMap } from '../core/openAir.js';
 
-const RAIN = { drops: 1300, box: [1000, 700], top: 420, speed: 820, len: 26, wind: [-38, 10], cell: 16, alpha: 0.32 };
+// (D157, user: less rain — fewer drops, fainter; a level may thin it more: ambience.rainDensity)
+const RAIN = { drops: 900, box: [1000, 700], top: 420, speed: 820, len: 26, wind: [-38, 10], cell: 16, alpha: 0.26 };
 
 export class Rain {
   constructor(scene) {
@@ -21,16 +22,17 @@ export class Rain {
     this.dispose();
     this.level = level;
     const A = level && level.ambience;
-    const n = Math.round(RAIN.drops * (quality && quality.particles != null ? quality.particles : 1));
+    const n = Math.round(RAIN.drops * (quality && quality.particles != null ? quality.particles : 1) * ((A && A.rainDensity) || 1));
     if (!A || !A.rain || A.rainFx === false || n < 50 || (level.indoor && level.indoor.all)) return; // (rainFx false — heard, not drawn)
     // (D156: the cells of the open air — core/openAir.js; a level's own streak height `rainTop`: the flat's are kept
     // under its walls' tops, so the tilted camera never sees them over the rooms behind)
     const air = openAirMap(level);
     if (!air.any) return;
-    const W = air.W, H = air.H, data = new Uint8Array(W * H);
-    for (let k = 0; k < W * H; k++) data[k] = air.open[k] ? 255 : 0;
+    // (R: open; G: the height it lands on / 2 — D157: the neighbouring houses' roofs)
+    const W = air.W, H = air.H, data = new Uint8Array(W * H * 2);
+    for (let k = 0; k < W * H; k++) { data[k * 2] = air.open[k] ? 255 : 0; data[k * 2 + 1] = Math.min(255, Math.round(air.base[k] / 2)); }
     const top = A.rainTop || RAIN.top;
-    this.mask = new THREE.DataTexture(data, W, H, THREE.RedFormat, THREE.UnsignedByteType);
+    this.mask = new THREE.DataTexture(data, W, H, THREE.RGFormat, THREE.UnsignedByteType);
     this.mask.magFilter = this.mask.minFilter = THREE.NearestFilter;
     this.mask.needsUpdate = true;
     // each drop: its seed (x, z in the box, the phase of its fall) on both ends of its streak (end 0 / 1)
@@ -53,14 +55,16 @@ export class Rain {
       },
       vertexShader: `
         attribute vec3 seed; attribute float end;
-        uniform float uTime; uniform vec2 uCenter; uniform vec2 uBox;
+        uniform float uTime; uniform vec2 uCenter; uniform vec2 uBox; uniform sampler2D uMask; uniform vec2 uSize;
         varying vec2 vXZ; varying float vEnd;
         void main() {
           float fall = fract(seed.z + uTime * ${(RAIN.speed / top).toFixed(4)});
           float y = ${top.toFixed(1)} * (1.0 - fall);
           vec2 drift = vec2(${RAIN.wind[0].toFixed(1)}, ${RAIN.wind[1].toFixed(1)}) * (1.0 - fall);
           vec2 xz = uCenter + (fract(seed.xy - uCenter / uBox) - 0.5) * uBox + drift;
-          vec3 p = vec3(xz.x, y, xz.y);
+          vec2 muv = xz / uSize;
+          float base = (muv.x < 0.0 || muv.y < 0.0 || muv.x > 1.0 || muv.y > 1.0) ? 0.0 : texture2D(uMask, muv).g * 510.0; // (D157: onto a roof)
+          vec3 p = vec3(xz.x, y + base, xz.y);
           if (end > 0.5) p += vec3(${(RAIN.wind[0] * RAIN.len / RAIN.speed).toFixed(3)}, ${RAIN.len.toFixed(1)}, ${(RAIN.wind[1] * RAIN.len / RAIN.speed).toFixed(3)});
           vXZ = xz; vEnd = end;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
