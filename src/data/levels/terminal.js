@@ -106,6 +106,17 @@ export const TERMINAL = {
   sounds: ['rainLoop', 'boat'],
   ambience: { rain: true },
   indoor: { zones: ['office_ctrl', 'office_shop'] },
+  // D158 (user: model and fill the empty space): the harbour round the map — water past its edges, a row of
+  // warehouses south of the road and west of the lot (render3d/OfficeScene.js buildBlock: never walked)
+  outside: 'water',
+  blocks: [
+    { rect: [-320, 2727, 520, 2960], h: 80, wall: 'brick', roof: 'flat' },
+    { rect: [520, 2727, 1250, 2960], h: 92, wall: 'painted_steel', roof: 'flat' },
+    { rect: [1250, 2727, 1900, 2960], h: 86, wall: 'painted_steel', ridge: 'x', rise: 30 },
+    { rect: [1900, 2727, 2540, 2960], h: 78, wall: 'brick', roof: 'flat' },
+    { rect: [-320, 1323, -7, 1900], h: 84, wall: 'painted_steel', roof: 'flat' },
+    { rect: [-320, 1900, -7, 2727], h: 76, wall: 'brick', ridge: 'y', rise: 30 },
+  ],
   spriteWalls: { fence: 'port_fence', rail: 'port_rail' }, // (the port's own chain-link and guardrail)
   lighting: { hemi: 0.85, key: 1.0, exposure: 1.22, sky: 0xb7c8e6, ground: 0x20232a, sun: 0xd0dcf2, background: 0x04070c },
 
@@ -211,6 +222,19 @@ export const TERMINAL = {
     ...[600, 1400, 1800].map((x) => ({ type: 'mt_fence_lantern', x, y: 1340, rot: FACE_S })),
     ...[1600, 2000].map((y) => ({ type: 'mt_fence_lantern', x: 310, y, rot: FACE_E })),
     { type: 'mt_hazard_strip', x: 430, y: 2484, rot: FACE_S }, { type: 'mt_drain', x: 1100, y: 2420 },
+    // D158 (user: fill the empty space) — the lot outside the fence: a stack of containers, a parked truck, pallets,
+    // drums; the road: trucks parked along its far side; the pier's east end: a stack, crates and drums by the fence
+    // (all clear of the patrols' and the waves' ways); boats moored in the water
+    { type: 'mt_container_blue', x: 110, y: 1720, rot: FACE_S }, { type: 'mt_container_red', x: 110, y: 1720, rot: FACE_N, elev: 78, solid: false },
+    { type: 'mt_truck', x: 150, y: 2230, rot: FACE_S },
+    ...[0, 1, 2, 3].map((k) => ({ type: 'mt_pallet', x: 60, y: 1440, elev: k * 4.5 })), ...[0, 1, 2].map((k) => ({ type: 'mt_pallet', x: 96, y: 1446, elev: k * 4.5 })),
+    { type: 'mt_drum_blue', x: 230, y: 2420 }, { type: 'mt_drum_red', x: 252, y: 2428 }, { type: 'mt_crate', x: 60, y: 2000 },
+    { type: 'mt_truck', x: 1100, y: 2670, rot: FACE_E }, { type: 'mt_truck', x: 1720, y: 2668, rot: FACE_W }, { type: 'mt_truck', x: 2260, y: 2670, rot: FACE_E },
+    { type: 'mt_container_red_20', x: 3080, y: 700, rot: FACE_E }, { type: 'mt_container_blue_20', x: 3080, y: 700, rot: FACE_W, elev: 78, solid: false },
+    { type: 'mt_crate', x: 2990, y: 1290 }, { type: 'mt_crate', x: 3030, y: 1294 }, { type: 'mt_crate', x: 3010, y: 1292, elev: 32.4, solid: false },
+    { type: 'mt_drum_striped', x: 3100, y: 1300 }, { type: 'mt_drum_blue', x: 3122, y: 1296 }, { type: 'mt_cage_empty', x: 3170, y: 1290 },
+    { type: 'mt_boat', x: 3060, y: 2020, rot: FACE_E, yaw: 0.3, solid: false }, { type: 'mt_boat', x: 2900, y: 2560, rot: FACE_N, yaw: -0.2, solid: false },
+    { type: 'mt_boat', x: 260, y: 300, rot: FACE_E, yaw: -0.15, solid: false },
     // ===================== the office (L03-1, right) =====================
     // the control room: the bookcase, the window, the back door; the L-desk — two screens, the radio, the phone, the
     // laptop — the chair pushed back, boxes of files, the shelf; a strip light, damp

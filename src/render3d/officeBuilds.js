@@ -73,6 +73,20 @@ function disc(ctx, x, y, z, r, reg, seg = 28) {
   return g;
 }
 
+/**
+ * D158 (user: the open containers want their roof): a container's roof — its corrugated side picture laid flat along
+ * its length (w across, len along z), at height y; seen from above and from below (through the open side).
+ */
+function roof(ctx, out, x, y, z, w, len, reg) {
+  for (const up of [true, false]) {
+    const g = quad(ctx, reg, len, w);
+    g.rotateX(up ? -Math.PI / 2 : Math.PI / 2);
+    g.rotateY(Math.PI / 2);
+    g.translate(x, y - (up ? 0 : 0.3), z);
+    out.push(g);
+  }
+}
+
 /** A quad standing up (w × h, bottom at y0), turned `yaw` — foliage bands. */
 function plane(ctx, out, x, y0, z, w, h, reg, yaw = 0) {
   const g = quad(ctx, reg, w, h);
@@ -218,6 +232,7 @@ export const OFFICE_BUILDS = {
     const bx0 = -W / 2 + W * 0.29, bx1 = W / 2, bw = bx1 - bx0, cx = (bx0 + bx1) / 2, side = ['right', 0, 0, 1, 1], rail = ['right', 0, 0, 1, 0.07];
     const fl = quad(ctx, ['top', 0.3, 0.012, 0.985, 0.988], bw, D * 0.98); fl.rotateX(-Math.PI / 2); fl.translate(cx, 1.2, 0); out.push(fl);
     plane(ctx, out, bx1, 0, 0, D, H, side, Math.PI / 2);                                  // the closed long side
+    roof(ctx, out, cx, H, 0, bw, D, ['right', 0, 0.04, 1, 0.96]);                         // D158: its corrugated roof
     plane(ctx, out, cx, 0, D / 2, bw, H, ['right', 0, 0, 0.2, 1], 0);                     // the ends
     plane(ctx, out, cx, 0, -D / 2, bw, H, ['right', 0.8, 0, 1, 1], Math.PI);
     box(ctx, out, bx0, H - 3, 0, 2.4, 3, D, { all: rail, bottom: null });                // the open side's top rail, its sill
@@ -243,6 +258,7 @@ export const OFFICE_BUILDS = {
     plane(ctx, out, -bx, 0, cz, len, H, ['left', 0, 0, 0.93, 1], -Math.PI / 2);         // the long sides
     plane(ctx, out, bx, 0, cz, len, H, ['left', 0, 0, 0.93, 1], Math.PI / 2);
     plane(ctx, out, 0, 0, zb, bw, H, ['front', 0.12, 0, 0.88, 1], Math.PI);              // the closed back end
+    roof(ctx, out, 0, H, cz, bw, len, ['left', 0, 0.04, 0.93, 0.96]);                     // D158: its corrugated roof
     const rail = ['left', 0, 0, 0.93, 0.07];
     box(ctx, out, 0, H - 3, zf, bw, 3, 2.4, { all: ['front', 0.12, 0, 0.88, 0.07], bottom: null }); // the open end's header
     for (const x of [-bx + 1.2, bx - 1.2]) box(ctx, out, x, H - 2.4, cz, 2.4, 2.4, len, { all: rail, bottom: null });
