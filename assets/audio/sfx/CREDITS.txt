@@ -11,3 +11,11 @@ deny.mp3         error_006            - Kenney Interface Sounds https://opengame
 stamp.mp3        bookPlace2           - Kenney 50 RPG sound effects https://opengameart.org/content/50-rpg-sound-effects
 
 License: CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/ - attribution not required.
+
+D151 (2026-11-30) - the user's level sounds (NEW/audio, Freesound HQ previews, CC0), mono / resampled / levelled by
+tools/build-level-sounds.py:
+door.wav         dleverett 710510        https://freesound.org/people/dleverett/sounds/710510/
+heli-loop.wav    qubodup 187681          https://freesound.org/people/qubodup/sounds/187681/
+siren-loop.wav   TuneSeeker 802079       https://freesound.org/people/TuneSeeker/sounds/802079/
+boat.wav         kyles 637203            https://freesound.org/people/kyles/sounds/637203/
+rain-loop.wav    myLoop 849800           https://freesound.org/people/myLoop/sounds/849800/

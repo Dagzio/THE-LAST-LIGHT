@@ -7,9 +7,9 @@
 export const SPEAKERS = {
   handler: { nameKey: 'dlg.name.handler', portrait: 'assets/ui/dialogue/handler.webp', side: 'left' },
   hero: { nameKey: 'dlg.name.hero', portrait: 'assets/ui/dialogue/hero.webp', side: 'right' },
-  // D148: Director Vance (the user's NEW/dialogue/Wance.png); the port's dispatcher — no portrait (the name only)
+  // D148: Director Vance (the user's NEW/dialogue/Wance.png); D151: the port's dispatcher (NEW/dialogue/Dispatcher.png)
   vance: { nameKey: 'dlg.name.vance', portrait: 'assets/ui/dialogue/vance.webp', side: 'left' },
-  dispatcher: { nameKey: 'dlg.name.dispatcher', portrait: null, side: 'left' },
+  dispatcher: { nameKey: 'dlg.name.dispatcher', portrait: 'assets/ui/dialogue/dispatcher.webp', side: 'left' },
 };
 
 const H = (key) => ['handler', key], K = (key) => ['hero', key];

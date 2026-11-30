@@ -1,0 +1,100 @@
+// D151 (Marseille's rain — STORY_DESIGN_D133: night rain, the downpour, the dawn rain; the user's rain loop): falling
+// streaks round the camera's target, drawn only over the open air — a mask of the level's zones under a roof
+// (level.indoor: areas / zones; `all` — none of it is open) keeps the rooms dry. Presentation only: one LineSegments,
+// the fall computed in its vertex shader from the game clock (a pause holds it); the count follows the quality preset's
+// particles (none on low). A level asks for it with level.ambience.rain.
+import * as THREE from '../../lib/three.module.js';
+
+const RAIN = { drops: 1300, box: [1000, 700], top: 420, speed: 820, len: 26, wind: [-38, 10], cell: 16, alpha: 0.32 };
+
+export class Rain {
+  constructor(scene) {
+    this.scene = scene;
+    this.mesh = null;
+    this.mask = null;
+    this.level = null;
+  }
+
+  /** A new level: its mask of the open air (or nothing — no rain on this level). */
+  setLevel(level, quality) {
+    this.dispose();
+    this.level = level;
+    const A = level && level.ambience;
+    const n = Math.round(RAIN.drops * (quality && quality.particles != null ? quality.particles : 1));
+    if (!A || !A.rain || n < 50 || (level.indoor && level.indoor.all)) return;
+    const W = Math.ceil(level.width / RAIN.cell), H = Math.ceil(level.height / RAIN.cell), data = new Uint8Array(W * H);
+    const I = level.indoor || {};
+    for (let j = 0; j < H; j++) {
+      for (let i = 0; i < W; i++) {
+        const x = (i + 0.5) * RAIN.cell, y = (j + 0.5) * RAIN.cell;
+        const z = level.zones.find((q) => x >= q.rect[0] && x <= q.rect[2] && y >= q.rect[1] && y <= q.rect[3]);
+        const roofed = !!z && !(I.outdoor && I.outdoor.includes(z.id)) && !!((I.areas && I.areas.includes(z.area)) || (I.zones && I.zones.includes(z.id)));
+        data[j * W + i] = roofed ? 0 : 255;
+      }
+    }
+    this.mask = new THREE.DataTexture(data, W, H, THREE.RedFormat, THREE.UnsignedByteType);
+    this.mask.magFilter = this.mask.minFilter = THREE.NearestFilter;
+    this.mask.needsUpdate = true;
+    // each drop: its seed (x, z in the box, the phase of its fall) on both ends of its streak (end 0 / 1)
+    const seed = new Float32Array(n * 2 * 3), end = new Float32Array(n * 2);
+    let s = 0x9e3779b9;
+    const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
+    for (let k = 0; k < n; k++) {
+      const a = rnd(), b = rnd(), c = rnd();
+      for (let e = 0; e < 2; e++) { seed.set([a, b, c], (k * 2 + e) * 3); end[k * 2 + e] = e; }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 2 * 3), 3)); // (unused: the shader places them)
+    g.setAttribute('seed', new THREE.BufferAttribute(seed, 3));
+    g.setAttribute('end', new THREE.BufferAttribute(end, 1));
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 }, uCenter: { value: new THREE.Vector2() }, uMask: { value: this.mask },
+        uSize: { value: new THREE.Vector2(level.width, level.height) }, uBox: { value: new THREE.Vector2(...RAIN.box) },
+        uAlpha: { value: RAIN.alpha },
+      },
+      vertexShader: `
+        attribute vec3 seed; attribute float end;
+        uniform float uTime; uniform vec2 uCenter; uniform vec2 uBox;
+        varying vec2 vXZ; varying float vEnd;
+        void main() {
+          float fall = fract(seed.z + uTime * ${(RAIN.speed / RAIN.top).toFixed(4)});
+          float y = ${RAIN.top.toFixed(1)} * (1.0 - fall);
+          vec2 drift = vec2(${RAIN.wind[0].toFixed(1)}, ${RAIN.wind[1].toFixed(1)}) * (1.0 - fall);
+          vec2 xz = uCenter + (fract(seed.xy - uCenter / uBox) - 0.5) * uBox + drift;
+          vec3 p = vec3(xz.x, y, xz.y);
+          if (end > 0.5) p += vec3(${(RAIN.wind[0] * RAIN.len / RAIN.speed).toFixed(3)}, ${RAIN.len.toFixed(1)}, ${(RAIN.wind[1] * RAIN.len / RAIN.speed).toFixed(3)});
+          vXZ = xz; vEnd = end;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }`,
+      fragmentShader: `
+        uniform sampler2D uMask; uniform vec2 uSize; uniform float uAlpha;
+        varying vec2 vXZ; varying float vEnd;
+        void main() {
+          vec2 uv = vXZ / uSize;
+          float open = (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) ? 1.0 : texture2D(uMask, uv).r;
+          if (open < 0.5) discard;
+          gl_FragColor = vec4(0.78, 0.84, 0.95, uAlpha * (0.35 + 0.65 * vEnd));
+        }`,
+      transparent: true, depthWrite: false,
+    });
+    this.mesh = new THREE.LineSegments(g, mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 12;
+    this.scene.add(this.mesh);
+  }
+
+  /** Each frame: the fall at the game clock, round the camera's target. */
+  sync(time, cx, cy) {
+    if (!this.mesh) return;
+    const u = this.mesh.material.uniforms;
+    u.uTime.value = time;
+    u.uCenter.value.set(cx, cy);
+  }
+
+  dispose() {
+    if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh = null; }
+    if (this.mask) { this.mask.dispose(); this.mask = null; }
+    this.level = null;
+  }
+}

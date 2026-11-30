@@ -1,7 +1,7 @@
 // Game start (imported by boot.js after the preload): wires platform services, the runtime and the UI.
 // No globals are created (except window.__game while the dev viewer or the test cheats are on — never in a release).
 import { DEBUG_ENABLED, DEBUG_MODELS, CHEATS } from './config/constants.js';
-import { MUSIC_FILES, SFX_FILES, AUDIO_DIR, ENEMY_KILL_SFX, FOOTSTEPS, STEP_SETS, CARPET_FLOORS, CARPET_PROPS, FOOTSTEP_GAIN, PLAYER_HURT_SFX, HEARTBEAT } from './data/sounds.js';
+import { MUSIC_FILES, SFX_FILES, AUDIO_DIR, ENEMY_KILL_SFX, FOOTSTEPS, STEP_SETS, CARPET_FLOORS, CARPET_PROPS, FOOTSTEP_GAIN, PLAYER_HURT_SFX, HEARTBEAT, LEVEL_SFX, AMBIENCE } from './data/sounds.js';
 import { propBox } from './data/props.js';
 import { STATES } from './core/GameStateMachine.js';
 import { WeaponAudio } from './platform/WeaponAudio.js';
@@ -103,10 +103,63 @@ function wireCombatSounds(events, game) {
     }
     steps.feet = n;
   });
+  wireLevelSounds(events, game); // D151
   // D98 (user file): the roll — its whoosh from the dive
   events.on('dash', () => Sfx.play('flip', 0.97 + Math.random() * 0.06, { voices: 1 }));
   // D93 (user files): the takedown's two blows on the clip's contact frames
   events.on('takedownBlow', (kind) => Sfx.play(kind === 'kick' ? 'legPunch' : 'handPunch', 0.97 + Math.random() * 0.06, { voices: 1 }));
+}
+
+/**
+ * D151 (the user's sounds, data/sounds.js LEVEL_SFX): loaded with the first level that names them; a stairs door
+ * creaks open; the dispatcher's boat starts as he casts off (cut short once he is caught); the level's ambience —
+ * Marseille's rain (muffled under a roof), the police helicopter while its lamp is on, sirens far off once the street
+ * is the police's. Loops only while the level runs (a pause / the end / a dialogue's game-wait keep them: not a pause).
+ */
+function wireLevelSounds(events, game) {
+  const asked = new Set();
+  let level = null, boat = null, zoneOf = null;
+  const loops = {};
+  events.on('doorOpen', () => Sfx.play('door', 0.96 + Math.random() * 0.08, { voices: 2 }));
+  events.on('casting', () => { if (boat) boat.stop(0.2); boat = Sfx.play('boat', 1, { cut: true }); });
+  const indoor = (run, p) => {
+    const I = run.level.indoor;
+    if (!I) return false;
+    if (I.all) return true;
+    const id = run.levelWorld.zoneAt(p.x, p.y), z = id && zoneOf.get(id);
+    if (!z) return false;
+    if (I.outdoor && I.outdoor.includes(z.id)) return false;
+    return !!((I.areas && I.areas.includes(z.area)) || (I.zones && I.zones.includes(z.id)));
+  };
+  game.onFrame(() => {
+    const run = game.run;
+    if (run && run.level !== level) {
+      level = run.level;
+      zoneOf = new Map(level.zones.map((z) => [z.id, z]));
+      const want = {};
+      for (const k of level.sounds || []) if (LEVEL_SFX[k] && !asked.has(k)) { asked.add(k); want[k] = LEVEL_SFX[k]; }
+      if (Object.keys(want).length) Sfx.loadFiles(want, AUDIO_DIR);
+      if (boat) { boat.stop(0.3); boat = null; }
+    }
+    const live = !!run && game.sm.is(STATES.RUNNING) && !game.loading && !!run.player;
+    if (boat && (!live || (run.has && run.has.captured))) { boat.stop(0.6); boat = null; }
+    const A = live && run.level.ambience;
+    const inside = A ? indoor(run, run.player) : false;
+    const lamps = live && run.mode && run.mode.searchlights;
+    const want = {
+      rain: A && A.rain ? 1 : 0,
+      siren: A && A.siren && run.has && run.has[A.siren] === true ? 1 : 0,
+      heli: lamps && lamps.some((s) => s.on && s.def.kind === 'heli') ? 1 : 0,
+    };
+    for (const key of ['rain', 'siren', 'heli']) {
+      const C = AMBIENCE[key];
+      let h = loops[key];
+      if (h && h.done) h = loops[key] = null;
+      if (!want[key]) { if (h) { h.stop(AMBIENCE.fade); loops[key] = null; } continue; }
+      if (!h && Sfx.has(C.sfx)) h = loops[key] = Sfx.loop(C.sfx, 1, AMBIENCE.fade, Math.random() * 60);
+      if (h) h.gain(inside ? C.in : C.out);
+    }
+  });
 }
 
 /** D93: which step recording the floor under him asks for (the level's own set, else carpet / hard). */

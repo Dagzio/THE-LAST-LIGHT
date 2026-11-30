@@ -15,6 +15,12 @@ export const HUMAN_MODELS = {
   assaulter: { file: `${DIR}cleaner_assaulter.glb`, height: 56, lazy: true },
   shieldTrooper: { file: `${DIR}cleaner_shield.glb`, height: 57, lazy: true },
   sniper: { file: `${DIR}sniper_marseille.glb`, height: 56, lazy: true },
+  // D151 (the user's NEW/enemies/marseille-*.glb, built from the sheets of needs.txt): the port's dispatcher, Moro, the
+  // ship's crew — their own 23-bone rig (no fingers; Chest / UpperChest = Mixamo's Spine1 / Spine2: render3d/humans.js
+  // maps them), 1.8 m tall in metres, 1K textures; the same clips, retargeted on the hero's rest pose
+  dispatcher: { file: `${DIR}marseille_dispatcher.glb`, height: 55, lazy: true },
+  moro: { file: `${DIR}marseille_moro.glb`, height: 55, lazy: true },
+  crew: { file: `${DIR}marseille_crew.glb`, height: 55, lazy: true },
 };
 
 /** Enemy model of a level (level.enemyModel) — the key of HUMAN_MODELS; the office keeps the default enemy. */

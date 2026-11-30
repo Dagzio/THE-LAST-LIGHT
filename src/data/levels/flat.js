@@ -92,6 +92,16 @@ const STAIRS = [
 /** D150: a stairs door as the interact spot (lit gold; E / the button). */
 const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, x: s.door.x, y: s.door.y, elev: s.door.elev, view: s.door.view, label: s.down ? 'hud.goDown' : 'hud.goUp' });
 
+/** D151: the frame round a stairs door (on its wall's face, at the door's level). */
+const doorFrame = (s) => { const type = s.door.view === 'mf_alley_door' ? 'mf_frame_roof' : 'mf_frame_stair'; return { type, x: s.door.x, y: s.door.y - 0.75 + 2.7, elev: s.door.elev, h: PROP_TYPES[type].h, rot: FACE_S }; };
+/** D151: the frame round a doorway of a wall running east-west (its south face — the one the camera sees). */
+const gapFrame = (P, type, x0, x1, wallY) => ({ type, x: P.X((x0 + x1) / 2), y: P.Y(wallY) + T2 + 2.3, w: P.X(x1) - P.X(x0) + 7.5, h: PROP_TYPES[type].h, rot: FACE_S });
+/** D151: a stair zone's flight drawn from the user's pictures (`flight` — its type), rising as its steps do. */
+function flightOf(z) {
+  const [x0, y0, x1, y1] = z.rect, s = z.steps;
+  return { type: z.flight, x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, d: y1 - y0, h: Math.abs(s.to - s.from), elev: Math.min(s.from, s.to), rot: s.from < s.to ? FACE_N : FACE_S, steps: s.n };
+}
+
 /** The street front of a floor (outside its south wall): shuttered windows with iron guards and flower boxes. */
 function facade(P, xs, y, extra = []) {
   const out = [];
@@ -100,8 +110,8 @@ function facade(P, xs, y, extra = []) {
   }
   return [...out, ...extra];
 }
-/** Three terracotta pots on a chimney (a wall's top at `elev`). */
-const pots = (P, x, y, elev = 78) => [-10, 0, 10].map((dx) => P.p('mf_chimney_pot', x + dx, y, { elev }));
+/** D151: a chimney stack (its pots on it) standing on a wall's top at `elev` (the neighbours' walls, a roof's ridge). */
+const chimneyOn = (P, type, x, y, elev = 78) => P.p(type, x, y, { rot: FACE_S, elev, solid: false });
 
 export const FLAT = {
   id: 'flat',
@@ -121,13 +131,18 @@ export const FLAT = {
   modes: { mission: {} },
   loadout: { weapons: ['pistol', 'smg'], grenades: { frag: 1 } }, // (Kane keeps the SMG of the Ardent job)
   enemyTypes: ['cleaner', 'assaulter', 'shield', 'moro'],
+  // D151 (the user's sounds; STORY_DESIGN_D133: night, the downpour): the rain (muffled in the house; the alley, the fire
+  // escape, the roofs open — the stair hut roofed), sirens once the shooting is over, the helicopter, the doors
+  sounds: ['door', 'heliLoop', 'sirenLoop', 'rainLoop'],
+  ambience: { rain: true, siren: 'cleared' },
+  indoor: { areas: ['A', 'B', 'C'], zones: ['r_hut'], outdoor: ['c_alley', 'c_fire'] },
   lighting: { hemi: 0.85, key: 0.95, exposure: 1.22, sky: 0xbfcfec, ground: 0x22252c, sun: 0xd6e0f5, background: 0x05070b },
 
   zones: [
     // ===== A — the 4th floor, Moro's flat
     A.z('a_bath', 0, 0, 120, 135, 'bath_tile'),
     A.z('a_hall', 120, 0, 238, 135, 'floorboards', { light: 'dim' }),
-    A.z('a_stair', 238, 0, 292, 80, 'floorboards', { steps: A.steps('y', -36, 0, 6), side: 'plaster' }), // down (north) into the well, its door
+    A.z('a_stair', 238, 0, 292, 80, 'floorboards', { steps: A.steps('y', -36, 0, 6), side: 'plaster', flight: 'mf_flight_wood' }), // down (north) into the well, its door
     A.z('a_hall_e', 238, 80, 292, 135, 'floorboards'),
     A.z('a_kitchen', 0, 135, 120, 247, 'terracotta'),
     A.z('a_bed', 0, 247, 120, 353, 'floorboards'),
@@ -135,21 +150,21 @@ export const FLAT = {
     A.z('a_street', 0, 360, 292, 440, 'setts', { area: null }),
     // ===== B — the 3rd floor
     B.z('b_left', 0, 0, 106, 220, 'terracotta'),
-    B.z('b_up_steps', 106, 0, 157, 56, 'floorboards', { steps: B.steps('y', 18, 0, 4) }),                  // up (north) to its door (the 4th)
+    B.z('b_up_steps', 106, 0, 157, 56, 'floorboards', { steps: B.steps('y', 18, 0, 4), flight: 'mf_flight_wood' }),                  // up (north) to its door (the 4th)
     B.z('b_up', 106, 56, 157, 140, 'floorboards'),
-    B.z('b_down', 157, 0, 208, 140, 'floorboards', { steps: B.steps('y', -36, 0, 6), side: 'plaster' }),  // down (north) to its door (the ground floor)
+    B.z('b_down', 157, 0, 208, 140, 'floorboards', { steps: B.steps('y', -36, 0, 6), side: 'plaster', flight: 'mf_flight_wood' }),  // down (north) to its door (the ground floor)
     B.z('b_hall', 106, 140, 208, 220, 'encaustic', { light: 'dim' }),
     B.z('b_right', 208, 0, 302, 220, 'encaustic'),
     B.z('b_bottom', 0, 220, 302, 353, 'encaustic'),
     B.z('b_street', 0, 360, 302, 440, 'setts', { area: null }),
     // ===== C — the ground floor, the alley, the fire escape
     C.z('c_hall', 0, 0, 136, 349, 'encaustic', { light: 'dim' }),
-    C.z('c_stair_steps', 136, 0, 188, 56, 'floorboards', { steps: C.steps('y', 18, 0, 4) }),               // up (north) to its door (the 3rd)
+    C.z('c_stair_steps', 136, 0, 188, 56, 'floorboards', { steps: C.steps('y', 18, 0, 4), flight: 'mf_flight_wood' }),               // up (north) to its door (the 3rd)
     C.z('c_stair', 136, 56, 188, 245, 'floorboards'),
     C.z('c_hall_s', 136, 245, 188, 349, 'encaustic'),
     C.z('c_annex', 188, 126, 260, 349, 'encaustic'),
     C.z('c_alley', 188, -250, 300, 126, 'setts'),
-    C.z('c_fire', 188, -320, 300, -250, 'grating', { steps: C.steps('y', 18, 0, 4), side: 'brick' }),     // the fire escape's steps up to its door
+    C.z('c_fire', 188, -320, 300, -250, 'grating', { steps: C.steps('y', 18, 0, 4), side: 'brick', flight: 'mf_flight_fire' }),     // the fire escape's steps up to its door
     C.z('c_street', 0, 356, 300, 440, 'setts', { area: null }),
     // ===== the roofs
     R.z('r_left', 0, 280, 310, 660, 'roof'),
@@ -194,7 +209,6 @@ export const FLAT = {
     R.w(950, 250, 1030, 250, 'edge'), R.w(950, 310, 1030, 310, 'edge'),
     R.w(1030, 100, 1330, 100, 'limestone'), R.w(1030, 100, 1030, 400, 'parapet', [[250, 310]]),
     R.w(1330, 100, 1330, 400, 'rail'), R.w(1030, 400, 1330, 400, 'rail'), // the terrace's railings (the fire escape, the tiled roof below)
-    R.w(450, 620, 510, 620, 'brick'),                       // a chimney on the middle roof
   ],
   doors: [],
   openings: [
@@ -213,10 +227,17 @@ export const FLAT = {
   shelters: [R.r(567, 157, 713, 293), R.r(446, 238, 494, 282)],
 
   props: [
+    // D151: the frames of the stairs' doors and of the doorways the camera faces (A: the flat's door; B: the middle
+    // flat's; C: the side door to the alley)
+    ...STAIRS.map(doorFrame), gapFrame(A, 'mf_frame_interior', 126, 178, 135), gapFrame(B, 'mf_frame_stair', 131, 183, 220),
+    gapFrame(C, 'mf_frame_roof', 202, 254, 126),
     // ======================= A — the 4th floor (L02-1, left) =======================
-    // the bathroom: toilet, basin, bidet on the west wall, the curtained shower, the tiled cover (the stash) lifted
-    A.p('mf_shower', 96, 26), A.p('mf_toilet', 18, 40, { rot: FACE_E }), A.p('mf_sink', 15, 72, { rot: FACE_E }),
-    A.p('mf_bidet', 15.4, 102, { rot: FACE_E }), A.p('mf_bath_cover', 80, 110, { yaw: 0.6 }), A.p('mf_basket_small', 104, 124),
+    // the bathroom: toilet, basin, bidet on the west wall; the bath on the north wall (D151: the stash behind its tiled
+    // panel — taken, the panel lies on the floor by it and the bath shows its open side)
+    A.p('mf_bathtub', 78, 19, { rot: FACE_S, unless: 'stash' }), A.p('mf_bathtub_open', 78, 19, { rot: FACE_S, when: 'stash' }),
+    A.p('mf_bath_panel_down', 86, 44, { yaw: 0.35, when: 'stash' }),
+    A.p('mf_toilet', 18, 40, { rot: FACE_E }), A.p('mf_sink', 15, 72, { rot: FACE_E }),
+    A.p('mf_bidet', 15.4, 102, { rot: FACE_E }), A.p('mf_basket_small', 104, 124),
     A.p('mf_window_bath', 62, 7.75, { rot: FACE_S }), A.p('mf_sconce', 22, 10.2, { rot: FACE_S }), A.p('mf_cloth', 30, 74, { elev: 26 }),
     // the stair hall: the well going down, its balustrade, a lamp, a trunk, the flat's door standing open
     A.p('mf_newel', 238, 80), A.p('mf_sconce', 265, 10.2, { rot: FACE_S }), A.p('mf_portrait', 150, 7.75, { rot: FACE_S }),
@@ -241,7 +262,8 @@ export const FLAT = {
     A.p('mf_mug', 224, 240, { elev: 22.8 }), A.p('mf_tin', 227, 232, { elev: 22.8 }), A.p('mf_ink', 186, 233, { elev: 22.8 }),
     A.p('mf_sofa_leather', 272, 262, { rot: FACE_W }), A.p('mf_throw', 273, 282, { rot: FACE_W, elev: 7 }), A.p('mf_cushion', 271, 246, { rot: FACE_W, elev: 10 }),
     A.p('mf_end_table', 276, 218), A.p('mf_lamp', 276, 218, { elev: 19.2 }),
-    A.p('mf_chair_curved', 204, 302, { rot: FACE_S, yaw: 2.3 }), A.p('mf_blood', 248, 314),
+    A.p('mf_chair_fallen', 196, 282, { yaw: 2.3 }), A.p('mf_blood', 248, 314), // (D151: the fight's traces)
+    A.p('mf_table_fallen', 168, 322, { yaw: 0.5 }), A.p('mf_lamp_fallen', 262, 236, { yaw: -1.1 }), A.p('mf_papers_glass', 222, 282, { yaw: 0.3 }),
     A.p('mf_trunk', 238, 339.4, { rot: FACE_N }), A.p('mf_crate', 238, 339, { elev: 12.3 }), A.p('mf_case', 276, 322, { rot: FACE_W }),
     A.p('mf_case', 162, 341), A.p('mf_plant', 136, 334),
     // the street front
@@ -295,7 +317,8 @@ export const FLAT = {
     C.p('mf_door_left', 62, 357.5, { rot: FACE_S }), C.p('mf_door_right', 83, 357.5, { rot: FACE_S }), C.p('mf_transom', 72, 357.8, { rot: FACE_S }),
     C.p('mf_window_narrow', 22, 357.75, { rot: FACE_S }), C.p('mf_window_narrow', 128, 357.75, { rot: FACE_S }),
     C.p('mf_window_facade', 225, 357.75, { rot: FACE_S }), C.p('mf_window_guard', 225, 359.6, { rot: FACE_S }),
-    C.p('mf_bollard', 40, 420), C.p('mf_bollard', 150, 420), C.p('mf_bollard', 270, 420),
+    C.p('mf_bollard', 40, 420), C.p('mf_bollard', 150, 420),
+    C.p('mf_police_car', 95, 400, { rot: FACE_E, when: 'cleared' }), C.p('mf_police_van', 225, 402, { rot: FACE_W, when: 'cleared' }), // (D151)
     // the alley: pots and a planter, its lantern, the fire escape's railings
     C.p('mf_pot', 283, 90), C.p('mf_pot', 283, -40), C.p('mf_pot', 205, -150), C.p('mf_planter', 202, 40, { rot: FACE_E }),
     C.p('mf_alley_lantern', 214, -310.5, { rot: FACE_S }), C.p('mf_neon_pink', 280, -310.5, { rot: FACE_S }),
@@ -310,17 +333,19 @@ export const FLAT = {
     // the middle roof: the water tank on its legs, the stair hut (its lamp, a ladder), units, the chimney, the skylight
     R.p('mf_water_tank', 470, 260), R.p('mf_canister', 520, 240), R.p('mf_roof_lantern', 690, 311, { rot: FACE_S }),
     R.p('mf_ladder', 588, 311.4, { rot: FACE_S }), R.p('mf_hvac', 610, 340, { rot: FACE_S }), R.p('mf_ac', 780, 324, { rot: FACE_S }),
-    R.p('mf_ac_top', 540, 640, { rot: FACE_N }), ...pots(R, 480, 620), R.p('mf_skylight', 860, 590),
+    R.p('mf_ac_top', 540, 640, { rot: FACE_N }), R.p('mf_chimney', 465, 620, { rot: FACE_S }), R.p('mf_chimney', 495, 620, { rot: FACE_S }), R.p('mf_skylight', 860, 590),
     R.p('mf_pump', 640, 645), R.p('mf_pipe', 680, 645), R.p('mf_pump', 720, 645), R.p('mf_pipe', 760, 645),
     R.p('mf_drain', 500, 500), R.p('mf_drain', 800, 450), R.p('mf_roof_lantern', 450, 231, { rot: FACE_S }), R.p('mf_roof_lantern', 850, 231, { rot: FACE_S }),
     R.p('mf_window_narrow', 900, 227.75, { rot: FACE_S }), R.p('mf_window_narrow', 760, 227.75, { rot: FACE_S }),
-    ...pots(R, 420, 220), ...pots(R, 640, 150), R.p('mf_pot', 930, 640), R.p('mf_planks', 990, 280),
+    chimneyOn(R, 'mf_chimney_ochre', 420, 220), chimneyOn(R, 'mf_chimney', 640, 150), R.p('mf_pot', 930, 640), R.p('mf_planks', 990, 280),
     // the terrace: air conditioners, the dish, plants, a unit by the railing; the chimney behind
     R.p('mf_ac', 1100, 118, { rot: FACE_S }), R.p('mf_ac', 1160, 118, { rot: FACE_S }), R.p('mf_dish', 1250, 140, { rot: FACE_S, yaw: -0.5 }),
     R.p('mf_pot', 1050, 370), R.p('mf_pot', 1300, 370), R.p('mf_hvac', 1200, 385, { rot: FACE_N }), R.p('mf_pipe', 1098, 300),
-    ...pots(R, 1260, 100), R.p('mf_roof_lantern', 1080, 111, { rot: FACE_S }),
-    // the neighbours' tiled roof: its chimney, the dish, the dormer
-    ...pots(R, 1110, 545, 95), R.p('mf_dish', 1170, 500, { rot: FACE_S, elev: 55, yaw: 0.6 }), R.p('mf_dormer', 1260, 640, { rot: FACE_S, elev: 22 }),
+    chimneyOn(R, 'mf_chimney_ochre', 1230, 100), R.p('mf_roof_lantern', 1080, 111, { rot: FACE_S }),
+    // the neighbours' tiled roof: its chimney, the dish, the dormer (D151: whole, coming out of the slope), the ridge
+    chimneyOn(R, 'mf_chimney', 1110, 545, 85), R.p('mf_dish', 1170, 500, { rot: FACE_S, elev: 55, yaw: 0.6 }),
+    R.p('mf_dormer3d', 1260, 600, { rot: FACE_S, elev: 34, solid: false }),
+    ...[1060, 1120, 1180, 1240, 1300, 1360].map((x) => R.p('mf_ridge', x, 545, { rot: FACE_S, elev: 92.5, solid: false })),
   ],
 
   decals: [
@@ -361,8 +386,8 @@ export const FLAT = {
     // [СЦЕНА] what Kane looks at in the flat
     { id: 'inspect_moro', kind: 'inspect', task: 'scene', x: A.X(236), y: A.Y(306), h: 22, dialogue: 'flat.moro' },
     { id: 'inspect_laptop', kind: 'inspect', task: 'scene', x: A.X(208), y: A.Y(234), h: 34, dialogue: 'flat.laptop' },
-    // Lyra's stash under the bath's tiles — the passport and the silenced pistol (there after the call)
-    { id: 'stash', kind: 'crate', item: 'pistol_sd', gives: 'stash', hidden: true, dormant: true, wakeOn: 'stash', x: A.X(80), y: A.Y(110) },
+    // Lyra's stash behind the bath's panel — the passport and the silenced pistol (there after the call)
+    { id: 'stash', kind: 'crate', item: 'pistol_sd', gives: 'stash', hidden: true, dormant: true, wakeOn: 'stash', x: A.X(78), y: A.Y(36) }, // (D151: at the bath's panel)
     // supplies: rounds in the mailboxes' corner, grenades in the stair hut
     { id: 'ammo_store', kind: 'crate', item: 'ammo', count: 2, x: C.X(230), y: C.Y(330) },
     { id: 'grenades_hut', kind: 'crate', item: 'grenades', count: 2, x: R.X(640), y: R.Y(200) },
@@ -388,3 +413,4 @@ export const FLAT = {
   ],
   exit: { rect: [R.X(96), R.Y(522), R.X(164), R.Y(598)], x: R.X(130), y: R.Y(560) },
 };
+FLAT.props.push(...FLAT.zones.filter((z) => z.flight).map(flightOf)); // D151: the flights' pictures over their stairs

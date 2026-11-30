@@ -116,6 +116,29 @@ export const PLAYER_HURT_SFX = ['playerHurt1', 'playerHurt2'];
 export const ENEMY_KILL_SFX = ['kill1', 'kill2', 'kill3'];
 
 /**
+ * D151 (the user's sounds, NEW/audio — Freesound CC0, sfx/CREDITS.txt; tools/build-level-sounds.py levels them in the
+ * files): loaded with the first level that names them (level.sounds), not at start (weight, ~1.8 MB of WAV loops).
+ */
+export const LEVEL_SFX = {
+  door: { file: 'sfx/door.wav', gain: 1 },          // a stairs door opens (core/MissionRun.js 'doorOpen')
+  heliLoop: { file: 'sfx/heli-loop.wav', gain: 1 },  // the police helicopter while its lamp is on (the flat's roofs)
+  sirenLoop: { file: 'sfx/siren-loop.wav', gain: 1 }, // sirens far off once the street is the police's
+  rainLoop: { file: 'sfx/rain-loop.wav', gain: 1 },  // Marseille's rain (STORY_DESIGN_D133: night rain, the downpour)
+  boat: { file: 'sfx/boat.wav', gain: 1 },           // the dispatcher's boat started as he casts off
+};
+
+/**
+ * D151: a level's ambient loops (level.ambience: { rain, siren: the fact it starts on }): the gain outdoors / under a
+ * roof (the hero's zone: level.indoor — areas / zones; `all` — the whole level is inside), the fade (s).
+ */
+export const AMBIENCE = {
+  rain: { sfx: 'rainLoop', out: 1, in: 0.35 },
+  siren: { sfx: 'sirenLoop', out: 1, in: 0.55 },
+  heli: { sfx: 'heliLoop', out: 1, in: 0.6 },
+  fade: 0.8,
+};
+
+/**
  * Weapon sounds. A weapon without an entry (or without `shot` / `reload`) uses the synthesized fallback below.
  *
  * shot: `sfx` — the Sfx name; `pitch` — random ± pitch spread per shot (repeated shots must not sound identical);

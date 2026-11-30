@@ -20,6 +20,10 @@ export const OFFICE = {
   nameKey: 'level.office.name',
   descKey: 'level.office.desc',
   location: 'office',
+  // D151: Marseille's night rain outside the windows (the user's loop, muffled: the whole level is indoors)
+  sounds: ['rainLoop'],
+  ambience: { rain: true },
+  indoor: { all: true },
   requires: 'training', // D90 (user): closed until the training ground is completed
   preview: 'assets/ui/previews/office.webp', // D90: the user's card art (NEW/previewOffice.png)
   // D145 (level 1): the underground parking and the street south of the floor (data/levels/office.parking.js)

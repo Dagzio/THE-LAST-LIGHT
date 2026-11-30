@@ -65,21 +65,21 @@ export const HUMAN_TYPES = {
     reaction: 0, keepRange: 0, tint: 0xffffff,
     sniper: { aim: 1.9, after: 1.6, lose: 0.6 }, // s of aim before the shot / pause after it / the aim falls back ×this per s of no sight
   },
-  // D148 (level 2): Moro, the department's man in Marseille — found dead in the safe flat (a body from the start; the
-  // training ground's model: one of the department's people)
+  // D148 (level 2): Moro, the department's man in Marseille — found dead in the safe flat (a body from the start).
+  // D151: his own model (the user's NEW/enemies/marseille-moro.glb); D148 / D151 the dispatcher's too
   moro: {
-    id: 'moro', nameKey: 'enemy.moro', model: 'enemyTraining', weapon: 'enemy_pistol', unarmed: true,
+    id: 'moro', nameKey: 'enemy.moro', model: 'moro', weapon: 'enemy_pistol', unarmed: true,
     hp: 1, armor: 0, radius: 15, scale: 1, speed: { patrol: 0, combat: 0 }, view: { range: 0, fov: 0, near: 0 },
     reaction: 1, keepRange: 0, tint: 0xffffff,
   },
   // D148 (level 3): the port's dispatcher — Corvin's man, unarmed; taken alive from behind (MissionTasks 'capture').
   // D150 (user: he got away too fast to catch): he runs slower than the hero (95) — an office man, not a runner
   dispatcher: {
-    id: 'dispatcher', nameKey: 'enemy.dispatcher', model: 'enemy', weapon: 'enemy_pistol', unarmed: true,
+    id: 'dispatcher', nameKey: 'enemy.dispatcher', model: 'dispatcher', weapon: 'enemy_pistol', unarmed: true,
     hp: 40, armor: 0, radius: 15, scale: 1,
     speed: { patrol: 28, combat: 64 },
     view: { range: 300, fov: 110, near: 70 },
-    reaction: 0.7, keepRange: 400, tint: 0xd9c9a6,
+    reaction: 0.7, keepRange: 400, tint: 0xffffff, // (D151: his own model — no tint)
   },
 };
 

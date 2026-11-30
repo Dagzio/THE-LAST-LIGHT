@@ -102,6 +102,10 @@ export const TERMINAL = {
   modes: { mission: {} },
   loadout: { weapons: ['pistol_sd', 'smg', 'rifle'], grenades: { frag: 2 } },
   enemyTypes: ['cleaner', 'assaulter', 'shield', 'sniper', 'dispatcher'],
+  // D151 (the user's sounds; STORY_DESIGN_D133: the dawn rain): the rain (muffled in the office), his boat started
+  sounds: ['rainLoop', 'boat'],
+  ambience: { rain: true },
+  indoor: { zones: ['office_ctrl', 'office_shop'] },
   spriteWalls: { fence: 'port_fence', rail: 'port_rail' }, // (the port's own chain-link and guardrail)
   lighting: { hemi: 0.85, key: 1.0, exposure: 1.22, sky: 0xb7c8e6, ground: 0x20232a, sun: 0xd0dcf2, background: 0x04070c },
 
@@ -213,7 +217,10 @@ export const TERMINAL = {
     { type: 'mt_bookcase', x: 2134, y: 2075.7, rot: FACE_S }, { type: 'mt_binders', x: 2134, y: 2075, elev: 48.6 },
     { type: 'mt_storage_box', x: 2160, y: 2077 }, { type: 'mt_storage_box', x: 2160, y: 2077, elev: 9.6 },
     { type: 'mt_window_upper', x: 2196, y: 2070.8, rot: FACE_S }, { type: 'mt_strip_light', x: 2196, y: 2072.9, rot: FACE_S, elev: 22 },
-    { type: 'mt_door_utility', x: 2242, y: 2082, rot: FACE_E, yaw: -0.9 }, { type: 'mt_damp', x: 2330, y: 2070.8, rot: FACE_S },
+    { type: 'mt_door_utility', x: 2242, y: 2082, rot: FACE_E, yaw: -0.9 },
+    // D151: the printer under the window, the cork board of shifts and notes, the port's plan over his desk, the clock
+    { type: 'mt_printer', x: 2196, y: 2076.5, rot: FACE_S }, { type: 'mt_noticeboard', x: 2322, y: 2070.8, rot: FACE_S },
+    { type: 'mt_port_plan', x: 2372, y: 2070.8, rot: FACE_S }, { type: 'mt_wall_clock', x: 2229, y: 2070.8, rot: FACE_S },
     { type: 'mt_control_desk', x: 2366, y: 2099, rot: FACE_S }, { type: 'mt_window_side', x: 2409.3, y: 2150, rot: FACE_W },
     { type: 'mt_monitor_blue', x: 2346, y: 2083, elev: 23.1, rot: FACE_S }, { type: 'mt_monitor_cyan', x: 2382, y: 2086, elev: 23.1, rot: FACE_S, yaw: -0.35 },
     { type: 'mt_keyboard', x: 2350, y: 2103, elev: 23.1 }, { type: 'mt_mouse', x: 2366, y: 2105, elev: 23.1 }, { type: 'mt_laptop', x: 2396, y: 2112, elev: 23.1, yaw: -0.6 },
@@ -253,7 +260,7 @@ export const TERMINAL = {
 
     // ===================== the pier (L03-2) =====================
     // the gantry crane at the water (its cab over the water: the sniper), its rails, its lifting gear
-    { type: 'mt_crane', x: 760, y: 560 }, { type: 'mt_crane_console', x: 690, y: 430, elev: 226 }, { type: 'mt_crane_display', x: 712, y: 424, elev: 236 },
+    { type: 'mt_crane', x: 760, y: 560 }, { type: 'mt_crane_cab', x: 661, y: 440, elev: 228, rot: FACE_S }, // (D151: the sniper on its walkway)
     { type: 'mt_spreader', x: 820, y: 360, elev: 150 }, { type: 'mt_hoist', x: 820, y: 360, elev: 200 },
     ...[560, 650, 740, 830, 920, 1010, 1100, 1190, 1280].map((y) => ({ type: 'mt_rails', x: 760, y })),
     ...[1170, 1260].map((y) => ({ type: 'mt_rails', x: 1905, y })), { type: 'mt_safety_post', x: 1860, y: 1210 }, { type: 'mt_safety_post', x: 1950, y: 1210 },
@@ -274,13 +281,15 @@ export const TERMINAL = {
     at(P2, 'mt_bollard', 540, 299), at(P2, 'mt_bollard', 803, 297), at(P2, 'mt_bollard', 1260, 299), at(P2, 'mt_bollard', 1443, 297),
     at(P2, 'mt_hawser', 476, 313), at(P2, 'mt_hawser', 1387, 314), { type: 'mt_jetty_lantern', x: 1700, y: 520 }, { type: 'mt_jetty_lantern', x: 2700, y: 520 },
     { type: 'mt_container_blue', x: 2600, y: 1100, rot: FACE_S }, { type: 'mt_container_red', x: 2896, y: 1100, rot: FACE_N }, // (by the fence, L03-2 bottom right)
+    { type: 'mt_container_red_20', x: 2748, y: 1190, rot: FACE_S }, // (D151: the user's 20-footer)
     at(P2, 'mt_access_tower', 1588, 616), at(P2, 'mt_junction', 1617, 582, { rot: FACE_S }),
     // the watch platform: two cases for cover up there (the rifle's case is the crate)
     { type: 'mt_case', x: 1462, y: 862, elev: 70 }, { type: 'mt_case', x: 1558, y: 862, elev: 70 },
     // ===================== the ship "Meridian" (L03-2, top) =====================
     { type: 'mt_hatch_cover', x: 1300, y: 270, elev: 40 }, { type: 'mt_hatch_cover', x: 1640, y: 270, elev: 40 }, { type: 'mt_hatch_cover', x: 1980, y: 270, elev: 40 },
     at(P2, 'mt_winch', 486, 151, { rot: FACE_W, elev: 40 }), at(P2, 'mt_winch', 496, 107, { rot: FACE_W, elev: 40 }), at(P2, 'mt_capstan', 435, 138, { elev: 40 }),
-    at(P2, 'mt_nav_mast', 526, 147, { elev: 40 }), { type: 'mt_nav_mast', x: 2700, y: 260, elev: 112 }, { type: 'mt_radome', x: 2620, y: 200, elev: 112 },
+    at(P2, 'mt_nav_mast', 526, 147, { elev: 40 }), { type: 'mt_radome', x: 2620, y: 200, elev: 112 },
+    { type: 'mt_wheelhouse', x: 2735, y: 378, elev: 112, rot: FACE_S, solid: false }, { type: 'mt_radar_mast', x: 2735, y: 371, elev: 307, rot: FACE_S, solid: false }, // (D151: at the block's quay edge — seen over the quay)
     { type: 'mt_radome', x: 2820, y: 180, elev: 112 }, at(P2, 'mt_deck_post', 387, 133, { elev: 40 }), at(P2, 'mt_fairlead', 392, 128, { elev: 40 }),
     { type: 'mt_deck_post', x: 1240, y: 440, elev: 40 }, { type: 'mt_deck_post', x: 2380, y: 440, elev: 40 }, { type: 'mt_vent', x: 2470, y: 420, elev: 40 },
     { type: 'mt_vent', x: 1100, y: 420, elev: 40 }, { type: 'mt_box', x: 1630, y: 440, elev: 40 },
@@ -356,4 +365,6 @@ export const TERMINAL = {
     { id: 'board', textKey: 'obj.term.board', target: 'exit' },
   ],
   exit: { rect: [2180, 400, 2272, 478], x: 2226, y: 440 },
+  // D151: the ship's crew (the user's model) at the top of their gangway — drawn only, they take no part
+  actors: [{ model: 'crew', x: 2150, y: 452, angle: PI / 2 + 0.3 }, { model: 'crew', x: 2306, y: 446, angle: PI / 2 - 0.5, busy: true }],
 };

@@ -23,6 +23,8 @@ import { HUMAN_ANIM } from '../data/humanModels.js';
 const LOWER = new Set(['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'LeftToe_End',
   'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase', 'RightToe_End']);
 const clean = (n) => (n || '').replace(/^mixamorig:?/, '');
+// D151: the user's Blender rig (23 bones, no fingers) names its two upper spine bones its own way — Mixamo's names here
+const RIG_ALIAS = { Chest: 'Spine1', UpperChest: 'Spine2' };
 const setOf = (gunId) => (gunId === 'pistol' ? 'pistol' : 'rifle');
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smooth = (a, b, v) => { const k = clamp01((v - a) / (b - a)); return k * k * (3 - 2 * k); };
@@ -73,15 +75,23 @@ export class HumanTemplate {
   constructor(model, anims, height, ref = null) {
     this.root = model.root;
     this.mesh = model.mesh;
-    this.root.traverse((o) => { o.name = clean(o.name); });
+    const own = !model.bones.has('Spine1') && model.bones.has('Chest'); // D151: the user's own rig
+    this.root.traverse((o) => { o.name = clean(o.name); if (own && RIG_ALIAS[o.name]) o.name = RIG_ALIAS[o.name]; });
     this.skeleton = this.mesh.skeleton;
-    this.bones = model.bones;
+    this.bones = own ? new Map([...model.bones].map(([n, b]) => [RIG_ALIAS[n] || n, b])) : model.bones;
     this.mesh.frustumCulled = false;
     this.root.updateMatrixWorld(true);
     // rest pose (world + local rotation per bone): the reference other models are retargeted against
     this.rest = { world: new Map(), local: new Map() };
     for (const [name, b] of this.bones) { this.rest.world.set(name, b.getWorldQuaternion(new THREE.Quaternion())); this.rest.local.set(name, b.quaternion.clone()); }
-    const headTop = this.bones.get('HeadTop_End') ? this.bones.get('HeadTop_End').getWorldPosition(_v).y : 1;
+    // the top of the head: the Mixamo end bone, else (D151: a rig without it) the skin's highest point at rest
+    let headTop = 1;
+    if (this.bones.get('HeadTop_End')) headTop = this.bones.get('HeadTop_End').getWorldPosition(_v).y;
+    else if (own) {
+      const g = this.mesh.geometry;
+      g.computeBoundingBox();
+      headTop = new THREE.Vector3(0, g.boundingBox.max.y, 0).applyMatrix4(this.mesh.matrixWorld).y - 0.02;
+    }
     this.scale = height / (headTop + 0.02);
     this.height = height;
     this.anims = anims;

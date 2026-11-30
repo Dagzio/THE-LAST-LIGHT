@@ -8,6 +8,7 @@ import { createRenderGuard, cpuCanvas } from './render-guard.js';
 import { createMaterials } from './materials.js';
 import { buildOfficeScene, officeMaterials, preloadOfficeTextures, setOfficeAnisotropy, zoneElev } from './OfficeScene.js';
 import { LevelFx } from './LevelFx.js';
+import { Rain } from './Rain.js';
 import { preloadPropModels, bakeImpostors } from './propModels3d.js';
 import { preloadTreeCrown } from './trainingTree.js';
 import { HumanTemplate, bakeGunGeometry } from './humans.js';
@@ -58,6 +59,8 @@ const MAX_HL = 12; // D90: highlighted objects of a lesson at once
 const CAM_LEAD = 0.18; // D107: the phone camera's lead ahead of the moving hero (part of the view)
 const TILT = (CAMERA.tilt * Math.PI) / 180;
 const SHOT_FLASH = 0.05;
+// D151: the pose state of a render-only person (level.actors): standing still, no gun work (`busy` set per actor)
+const ACTOR_ST = { speed: 0, moveRel: 0, shotAge: Infinity, throwAge: Infinity, aim: false, reload: -1, hitAge: Infinity, deadAge: -1, busy: false };
 // D92: the fall of the dead — the clips fall forward ~25 units (hips) and lie ~60 long; the turn towards free room
 const DEATH_FALL = 62;     // units of floor the fall needs ahead (a band DEATH_WIDE wide: the arms spread)
 const DEATH_WIDE = 16;
@@ -169,6 +172,7 @@ export class Renderer3D {
     this.office = null;
     this.map = null;
     this.views = new Map();      // enemy id → HumanView
+    this.actorViews = [];        // D151: level.actors (render-only people) → HumanView
     this.hero = null;
     this.bodyYaw = undefined;
     this.lastSyncTime = 0;
@@ -258,7 +262,8 @@ export class Renderer3D {
    * yet (Marseille's cleaners, the sniper) — fetched now, before its warm-up; a missing file leaves the default enemy.
    */
   _loadLevelModels(level) {
-    const want = new Set(this._levelTypes(level).map((t) => HUMAN_TYPES[t] && HUMAN_TYPES[t].model).filter((k) => k && HUMAN_MODELS[k] && !this.templates[k]));
+    const keys = [...this._levelTypes(level).map((t) => HUMAN_TYPES[t] && HUMAN_TYPES[t].model), ...(level.actors || []).map((a) => a.model)]; // (D151: + its actors)
+    const want = new Set(keys.filter((k) => k && HUMAN_MODELS[k] && !this.templates[k]));
     if (!want.size) return Promise.resolve();
     const ref = this.templates.hero ? this.templates.hero.rest : null;
     return Promise.all([...want].map((k) => fetch(HUMAN_MODELS[k].file).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)
@@ -515,6 +520,7 @@ export class Renderer3D {
     this.scene.add(this.bullets, this.reticle, this.aimDots, this.aimRing, this.grenadeMesh, ...this.blastRings, this.hpBack, this.hpFill,
       this.iconAlert, this.iconCombat, this.objMarker, this.objRing, this.reachRing, this.hlBars, this.hlRings, this.hlArrows, this.pools, this.blobs, this.particles);
     this.fx = new LevelFx(this.scene); // D148: torches, searchlights, the sniper's laser
+    this.rain = new Rain(this.scene);  // D151: Marseille's rain over the open air
   }
 
   _ensureParticleBuffers(capacity) {
@@ -687,6 +693,19 @@ export class Renderer3D {
     }
   }
 
+  /**
+   * D151: the props shown by the run's facts (a prop's `when` — once the fact is true; `unless` — until it is): the
+   * bath's panel comes off when the stash is taken, the police cars stand at the door once the shooting is over.
+   */
+  _syncFlagged(run) {
+    const list = this.office && this.office.flagged;
+    if (!list || !list.length || !run.has) return;
+    for (const f of list) {
+      const p = f.prop, on = (!p.when || run.has[p.when] === true) && (!p.unless || run.has[p.unless] !== true);
+      if (f.mesh.visible !== on) f.mesh.visible = on;
+    }
+  }
+
   /** D92: where a dead enemy falls — the first turn whose floor ahead is free (walls, doors, furniture), else a fade. */
   _planDeath(v, e, run) {
     v.deathOff = 0; v.deathFade = false;
@@ -782,6 +801,7 @@ export class Renderer3D {
     this._buildPickups(level);
     // D85: the stealth run's view cones / suspicion bars / noise rings
     if (level.modeId === 'stealth' || level.modeId === 'tutorial') this.stealthOverlay = new StealthOverlay(this.scene, FACE_CAM, this.quality === 'low' ? 12 : 24); // D88: the tutorial's stealth yard
+    if (this.rain) this.rain.setLevel(level, QUALITY_PRESETS[this.quality]); // D151
     this._resize(true);
     this.rig.snap(spawnX, spawnY, level.width, level.height);
     this._placeCamera();
@@ -812,6 +832,7 @@ export class Renderer3D {
   unloadMap() {
     this.loadState = null; // D93
     if (this.fx) this.fx.hide();
+    if (this.rain) this.rain.dispose(); // D151
     if (this.stealthOverlay) { this.stealthOverlay.dispose(); this.stealthOverlay = null; }
     if (this.office) { this.scene.remove(this.office.group); this.office.dispose(); this.office = null; }
     if (this.pickupGroup) {
@@ -821,8 +842,36 @@ export class Renderer3D {
     }
     for (const v of this.views.values()) v.dispose();
     this.views.clear();
+    for (const v of this.actorViews) if (v) v.dispose(); // D151
+    this.actorViews = [];
     if (this.hero) { this.hero.dispose(); this.hero = null; }
     this.map = null;
+  }
+
+  /**
+   * D151: the level's people who take no part in the fight (level.actors — the ship's crew at their gangway): drawn
+   * only, never simulated — standing (or `busy` at their work), unarmed, the gun's arms with no gun.
+   */
+  _syncActors(run, dt) {
+    const list = this.map && this.map.actors;
+    if (!list || !list.length) return;
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      let v = this.actorViews[i];
+      if (!v) {
+        if (!this.templates || !this.templates[a.model]) continue;
+        v = this.actorViews[i] = this._newView(a.model, 0xffffff, 'pistol', 1, 1000 + i);
+        if (!v) continue;
+        if (v.gun) v.gun.visible = false;
+      }
+      v.group.visible = this._onScreen(a.x, a.y);
+      if (!v.group.visible) continue;
+      ACTOR_ST.busy = !!a.busy;
+      v.update(dt, ACTOR_ST);
+      v.group.position.set(a.x, a.elev || this._elevAt(run, a.x, a.y), a.y);
+      v.group.rotation.y = -(a.angle - v.aimYaw);
+      v.settleLegs();
+    }
   }
 
   /** D85: a noise of the run (event 'noise') → an expanding ring on the floor (stealth runs only). */
@@ -1189,12 +1238,15 @@ export class Renderer3D {
 
     // D148: the cleaners' torches, the searchlights, the crane sniper's laser
     const fxAt = this._fxAt || (this._fxAt = { x: 0, y: 0 });
-    this.fx.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, (x, y) => this._onScreen(x, y, 120), (x, y) => this._elevAt(run, x, y), FACE_CAM, { x: hx, y: hy });
+    this.fx.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, (x, y) => this._onScreen(x, y, 120), (x, y) => this._elevAt(run, x, y), FACE_CAM, { x: hx, y: hy }, this.rig, this.camera); // (D151: the helicopter in the view's corner)
+    if (this.rain) this.rain.sync(time, this.rig.x, this.rig.y); // D151
 
     // ---- level: doors, pickups, objective
     this.office.update(run);
     this._syncTargets(run, time);
     this._syncPickups(run, time);
+    this._syncActors(run, dt); // D151
+    this._syncFlagged(run);    // D151
     if (this.stealthOverlay) {
       // D87: the cones follow the drawn (interpolated) enemy, not the last simulation step
       const at = this._coneAt || (this._coneAt = { x: 0, y: 0 });

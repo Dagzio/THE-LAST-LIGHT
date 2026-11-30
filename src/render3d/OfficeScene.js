@@ -11,7 +11,7 @@ import { PROP_TYPES, propBox } from '../data/props.js';
 import { TILE, tileUV } from './officeAtlas.js';
 import { buildPropCards, hasSprite, propAtlasTexture, preloadPropAtlas } from './propSprites.js';
 import { levelLights, LIGHT_KINDS } from './officeLights.js';
-import { buildPropViews, buildTargetViews, hasView, propViewTexture, preloadPropViews, VIEW_ATLASES, loadedViewAtlases, releaseViewAtlases } from './propViews.js';
+import { buildPropViews, buildTargetViews, buildFlagViews, hasView, propViewTexture, preloadPropViews, VIEW_ATLASES, loadedViewAtlases, releaseViewAtlases } from './propViews.js';
 import { PROP_MODELS } from '../data/propModels.js';
 import { buildCustomProps } from './confTable.js';
 import { buildWorkstations } from './workstation.js';
@@ -278,7 +278,8 @@ function buildSteps(z, putTex, file, tile) {
   const [x0, y0, x1, y1] = z.rect, s = z.steps, n = s.n || 6, alongX = s.axis === 'x';
   const e = (t) => s.from + (s.to - s.from) * t;
   const base = Math.min(0, s.from, s.to) - 1;
-  for (let i = 0; i < n; i++) {
+  // (D151: a flight drawn by its prop — the user's oak / steel stair pictures, `flight` on the zone — only its well here)
+  for (let i = 0; i < (z.flight ? 0 : n); i++) {
     const a = i / n, b = (i + 1) / n, top = Math.max(base + 0.6, e((a + b) / 2) + (s.to > s.from ? (s.to - s.from) / n / 2 : (s.from - s.to) / n / 2));
     const sx0 = alongX ? x0 + (x1 - x0) * a : x0, sx1 = alongX ? x0 + (x1 - x0) * b : x1;
     const sz0 = alongX ? y0 : y0 + (y1 - y0) * a, sz1 = alongX ? y1 : y0 + (y1 - y0) * b;
@@ -579,7 +580,7 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
   // D79: a soft contact shadow under every standing object (ambient occlusion look)
   for (const p of level.props) {
     const t = PROP_TYPES[p.type];
-    if (!t || t.flat || t.wall || t.decor || t.noAo || p.solid === false || !(t.h > 2)) continue; // (D148: noAo — a lattice / legs: no dark slab under it)
+    if (!t || t.flat || t.wall || t.decor || t.noAo || p.solid === false || p.when || p.unless || !(t.h > 2)) continue; // (D148: noAo — a lattice / legs: no dark slab under it; D151: not under a thing shown by a fact)
     const pad = 6 + Math.min(16, t.h * 0.22);
     for (const [x0, y0, x1, y1] of [propBox(p)]) { // (one soft quad — overlapping quads under parts would stack darker)
       const ao = new THREE.PlaneGeometry(x1 - x0 + 2 * pad, y1 - y0 + 2 * pad);
@@ -686,6 +687,22 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
       targets.push({ prop, pivot, hitAt: -Infinity });
     }
   }
+  // D151: the props shown by a fact of the run (Renderer3D shows / hides each: the bath's panel, the police cars)
+  const flagged = [];
+  for (const atlas of atlasList) {
+    const flags = buildFlagViews(allProps, lights, atlas);
+    if (!flags.length) continue;
+    const mat = viewMaterial(mats, atlas, aniso);
+    for (const { prop, geo } of flags) {
+      const fm = new THREE.Mesh(geo, mat);
+      fm.castShadow = shadows; fm.receiveShadow = shadows;
+      fm.matrixAutoUpdate = false;
+      fm.visible = !prop.when; // (until the first frame reads the run)
+      group.add(fm);
+      meshes.push(fm);
+      flagged.push({ prop, mesh: fm });
+    }
+  }
   // D116: props built in code (the conference table)
   // D117: the workstations (the new PC equipment) too
   for (const cm of [...buildCustomProps(allProps, shadows), ...buildWorkstations(allProps, shadows, lights), ...buildTrees(allProps, shadows), ...buildConsoles(allProps, shadows, lights)]) { group.add(cm); meshes.push(cm); } // D120: + the trees
@@ -785,6 +802,7 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
     group,
     meshes,
     targets, // D128: [{ prop, pivot, hitAt }] the range targets (Renderer3D drops / raises them)
+    flagged, // D151: [{ prop, mesh }] shown by the run's facts (Renderer3D._syncFlagged)
     /** Door leaves follow the run's door state (only changed doors are written). */
     update(run) {
       if (!run || !run.doors) return;

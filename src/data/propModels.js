@@ -382,7 +382,7 @@ export const PROP_MODELS = {
   mf_tin: { view: 'round_desk_tin', atlas: 'marseille_l02' },
   mf_linen: { view: 'narrow_linen', atlas: 'marseille_l02' },
   mf_ink: { view: 'ink_desk_accessory', atlas: 'marseille_l02' },
-  mt_container_blue_20: { view: 'container_blue', atlas: 'marseille_l03', box: true },
+  mt_container_blue_20: { view: 'container_20ft_blue', atlas: 'marseille_l03', box: true }, // (D151: its own 20-ft pictures)
   mt_fence_post: { view: 'fence_post', atlas: 'marseille_l03' },
   mt_gate_leaf: { view: 'vehicle_gate_leaf', atlas: 'marseille_l03' },
   mt_gate_ped: { view: 'pedestrian_gate', atlas: 'marseille_l03' },
@@ -415,4 +415,38 @@ export const PROP_MODELS = {
   mt_access_tower: { view: 'access_tower', atlas: 'marseille_l03', sprite: {'lean': 0} },
   mt_wire_topper: { view: 'security_wire_topper', atlas: 'marseille_l03' },
   mt_mic: { view: 'radio_microphone', atlas: 'marseille_l03' },
+  // D151: the user's extra set (NEW/marseille/extra) packed into the levels' atlases (tools/build-location-assets.py).
+  // frame — a door frame stretched to its doorway (render3d/officeBuilds.js doorFrame): [the jamb's part of the
+  // picture's width, the head's part of its height, the catalogue width]; flight — a stair's steps from the flight's
+  // pictures (stairFlight): the top picture's tread columns [x0, x1], the front picture's risers [x0, x1] and their part
+  // of its height (the rail above them)
+  mf_bathtub: { view: 'bathtub', atlas: 'marseille_l02' },
+  mf_bathtub_open: { view: 'bathtub_open', atlas: 'marseille_l02' },
+  mf_bath_panel: { view: 'bathtub_panel', atlas: 'marseille_l02' },
+  mf_bath_panel_down: { view: 'bathtub_panel', atlas: 'marseille_l02', flatTop: true }, // (its tiled face up)
+  mf_chair_fallen: { view: 'fallen_dining_chair', atlas: 'marseille_l02' },
+  mf_table_fallen: { view: 'fallen_side_table', atlas: 'marseille_l02' },
+  mf_lamp_fallen: { view: 'fallen_floor_lamp', atlas: 'marseille_l02' },
+  mf_papers_glass: { view: 'papers_glass', atlas: 'marseille_l02', flatTop: true },
+  mf_frame_interior: { view: 'door_frame_interior', atlas: 'marseille_l02', build: 'doorFrame', frame: [0.119, 0.064, 31.5] },
+  mf_frame_stair: { view: 'door_frame_stairwell', atlas: 'marseille_l02', build: 'doorFrame', frame: [0.107, 0.079, 35.1] },
+  mf_frame_roof: { view: 'door_frame_roof', atlas: 'marseille_l02', build: 'doorFrame', frame: [0.0955, 0.068, 33] },
+  mf_flight_wood: { view: 'wood_stair_flight', atlas: 'marseille_l02', build: 'stairFlight', flight: { top: [0.07, 0.995], riser: [0.1, 0.99], rise: 0.42 } },
+  mf_flight_fire: { view: 'fire_escape_flight', atlas: 'marseille_l02', build: 'stairFlight', flight: { top: [0.05, 0.95], riser: [0.08, 0.92], rise: 0.4 } },
+  mf_chimney: { view: 'chimney_brick', atlas: 'marseille_l02' },
+  mf_chimney_ochre: { view: 'chimney_ochre', atlas: 'marseille_l02' },
+  mf_dormer3d: { view: 'dormer', atlas: 'marseille_l02' },
+  mf_ridge: { view: 'roof_ridge_cap', atlas: 'marseille_l02', box: true },
+  mf_police_car: { view: 'police_hatchback', atlas: 'marseille_l02' },
+  mf_police_van: { view: 'police_van', atlas: 'marseille_l02' },
+  mf_heli: { view: 'police_helicopter', atlas: 'marseille_l02' },
+  mf_heli_rotor: { view: 'helicopter_main_rotor', atlas: 'marseille_l02', flatTop: true },
+  mt_container_red_20: { view: 'container_20ft_red', atlas: 'marseille_l03', box: true },
+  mt_crane_cab: { view: 'gantry_crane_cab', atlas: 'marseille_l03' },
+  mt_printer: { view: 'printer_cabinet', atlas: 'marseille_l03' },
+  mt_noticeboard: { view: 'dispatch_noticeboard', atlas: 'marseille_l03', wall: true, at: 42 },
+  mt_port_plan: { view: 'dispatch_port_plan', atlas: 'marseille_l03', wall: true, at: 46 },
+  mt_wall_clock: { view: 'dispatch_wall_clock', atlas: 'marseille_l03', wall: true, at: 58 },
+  mt_wheelhouse: { view: 'cargo_ship_wheelhouse', atlas: 'marseille_l03' },
+  mt_radar_mast: { view: 'wheelhouse_radar_mast', atlas: 'marseille_l03' },
 };

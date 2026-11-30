@@ -38,6 +38,8 @@ const textures = {};
 
 /** D145: the view atlases created so far (anisotropy updates). */
 export const loadedViewAtlases = () => Object.keys(textures);
+/** D151: an atlas' texture if its level has loaded it (never loads one). */
+export const viewTextureOf = (atlas) => textures[atlas] || null;
 
 /**
  * D148 (memory on phones: a level atlas is ~40 MB in the GPU with its mips): a story level's atlases not wanted by the
@@ -170,11 +172,11 @@ function propFaces(p, out) {
   if (m.custom) return; // D116: built by its own module (the conference table: render3d/confTable.js)
   const rot = (p.rot | 0) & 3;
   const base = _m.compose(_p.set(p.x, p.elev || 0, p.y), _q.setFromAxisAngle(UP, -(rot * Math.PI) / 2 - (p.yaw || 0)), _s); // D117: yaw — a turn off the quarter turns
-  const W = p.w || m.drawW || t.w, D = m.drawD || Math.max(1, t.d); // (p.w: a fence piece cut to its wall)
+  const W = p.w || m.drawW || t.w, D = p.d || m.drawD || Math.max(1, t.d); // (p.w: a fence piece cut to its wall; D151 p.d: a flight sized to its stair)
   // D119: a remodelled object — real parts with the parts of its pictures (render3d/officeBuilds.js)
   if (m.build && OFFICE_BUILDS[m.build]) {
     const faces = [];
-    OFFICE_BUILDS[m.build]({ item, A, outline: v.outline, outlineWalls }, faces, W, D, heightOf(m, item, t, W, D));
+    OFFICE_BUILDS[m.build]({ item, A, outline: v.outline, outlineWalls, p, m }, faces, W, D, p.h || heightOf(m, item, t, W, D)); // (D151: the prop itself — its steps, its frame)
     for (const g of faces) out.push(g.applyMatrix4(base));
     return;
   }
@@ -202,8 +204,8 @@ function propFaces(p, out) {
     out.push(g);
     return;
   }
-  if (m.flatTop) { // D88: a mat on the ground — only its top picture, just above the floor
-    const g = quad(item.top, W, D, A); g.rotateX(-Math.PI / 2); g.translate(0, 0.6, 0);
+  if (m.flatTop) { // D88: a mat on the ground — only its top picture, just above the floor (D151: a panel laid down — its front)
+    const g = quad(item.top || item.front, W, D, A); g.rotateX(-Math.PI / 2); g.translate(0, 0.6, 0);
     out.push(g.applyMatrix4(base));
     return;
   }
@@ -393,7 +395,7 @@ function cellFaces(m, item, A, W, D, H, surf, outline, faces) {
 export function buildPropViews(props, lights = null, atlas = 'office') {
   const parts = [];
   for (const p of props) {
-    if (p.drawn === false || hasModel(p) || p.target) continue; // D96: drawn from its 3D model; D128: range targets apart
+    if (p.drawn === false || hasModel(p) || p.target || p.when || p.unless) continue; // D96: drawn from its 3D model; D128: range targets apart; D151: shown by a fact — apart
     const m = PROP_MODELS[p.type];
     if (!m || (m.atlas || 'office') !== atlas) continue;
     propFaces(p, parts);
@@ -418,6 +420,34 @@ export function buildTargetViews(props, lights = null, atlas = 'office') {
     if (geo) out.push({ prop: p, geo });
   }
   return out;
+}
+
+/**
+ * D151: the props shown only by a fact of the run (`when` / `unless` — the bath's panel, the police cars) — each as
+ * its own geometry (world space, lit where it stands): the scene shows / hides it. → [{ prop, geo }]
+ */
+export function buildFlagViews(props, lights = null, atlas = 'office') {
+  const out = [];
+  for (const p of props) {
+    if (!(p.when || p.unless) || p.drawn === false || hasModel(p)) continue;
+    const m = PROP_MODELS[p.type];
+    if (!m || (m.atlas || 'office') !== atlas) continue;
+    const parts = [];
+    propFaces(p, parts);
+    const geo = bakeViews(parts, lights);
+    if (geo) out.push({ prop: p, geo });
+  }
+  return out;
+}
+
+/**
+ * D151: one prop's view geometry round its own base (origin at its foot, unlit) — for things the scene moves itself
+ * (the police helicopter over the roofs: render3d/LevelFx.js). null without a view.
+ */
+export function propGeometry(type) {
+  const parts = [];
+  propFaces({ type, x: 0, y: 0, elev: 0 }, parts);
+  return bakeViews(parts, null);
 }
 
 /** The faces → one geometry with the baked light colours (the lights read at the faces' world spot: + ox, oz). */

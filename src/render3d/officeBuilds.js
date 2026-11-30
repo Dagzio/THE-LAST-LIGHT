@@ -257,4 +257,33 @@ export const OFFICE_BUILDS = {
       out.push(g);
     }
   },
+
+  /**
+   * D151: a door frame (the user's extra set) on its wall, stretched to its doorway W: two jambs of the catalogue's
+   * thickness (the picture's side strips, never stretched) and the head across (its top strip) — its back on the wall.
+   */
+  doorFrame(ctx, out, W, D, H) {
+    const [jf, hf, W0] = ctx.m.frame, jw = jf * W0, hh = H * hf;
+    for (const s of [-1, 1]) {
+      const reg = s < 0 ? ['front', 0, 0, jf, 1] : ['front', 1 - jf, 0, 1, 1];
+      box(ctx, out, s * (W / 2 - jw / 2), 0, 0, jw, H, D, { front: reg, top: ['top', s < 0 ? 0 : 1 - jf, 0, s < 0 ? jf : 1, 1], side: reg, back: null, bottom: null });
+    }
+    box(ctx, out, 0, H - hh, 0, W - 2 * jw, hh, D, { front: ['front', jf, 0, 1 - jf, hf], top: ['top', jf, 0, 1 - jf, 1], bottom: ['front', jf, 0, 1 - jf, hf], back: null, left: null, right: null });
+  },
+
+  /**
+   * D151: a stair's flight from the user's flight pictures (oak with white risers / the fire escape's steel), sized to
+   * the stair it is laid on (W × D, rising H from its front +z to its back), `steps` of them: each tread a band of the
+   * top picture (its four treads, front to back), each riser a band of the front picture's steps (under its rail).
+   */
+  stairFlight(ctx, out, W, D, H) {
+    const f = ctx.m.flight, n = Math.max(1, ctx.p.steps | 0 || 4), d = D / n, h = H / n;
+    for (let i = 0; i < n; i++) {
+      const k = Math.min(3, Math.floor((i * 4) / n)), z0 = D / 2 - i * d;
+      const tr = quad(ctx, ['top', f.top[0], 1 - (k + 1) / 4, f.top[1], 1 - k / 4], W, d);
+      tr.rotateX(-Math.PI / 2); tr.translate(0, (i + 1) * h, z0 - d / 2); out.push(tr);
+      const rs = quad(ctx, ['front', f.riser[0], 1 - (f.rise * (k + 1)) / 4, f.riser[1], 1 - (f.rise * k) / 4], W, h);
+      rs.translate(0, i * h + h / 2, z0); out.push(rs);
+    }
+  },
 };

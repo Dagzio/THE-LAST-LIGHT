@@ -98,7 +98,7 @@ export const Sfx = (() => {
      * D56: a looping recorded file (the keeper's footsteps) from its start. Returns a handle { rate(r), stop(),
      * done } or null (sound off / muted / file not loaded). Mute, sound off and a rebuild stop it.
      */
-    loop(name, rate = 1) {
+    loop(name, rate = 1, fadeIn = 0, at = 0) {
       const a = ctx(), buf = bufs[name], f = files[name];
       if (!on || muted.size > 0 || !a || !buf || !f) return null;
       wake();
@@ -109,13 +109,16 @@ export const Sfx = (() => {
         s.loopStart = f.trim;
         s.loopEnd = buf.duration;
         s.playbackRate.value = rate;
-        g.gain.value = f.gain;
+        // (D151: an ambient loop fades in, from a point of its own — rain never restarts at the same drop)
+        if (fadeIn > 0) { g.gain.value = 0; g.gain.setTargetAtTime(f.gain, a.currentTime, fadeIn / 3); } else g.gain.value = f.gain;
         s.connect(g);
         g.connect(a.destination);
-        s.start(0, f.trim);
+        s.start(0, f.trim + (at > 0 ? at % Math.max(0.01, buf.duration - f.trim) : 0));
         const h = {
           done: false,
           rate(r) { if (!h.done) s.playbackRate.setTargetAtTime(r, a.currentTime, 0.05); },
+          /** D151: its level (× the file's), eased over ~`ease` s. */
+          gain(v, ease = 0.4) { if (!h.done) g.gain.setTargetAtTime(f.gain * v, a.currentTime, ease / 3); },
           stop(fade = 0) { // (D132: fade — seconds of a soft fade-out, the heartbeat)
             if (h.done) return;
             h.done = true;

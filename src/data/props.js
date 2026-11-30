@@ -404,6 +404,38 @@ export const PROP_TYPES = {
   mt_access_tower: { w: 77.1, d: 78.6, h: 385.2, shape: 'circle', r: 8, bullet: false, sight: false },
   mt_wire_topper: { w: 74.4, d: 8.4, h: 11.1, decor: true },
   mt_mic: { w: 2.3, d: 5.1, h: 1.3, decor: true },
+  // D151: the user's extra set (NEW/marseille/extra — needs.txt): the flat's bath, the fight round Moro, the door
+  // frames, the flights' pictures, the roofs' chimneys / dormer / ridge, the police; the terminal's 20-ft containers,
+  // the crane's cab, the dispatcher's office things, the ship's wheelhouse (sizes × 30)
+  mf_bathtub: { w: 51, d: 22.5, h: 18, cover: 'low' },
+  mf_bathtub_open: { w: 51, d: 22.5, h: 18, cover: 'low' },
+  mf_bath_panel: { w: 48, d: 1, h: 15, decor: true },
+  mf_bath_panel_down: { w: 48, d: 15, h: 1, flat: true, decor: true }, // (the same panel lying on the floor)
+  mf_chair_fallen: { w: 13.5, d: 27, h: 13.5 },
+  mf_table_fallen: { w: 18, d: 15, h: 15 },
+  mf_lamp_fallen: { w: 12, d: 48, h: 12, decor: true },
+  mf_papers_glass: { w: 36, d: 24, h: 1, flat: true },
+  mf_frame_interior: { w: 31.5, d: 4.5, h: 66, decor: true },
+  mf_frame_stair: { w: 35.1, d: 5.4, h: 68.4, decor: true },
+  mf_frame_roof: { w: 33, d: 4.5, h: 66, decor: true },
+  mf_flight_wood: { w: 33, d: 36, h: 21.6, flat: true, decor: true },
+  mf_flight_fire: { w: 27, d: 36, h: 21.6, flat: true, decor: true },
+  mf_chimney: { w: 30, d: 15, h: 42, cover: 'high' },
+  mf_chimney_ochre: { w: 30, d: 15, h: 42, cover: 'high' },
+  mf_dormer3d: { w: 42, d: 48, h: 45, decor: true },
+  mf_ridge: { w: 60, d: 9, h: 6, decor: true },
+  mf_police_car: { w: 52.5, d: 123, h: 46.5, cover: 'high' },
+  mf_police_van: { w: 61.5, d: 162, h: 72, cover: 'high' },
+  mf_heli: { w: 78, d: 330, h: 96, decor: true },          // (never placed: render3d/LevelFx.js flies it)
+  mf_heli_rotor: { w: 321, d: 321, h: 1, decor: true, flat: true },
+  mt_container_red_20: { w: 73.1, d: 181.7, h: 77.7, cover: 'high' },
+  mt_crane_cab: { w: 96.6, d: 91.2, h: 78, decor: true },
+  mt_printer: { w: 18, d: 15, h: 30 },
+  mt_noticeboard: { w: 36, d: 1.5, h: 27, wall: true },
+  mt_port_plan: { w: 42, d: 1.5, h: 30, wall: true },
+  mt_wall_clock: { w: 10.5, d: 1.5, h: 10.5, wall: true },
+  mt_wheelhouse: { w: 392, d: 184, h: 208, decor: true },
+  mt_radar_mast: { w: 83, d: 33, h: 90, decor: true },
 };
 
 const MOVE = 1, BULLET = 2, SIGHT = 4, LOW = 8;
