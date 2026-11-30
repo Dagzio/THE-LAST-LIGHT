@@ -232,7 +232,7 @@ export const OFFICE_BUILDS = {
     const bx0 = -W / 2 + W * 0.29, bx1 = W / 2, bw = bx1 - bx0, cx = (bx0 + bx1) / 2, side = ['right', 0, 0, 1, 1], rail = ['right', 0, 0, 1, 0.07];
     const fl = quad(ctx, ['top', 0.3, 0.012, 0.985, 0.988], bw, D * 0.98); fl.rotateX(-Math.PI / 2); fl.translate(cx, 1.2, 0); out.push(fl);
     plane(ctx, out, bx1, 0, 0, D, H, side, Math.PI / 2);                                  // the closed long side
-    roof(ctx, out, cx, H, 0, bw, D, ['right', 0, 0.04, 1, 0.96]);                         // D158: its corrugated roof
+    // (D158: its corrugated roof — D160: a prop of its own, mt_container_roof_side: hidden while the hero is inside)
     plane(ctx, out, cx, 0, D / 2, bw, H, ['right', 0, 0, 0.2, 1], 0);                     // the ends
     plane(ctx, out, cx, 0, -D / 2, bw, H, ['right', 0.8, 0, 1, 1], Math.PI);
     box(ctx, out, bx0, H - 3, 0, 2.4, 3, D, { all: rail, bottom: null });                // the open side's top rail, its sill
@@ -258,7 +258,7 @@ export const OFFICE_BUILDS = {
     plane(ctx, out, -bx, 0, cz, len, H, ['left', 0, 0, 0.93, 1], -Math.PI / 2);         // the long sides
     plane(ctx, out, bx, 0, cz, len, H, ['left', 0, 0, 0.93, 1], Math.PI / 2);
     plane(ctx, out, 0, 0, zb, bw, H, ['front', 0.12, 0, 0.88, 1], Math.PI);              // the closed back end
-    roof(ctx, out, 0, H, cz, bw, len, ['left', 0, 0.04, 0.93, 0.96]);                     // D158: its corrugated roof
+    // (D158: its roof — D160: mt_container_roof_end, apart)
     const rail = ['left', 0, 0, 0.93, 0.07];
     box(ctx, out, 0, H - 3, zf, bw, 3, 2.4, { all: ['front', 0.12, 0, 0.88, 0.07], bottom: null }); // the open end's header
     for (const x of [-bx + 1.2, bx - 1.2]) box(ctx, out, x, H - 2.4, cz, 2.4, 2.4, len, { all: rail, bottom: null });
@@ -273,6 +273,10 @@ export const OFFICE_BUILDS = {
       out.push(g);
     }
   },
+
+  /** D158 / D160: the open containers' roofs — props of their own (hidden while the hero is inside). */
+  containerRoofSide(ctx, out, W, D, H) { const bx0 = -W / 2 + W * 0.29, bw = W / 2 - bx0; roof(ctx, out, (bx0 + W / 2) / 2, H, 0, bw, D, ['right', 0, 0.04, 1, 0.96]); },
+  containerRoofEnd(ctx, out, W, D, H) { const bw = Math.min(W, 73.1), zb = -D / 2, zf = D / 2 - D * 0.07; roof(ctx, out, 0, H, (zb + zf) / 2, bw, zf - zb, ['left', 0, 0.04, 0.93, 0.96]); },
 
   /**
    * D151: a door frame (the user's extra set) on its wall, stretched to its doorway W: two jambs of the catalogue's

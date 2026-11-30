@@ -261,8 +261,12 @@ export const PROP_TYPES = {
   mt_container_blue: { w: 73.1, d: 365.8, h: 77.7, cover: 'high' },
   mt_container_green: { w: 73.1, d: 365.8, h: 77.7, cover: 'high' },
   mt_container_rust: { w: 73.1, d: 365.8, h: 77.7, cover: 'high' },
-  mt_container_open_side: { w: 102.9, d: 365.7, h: 77.7, cover: 'high' },
-  mt_container_open_end: { w: 96.9, d: 396.3, h: 77.7, cover: 'high' },
+  // D160 (user: let him walk into the open containers): their walls collide, not the whole box (the closed long side and
+  // the ends / the two long sides and the back end); the roof is a prop of its own (hidden while he is inside)
+  mt_container_open_side: { w: 102.9, d: 365.7, h: 77.7, cover: 'high', parts: [[0.46, -0.5, 0.5, 0.5], [-0.21, -0.5, 0.5, -0.488], [-0.21, 0.488, 0.5, 0.5]] },
+  mt_container_open_end: { w: 96.9, d: 396.3, h: 77.7, cover: 'high', parts: [[-0.377, -0.5, -0.336, 0.43], [0.336, -0.5, 0.377, 0.43], [-0.377, -0.5, 0.377, -0.49]] },
+  mt_container_roof_side: { w: 102.9, d: 365.7, h: 77.7, decor: true },
+  mt_container_roof_end: { w: 96.9, d: 396.3, h: 77.7, decor: true },
   mt_pallet: { w: 33.5, d: 24, h: 4.5, flat: true },
   mt_crate: { w: 36.6, d: 34.8, h: 32.4, cover: 'low' },
   mt_box: { w: 26.1, d: 21.9, h: 17.4, cover: 'low' },

@@ -174,7 +174,7 @@ export class HUD {
   /** "E · OPEN" above the crate in reach (a button: tap opens it). */
   _crateLabel(run, running) {
     const c = this.cache, el = this.el.crate, r3 = this.game.renderer3d, it = run.interactTarget;
-    let on = running && !!it && !!r3 && it.def.kind !== 'search' && it.def.kind !== 'door'; // (D141: a search spot has its own label — _stealthHud; D150: a door too)
+    let on = running && !!it && !!r3 && it.def.kind !== 'search' && it.def.kind !== 'door' && it.def.kind !== 'person'; // (D159: a person has his own label)// (D141: a search spot has its own label — _stealthHud; D150: a door too)
     if (on) {
       r3.projectToScreen(it.def.x, it.def.y, 40, PT);
       on = !this._underHud(el, PT.x, PT.y, -1);
@@ -207,6 +207,7 @@ export class HUD {
     else if (running && it && it.def.kind === 'terminal') { key = m.copying ? `copy:${Math.floor(run.copyProgress * 100)}` : 'copy'; x = it.def.x; y = it.def.y; h = 40; }
     else if (running && it && it.def.kind === 'activate') { key = 'activate'; x = it.def.x; y = it.def.y; h = 44; } // D143: "E · START"
     else if (running && it && it.def.kind === 'door') { key = 'door'; x = it.def.x; y = it.def.y; h = (it.def.elev || 0) + 68; } // D150: "E · GO DOWN"
+    else if (running && it && it.def.kind === 'person') { key = `person:${it.def.label}`; x = r3._lx(it.e); y = r3._ly(it.e); h = it.e.tied ? 46 : 66; } // D159: "E · TIE UP" / "E · INTERROGATE"
     else if (running && it && (it.def.kind === 'search' || it.def.kind === 'inspect')) { // D141: "E · SEARCH" / "SEARCHING 60%" over the spot (D148: "E · EXAMINE")
       const s = m.searching, ins = it.def.kind === 'inspect';
       key = s && s.pk === it ? `${ins ? 'inspecting' : 'searching'}:${Math.floor(s.progress * 100)}` : ins ? 'inspect' : 'search'; x = it.def.x; y = it.def.y; h = (it.def.h || 48) + 10;
@@ -227,6 +228,7 @@ export class HUD {
       else if (key === 'search') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.search'); }
       else if (key === 'activate') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T((it && it.def.label) || 'hud.activate'); } // (D146: the alarm panel's own words)
       else if (key === 'door') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T((it && it.def.label) || 'hud.goUp'); }
+      else if (key.startsWith('person:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T(key.slice(7)); } // D159
       else if (key.startsWith('searching:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.searching', { p: key.slice(10) }); }
       else if (key.startsWith('note:')) { el.ctxKey.textContent = ''; el.ctxText.textContent = T(key === 'note:found' ? 'hud.searchFound' : 'hud.searchEmpty'); }
       else if (key) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = m.copying ? T('hud.copying', { p: Math.floor(run.copyProgress * 100) }) : T('hud.copy'); }

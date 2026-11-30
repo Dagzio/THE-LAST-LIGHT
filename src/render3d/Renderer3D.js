@@ -700,8 +700,10 @@ export class Renderer3D {
   _syncFlagged(run) {
     const list = this.office && this.office.flagged;
     if (!list || !list.length || !run.has) return;
+    const hx = run.player.x, hy = run.player.y;
     for (const f of list) {
-      const p = f.prop, on = (!p.when || run.has[p.when] === true) && (!p.unless || run.has[p.unless] !== true);
+      const p = f.prop, r = p.hideInside; // (D160: a container's roof — gone while the hero is in it)
+      const on = (!p.when || run.has[p.when] === true) && (!p.unless || run.has[p.unless] !== true) && !(r && hx > r[0] && hx < r[2] && hy > r[1] && hy < r[3]);
       if (f.mesh.visible !== on) f.mesh.visible = on;
     }
   }
@@ -1182,7 +1184,7 @@ export class Renderer3D {
         moveRel: sp > 1 ? Math.atan2(e.vy, e.vx) - e.faceAngle : 0,
         shotAge: time - g.lastShotAt,
         throwAge: Infinity,
-        aim: e.alive && ai.mode === 'combat',
+        aim: e.alive && (ai.mode === 'combat' || ai.mode === 'assault' || time - g.lastShotAt < 1.2), // (D160: the gun up whenever he fights — the elite pistols fired from a lowered gun)
         armsReady: true, // D119: the pistol held two-handed while walking (the hero's arms)
         leftGrip: true,  // D120: the left hand put on the pistol by IK (their arms differ from the clips' rig)
         reload: g.reloading ? Math.min(1, (time - g.reloadStartedAt) / Math.max(0.01, g.reloadEndsAt - g.reloadStartedAt)) : -1,
@@ -1192,6 +1194,7 @@ export class Renderer3D {
         busy: !!e.busy && e.alive && ai.mode === 'idle' && sp < 2, // D83: going through the files until alerted
         crouch: e.alive && e.crouch && sp < 2, // D117: crouched in place (the grenade yard's dummies)
         kneelAim: !!e.crouch && !e.captured, // D126: …kneeling, the pistol aimed in both hands (D148: a captive just kneels)
+        tied: !!e.tied, // D159: the captive's hands tied behind his back
       });
       // D92 (user: the dead must not fall through walls / furniture / the floor): the fall goes where there is room (a
       // turn of up to 90° eased in while he staggers); with no room he fades out right after the fall. Bodies no

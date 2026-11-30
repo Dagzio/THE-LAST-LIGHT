@@ -460,7 +460,7 @@ export class HumanView {
     this.trans = null;       // { a: action, from, to (clip s), dur (s), age (s) } — a stand ↔ kneel transition playing
     this.lowWas = false;
     this.busy = loop('files'); // D83: a posted enemy going through the files (until alerted)
-    this.w = { move: 0, run: 0, aim: 0, reload: 0, dead: 0, throw: 0, dodge: 0, low: 0, high: 0, lowAim: 0, busy: 0, coverReload: 0, turn: 0, f: 1, b: 0, l: 0, r: 0 };
+    this.w = { move: 0, run: 0, aim: 0, reload: 0, dead: 0, throw: 0, dodge: 0, low: 0, high: 0, lowAim: 0, busy: 0, coverReload: 0, turn: 0, f: 1, b: 0, l: 0, r: 0, tied: 0 };
     this.dodgeId = 'dodge';
     // D84: the user's two pistol reloads ("Pistol Reload" with a step, "Pistol Reloading Idle" in place): upper body +
     // its own legs while standing (no twist against Pistol Idle's hips); the time follows the reload's progress
@@ -483,7 +483,7 @@ export class HumanView {
     // D86: the bones turned after the mixer (torso fix, recoil) and their last mixer-given rotation
     // (D120: + the left arm — the pistol's two-handed grip is set by IK after the mixer)
     // (D124: + the hips and the legs — turned / put by IK in settleLegs)
-    this.touched = ['Spine', 'RightHand', 'RightForeArm', 'LeftArm', 'LeftForeArm', 'LeftHand', 'Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'].filter((n) => bones.get(n)).map((n) => [bones.get(n), bones.get(n).quaternion.clone()]);
+    this.touched = ['Spine', 'RightArm', 'RightHand', 'RightForeArm', 'LeftArm', 'LeftForeArm', 'LeftHand', 'Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'].filter((n) => bones.get(n)).map((n) => [bones.get(n), bones.get(n).quaternion.clone()]); // (D159: + RightArm — the tied arms)
     this.torsoTwist = 0;        // D86: the last torso fix (rad, dev / checks)
     this.gaitHz = 0;            // D87: the legs' cadence (gait cycles/s) this frame — the footsteps follow it
     this.footfalls = 0;         // D90: feet put down so far (the footstep one-shots follow it)
@@ -796,7 +796,7 @@ export class HumanView {
     const inLow = st.cover === 'low' && !!cv.coverIdle;
     // D126 (user): the grenade yard's crouched dummies with a pistol (st.kneelAim) kneel aiming it in both hands —
     // "Pistol Kneeling Idle" — not the rifle's crouch idle
-    const kneelAim = !inLow && !!st.kneelAim && pistol && !!cv.pKneel;
+    const kneelAim = !inLow && (!!st.kneelAim || !!st.tied) && !!cv.pKneel && (pistol || !!st.tied); // (D159: a captive kneels — one knee down, his arms tied over the clip's)
     fw(inLow ? cv.coverIdle : kneelAim ? cv.pKneel : cv.lowIdle, lw * (1 - cm) * (1 - lowAim)); // D90: back to low cover — Male Crouch Pose
     if (crouchTurn && tw > 0.001 && turnA && !inLow && cv.lowIdle) {
       // D114: crouched and turning (the stealth crouch) — the crouch turn's legs, the crouch idle's arms
@@ -885,6 +885,9 @@ export class HumanView {
 
     // ---- procedural layer (after the clips): recoil
     if (!dead && normal > 0.05) this._procedural(st, pistol);
+    // D159: a captive — his arms behind his back (eased in as he goes down)
+    const tk = ease('tied', st.tied && !dead ? 1 : 0, 0.5);
+    if (tk > 0.01) this._tied(tk);
     // D86: eased — the leftover sway of the stride no longer rocks the whole body from side to side
     this.aimYaw += (yawNow * aimW - this.aimYaw) * Math.min(1, Math.max(0, dt) * A.aimYawRate);
   }
@@ -895,6 +898,36 @@ export class HumanView {
     const d = _pt.set(1, 0, 0).transformDirection(this.gun.matrixWorld);
     d.applyQuaternion(this.group.getWorldQuaternion(_q2).invert());
     return Math.atan2(d.z, d.x);
+  }
+
+  /**
+   * D159 (user: the dispatcher left tied, in a fitting pose): his hands tied behind his back — each upper arm hangs down
+   * and back, its forearm reaches in across the small of the back. Directions in his own frame (forward +z, left +x,
+   * up +y), turned to the world; each bone swung from where the clip put it (any rig's bone axes), blended by k.
+   */
+  _tied(k) {
+    this.group.updateMatrixWorld(true);
+    const wq = this.wrap.getWorldQuaternion(_tq);
+    for (const [side, s] of [['Left', 1], ['Right', -1]]) {
+      const arm = this.bones.get(`${side}Arm`), fore = this.bones.get(`${side}ForeArm`), hand = this.bones.get(`${side}Hand`);
+      if (!arm || !fore || !hand) continue;
+      this._aimBone(arm, fore, _v.set(s * 0.22, -0.86, -0.46).normalize().applyQuaternion(wq), k);
+      this._aimBone(fore, hand, _v.set(-s * 0.86, 0.12, -0.5).normalize().applyQuaternion(wq), k);
+    }
+  }
+
+  /** D159: turns `bone` so the line to its `child` points along the world direction `dir` (blended by k). */
+  _aimBone(bone, child, dir, k) {
+    bone.updateMatrixWorld(true);
+    const a = bone.getWorldPosition(_pt), b = child.getWorldPosition(_v2);
+    const cur = b.sub(a).normalize();
+    _q3.setFromUnitVectors(cur, dir);
+    if (k < 1) _q3.slerp(_tp.identity(), 1 - k);
+    bone.parent.getWorldQuaternion(_q2);
+    bone.getWorldQuaternion(_q);
+    _q.premultiply(_q3);
+    bone.quaternion.copy(_q2.invert().multiply(_q));
+    bone.updateMatrixWorld(true);
   }
 
   /** Rotates a bone about a world axis (keeps its parent chain). */
@@ -934,6 +967,17 @@ export class HumanView {
     const C2 = H.getWorldPosition(new THREE.Vector3()), AC = C2.sub(A), AT = T.clone().sub(A);
     const ax = new THREE.Vector3().crossVectors(AC, AT);
     if (ax.lengthSq() > 1e-10) this._rotateWorld(UA, ax.normalize(), AC.angleTo(AT));
+    // 2b) D160 (user: the elite enemies' arms with the pistol — the left arm crossed into the chest / vest): the elbow
+    // swung round the shoulder → wrist line towards his left and down (the hand stays on the grip), out of the torso
+    {
+      const axis = T.clone().sub(A).normalize(), E = FA.getWorldPosition(new THREE.Vector3()).sub(A);
+      const P = _pt.set(0, -1, -1.3).applyQuaternion(this.group.getWorldQuaternion(_tp)); // (his frame: −Z — his left; gq's _q2 is reused by _rotateWorld)
+      E.addScaledVector(axis, -E.dot(axis)); P.addScaledVector(axis, -P.dot(axis));
+      if (E.lengthSq() > 1e-6 && P.lengthSq() > 1e-6) {
+        const sgn = Math.sign(axis.dot(_v2.crossVectors(E, P))) || 1;
+        this._rotateWorld(UA, axis, sgn * E.angleTo(P) * k);
+      }
+    }
     // 3) the hand: turned as the right one (blended)
     const rq = R.getWorldQuaternion(new THREE.Quaternion()), hq = H.getWorldQuaternion(new THREE.Quaternion());
     hq.slerp(rq, 0.6 * k);

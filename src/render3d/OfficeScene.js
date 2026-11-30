@@ -355,8 +355,9 @@ function buildBlock(B, putTex, outY) {
   side((x0 + x1) / 2, y1, x1 - x0, 0); side((x0 + x1) / 2, y0, x1 - x0, Math.PI);
   side(x1, (y0 + y1) / 2, y1 - y0, Math.PI / 2); side(x0, (y0 + y1) / 2, y1 - y0, -Math.PI / 2);
   if (B.roof === 'flat') {
-    const [rf, rt] = FLOORS.roof;
-    putTex('floorArr', rf, 'floor_roof', floorRect(x0, y0, x1, y1, rt, h));
+    const top = FLOORS[B.top] ? B.top : 'roof', [rf, rt] = FLOORS[top]; // (D159: a slab of its own floor — the road's pavements)
+    putTex('floorArr', rf, `floor_${top}`, floorRect(x0, y0, x1, y1, rt, h));
+    if (B.lip === false) return;
     const L = 5, lw = 3; // the parapet's lip round it (inner faces)
     side((x0 + x1) / 2, y1 - lw, x1 - x0, Math.PI, h, L); side((x0 + x1) / 2, y0 + lw, x1 - x0, 0, h, L);
     side(x1 - lw, (y0 + y1) / 2, y1 - y0, -Math.PI / 2, h, L); side(x0 + lw, (y0 + y1) / 2, y1 - y0, Math.PI / 2, h, L);

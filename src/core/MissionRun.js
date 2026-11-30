@@ -402,6 +402,7 @@ export class MissionRun {
       } else if (d <= INTERACT.pickupRadius + p.radius) this._pickup(pk, time);
     }
     this.interactTarget = best;
+    if (!best && this.mode && this.mode.personTarget) this.interactTarget = this.mode.personTarget(); // D159: tie up / interrogate
     // D110 (user): crates (weapons, rounds, grenades, medkits) open by themselves once he is in reach — not on the training
     // ground (its lessons teach E / the button; level.manualCrates)
     if (best && best.def.kind === 'crate' && !this.level.manualCrates && !this.over) this.interact(time);
@@ -726,7 +727,7 @@ export class MissionRun {
 
     for (let i = this.enemies.length - 1; i >= 0; i--) { // bodies vanish after a long while (never during a fight)
       const e = this.enemies[i];
-      if (!e.alive && !e.noFade && time - e.deathAt > this.bodyFade) this.enemies.splice(i, 1); // (D148: Moro stays)
+      if (!e.alive && !e.noFade && !e.carries && time - e.deathAt > this.bodyFade) this.enemies.splice(i, 1); // (D148: Moro stays; D160: a body with a story item on it stays until it is taken)
     }
     this.particles.update(dt);
   }

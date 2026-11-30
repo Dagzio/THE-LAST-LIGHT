@@ -17,7 +17,10 @@
 //   type 'call'    — [ЗВОНОК] its `dialogue` plays at once (the game waits while it is on) and it is done.
 //   type 'clear'   — [ЗАЧИСТКА] / the sniper: done once no enemy tagged `tag` stands (those spawned later too);
 //                    the marker on the nearest one left, the count in the text.
-//   type 'capture' — [ЗАХВАТ ЖИВЫМ] the enemy tagged `tag` taken from behind (the takedown — he goes down on his knees,
+//   type 'capture' — [ЗАХВАТ ЖИВЫМ] D159 (user: not knocked out from behind — an interaction): the enemy tagged `tag`
+//                    reached from any side (running too) and E — "TIE UP": he goes down on his knees, his hands tied
+//                    behind him, and stays so. type 'interrogate' — E at the tied man ("INTERROGATE"): its `dialogue`.
+//                    (Before D159: taken from behind — the takedown — he went down on his knees,
 //                    alive); killed → failure 'targetKilled'; alarmed he runs for `flee` — reached → 'escaped'.
 //   type 'defend'  — [ПРИКРЫТИЕ СВЕРХУ] the progress runs `duration` s whatever the hero does (the crew works); enemies
 //                    come in `waves` from `spawnPoints` heading for `guard` (a rect); one who stays in it `reachFor` s
@@ -27,6 +30,7 @@
 // and the computer started — a death restarts from the last one: the guns, rounds and grenades of that moment, the
 // facts, who is down, what is open. Pure simulation, game clock only; balance numbers in data/tasks.js / the level.
 import { TASKS } from '../data/tasks.js';
+import { INTERACT } from '../data/player.js';
 import { SeededRandom } from '../core/SeededRandom.js';
 import { Searchlights } from './Searchlights.js';
 
@@ -193,11 +197,36 @@ export class MissionTasks {
     return { x: pc.x, y: pc.y, p: this.objectiveProgress(), paused: !inRect(o.zone, this.run.player.x, this.run.player.y) };
   }
 
+  /**
+   * D159: the man of a capture / interrogate objective as the interaction in reach (run.interactTarget when no pickup
+   * is): "TIE UP" while he is free (standing, running, casting off), "INTERROGATE" once tied. → a target or null.
+   */
+  personTarget() {
+    const run = this.run, o = this.objective, p = run.player;
+    if (!o || run.over || !p.alive || (o.type !== 'capture' && o.type !== 'interrogate')) return null;
+    const t = run.enemies.find((e) => e.capture && e.tag === o.tag && e.alive && (o.type === 'capture' ? !e.captured : e.captured));
+    const d = t ? Math.hypot(t.x - p.x, t.y - p.y) : Infinity;
+    if (d > INTERACT.radius + p.radius) return null;
+    if (d > 40 && run.levelWorld.zoneAt(p.x, p.y) !== run.levelWorld.zoneAt(t.x, t.y)) return null; // (D160: not through a wall — his room, or right by him)
+    const P = this._person || (this._person = { def: { id: 'person', kind: 'person', x: 0, y: 0, label: '' }, taken: false, openedAt: -1 });
+    P.def.x = t.x; P.def.y = t.y; P.def.label = o.type === 'capture' ? 'hud.tie' : 'hud.interrogate'; P.e = t; P.o = o;
+    return P;
+  }
+
   /** Before the hero moves: holding E at a search spot; E at the hold's computer. */
   preUpdate(input, dt, time) {
     const run = this.run, p = run.player, pk = run.interactTarget;
     const o = this.objective;
     if (!p.alive || p.takedown || !pk || run.over) { this.searching = null; return; }
+    if (pk.def.kind === 'person') { // D159: tie him up / interrogate him
+      this.searching = null;
+      if (!input.consumePressed('interact') || pk.o !== o) return;
+      if (o.type === 'capture') { this.capture(pk.e); run.stats.captures = (run.stats.captures || 0) + 1; return; }
+      if (o.dialogue) run.events.emit('dialogue', o.dialogue);
+      if (o.gives) run.give(o.gives, time);
+      if (o.done) run.has[o.done] = true;
+      return;
+    }
     if (pk.def.kind === 'activate') {
       this.searching = null;
       if (pk.def.task === 'alarm') { if (this.alarm === 'on' && input.consumePressed('interact')) this._cutAlarm(pk); return; } // D146
@@ -316,6 +345,7 @@ export class MissionTasks {
       if (t && t.captured && o.done) run.has[o.done] = true;
       return;
     }
+    if (o.type === 'interrogate') return; // D159: done by E at the tied man (preUpdate)
     if (o.type === 'defend') { this._defendUpdate(o, dt, time); return; }
     if (o.type === 'search' && !this.saidRoom && o.room && run.levelWorld.zoneAt(p.x, p.y) === o.room) {
       this.saidRoom = true;
@@ -359,8 +389,8 @@ export class MissionTasks {
       const r = nearest(this._tagged(o.tag), (e) => [e.x, e.y]);
       if (r) return r;
     }
-    if (o.type === 'capture') {
-      const t = run.enemies.find((e) => e.capture && e.tag === o.tag && e.alive && !e.captured);
+    if (o.type === 'capture' || o.type === 'interrogate') { // (D159: the tied man to be questioned too)
+      const t = run.enemies.find((e) => e.capture && e.tag === o.tag && e.alive && (o.type === 'capture' ? !e.captured : e.captured));
       if (t) { out.x = t.x; out.y = t.y; return out; }
     }
     if (o.type === 'hold' && o.activate) {
@@ -492,9 +522,10 @@ export class MissionTasks {
     this._startObjective();
   }
 
-  /** D148: the man to be taken alive goes down on his knees (the takedown's blow; a restart from after it). */
+  /** D148: the man to be taken alive goes down on his knees (D159: tied — his hands behind him; a restart from after it). */
   capture(e) {
     e.captured = true;
+    e.tied = true;
     e.harmless = true;
     e.crouch = true;
     e.ai.mode = 'grabbed'; // (held where he is: never moved, never pushed)

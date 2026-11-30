@@ -109,6 +109,7 @@ export class Human {
   /** Applies final damage. Returns true exactly once — on the transition to DEAD. */
   applyDamage(amount, time) {
     if (!this.alive || !(amount > 0) || !Number.isFinite(amount)) return false;
+    if (this.tied) return false; // (D160: a tied captive is never hurt — a stray round would leave no one to question)
     this.hp -= amount;
     this.lastHitAt = time;
     if (this.hp <= 0) {

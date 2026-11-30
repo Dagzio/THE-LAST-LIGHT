@@ -669,6 +669,8 @@ const ROWS = [
   // ---- D150: the stairs doors, the dispatcher’s chase
   ['hud.goUp', 'GO UP', 'ПІДНЯТИСЯ', 'ПОДНЯТЬСЯ', 'HOCH', 'SALI', 'MONTER', 'SUBIR', 'SUBIR', 'اصعد', '上がる'],
   ['hud.goDown', 'GO DOWN', 'СПУСТИТИСЯ', 'СПУСТИТЬСЯ', 'RUNTER', 'SCENDI', 'DESCENDRE', 'BAJAR', 'DESCER', 'انزل', '下りる'],
+  ['hud.tie', 'TIE UP', 'ЗВ’ЯЗАТИ', 'СВЯЗАТЬ', 'FESSELN', 'LEGA', 'LIGOTER', 'ATAR', 'AMARRAR', 'قيّده', '縛る'], // D159
+  ['hud.interrogate', 'INTERROGATE', 'ДОПИТАТИ', 'ДОПРОСИТЬ', 'VERHÖREN', 'INTERROGA', 'INTERROGER', 'INTERROGAR', 'INTERROGAR', 'استجوبه', '尋問する'],
   ['obj.term.chase', 'The dispatcher is getting away — stop him!', 'Диспетчер тікає — зупини його!', 'Диспетчер уходит — останови его!', 'Der Disponent haut ab — halt ihn auf!', 'Il dispatcher scappa: fermalo!', 'Le régulateur s’enfuit — arrête-le !', 'El despachador huye: ¡detenlo!', 'O despachante está fugindo — pare-o!', 'المُرسِل يهرب — أوقفه!', '配船係が逃げる — 止めろ！'],
   ['obj.term.boat', 'He’s casting off — grab him! {p} s', 'Він відчалює — хапай його! {p} с', 'Он отчаливает — хватай его! {p} с', 'Er legt ab — schnapp ihn! {p} s', 'Sta mollando gli ormeggi: prendilo! {p} s', 'Il largue les amarres — attrape-le ! {p} s', '¡Está soltando amarras: atrápalo! {p} s', 'Ele está desatracando — pegue-o! {p} s', 'إنه يفكّ الحبال — أمسك به! {p} ث', '出航準備中 — 捕まえろ！ {p}秒'],
   // ---- D153: the enemies’ names in the story (Vance’s Eclipse team; Ardent’s security)

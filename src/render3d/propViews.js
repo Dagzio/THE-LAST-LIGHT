@@ -396,7 +396,7 @@ function cellFaces(m, item, A, W, D, H, surf, outline, faces) {
 export function buildPropViews(props, lights = null, atlas = 'office') {
   const parts = [];
   for (const p of props) {
-    if (p.drawn === false || hasModel(p) || p.target || p.when || p.unless) continue; // D96: drawn from its 3D model; D128: range targets apart; D151: shown by a fact — apart
+    if (p.drawn === false || hasModel(p) || p.target || p.when || p.unless || p.hideInside) continue; // D96: drawn from its 3D model; D128: range targets apart; D151: shown by a fact — apart
     const m = PROP_MODELS[p.type];
     if (!m || (m.atlas || 'office') !== atlas) continue;
     propFaces(p, parts);
@@ -430,7 +430,7 @@ export function buildTargetViews(props, lights = null, atlas = 'office') {
 export function buildFlagViews(props, lights = null, atlas = 'office') {
   const out = [];
   for (const p of props) {
-    if (!(p.when || p.unless) || p.drawn === false || hasModel(p)) continue;
+    if (!(p.when || p.unless || p.hideInside) || p.drawn === false || hasModel(p)) continue; // (D160: + hidden while the hero is inside)
     const m = PROP_MODELS[p.type];
     if (!m || (m.atlas || 'office') !== atlas) continue;
     const parts = [];

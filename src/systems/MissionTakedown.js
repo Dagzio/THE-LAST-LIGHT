@@ -27,6 +27,8 @@ export class MissionTakedown {
   objectiveProgress() { return this.tasks ? this.tasks.objectiveProgress() : null; }
   objectiveTextKey() { return this.tasks ? this.tasks.objectiveTextKey() : null; }
   holdLabel() { return this.tasks ? this.tasks.holdLabel() : null; }
+  /** D159: the man to tie up / interrogate in reach (an interaction), or null. */
+  personTarget() { return this.tasks ? this.tasks.personTarget() : null; }
   /** D143: the sub-task's marker (undefined — the run's own rules). */
   taskTarget(out) { return this.tasks ? this.tasks.objectiveTarget(out) : undefined; }
   applyCheckpoint(cp) { if (this.tasks) this.tasks.applyCheckpoint(cp); }
@@ -51,9 +53,8 @@ export class MissionTakedown {
       return;
     }
     const e = this._findTakedown();
-    // D148: the man to be taken alive can be caught from behind running too (the hero is faster)
-    const runner = e && e.capture && (e.ai.mode === 'flee' || e.ai.mode === 'cast'); // (D150: at his boat too)
-    this.takedownTarget = e && !e.captured && (runner || (!e.ai.aware && e.ai.mode !== 'search' && !e.ai.investigate && !(e.ai.suspicion > 0.3))) ? e : null;
+    // D159 (user: the man to be taken alive is not knocked out from behind — he is tied up: MissionTasks personTarget)
+    this.takedownTarget = e && !e.captured && !e.capture && !e.ai.aware && e.ai.mode !== 'search' && !e.ai.investigate && !(e.ai.suspicion > 0.3) ? e : null;
     if (this.takedownTarget) {
       const viaE = !run.interactTarget && input.consumePressed('interact'); // (touch: the context button; as in stealth)
       if (input.consumePressed('takedown') || viaE) this._startTakedown(this.takedownTarget, time);

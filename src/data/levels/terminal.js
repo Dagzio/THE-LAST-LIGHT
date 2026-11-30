@@ -38,11 +38,16 @@ const YARD_BOXES = [
   ['mt_container_green', 1026, 1780, 'x', null],
   ['mt_container_green', 569, 1907, 'y', null],
   ['mt_container_red', 1150, 1943, 'x', null],
-  ['mt_container_blue', 530, 2244, 'x', 'mt_container_rust'],
+  ['mt_container_blue', 600, 2244, 'x', 'mt_container_rust'], // (D159: off the west fence — the aisle along it was a sliver)
   ['mt_container_open_side', 1318, 2094, 'x', null],
   ['mt_container_blue', 1798, 2121, 'y', null],
   ['mt_container_blue', 1143, 2321, 'x', null],
   ['mt_container_red', 1697, 2281, 'y', null],
+];
+// D159 (user: a better road): the road's dashed centre line and the zebra crossing at the yard's gate
+const ROAD_MARKS = [
+  ...Array.from({ length: 19 }, (_, k) => ({ t: 'marking', x: 480 + k * 110, y: 2606, w: 60, d: 28 })), // (the tile's line is 1/8 of its depth)
+  ...Array.from({ length: 8 }, (_, k) => ({ t: 'marking', x: 380, y: 2531 + k * 21, w: 70, d: 80 })),
 ];
 const SIZE = { mt_container_blue_20: [73, 182], mt_container_open_end: [97, 396], mt_container_open_side: [103, 366] };
 function footprint([type, x, y, along]) {
@@ -56,6 +61,8 @@ function yardBoxes() {
     // (D150: an open-sided one shows its open side to the camera — south; an open end faces south too)
     const rot = type === 'mt_container_open_side' ? FACE_E : type === 'mt_container_open_end' ? FACE_S : along === 'x' ? (Math.round(x) % 2 ? FACE_W : FACE_E) : (Math.round(y) % 2 ? FACE_S : FACE_N);
     out.push({ type, x, y, rot });
+    // (D160: an open one's roof apart — hidden while the hero is inside it)
+    if (type === 'mt_container_open_side' || type === 'mt_container_open_end') out.push({ type: type === 'mt_container_open_side' ? 'mt_container_roof_side' : 'mt_container_roof_end', x, y, rot, hideInside: footprint(c) });
     if (top) out.push({ type: top, x, y, rot: rot ^ 2, elev: 78, solid: false }); // (stacked: drawn on top, the bottom one collides)
   }
   return out;
@@ -116,6 +123,9 @@ export const TERMINAL = {
     { rect: [1900, 2727, 2540, 2960], h: 78, wall: 'brick', roof: 'flat' },
     { rect: [-320, 1323, -7, 1900], h: 84, wall: 'painted_steel', roof: 'flat' },
     { rect: [-320, 1900, -7, 2727], h: 76, wall: 'brick', ridge: 'y', rise: 30 },
+    // D159 (user: a better road): its pavements — slabs of flagstones with a concrete kerb (render only, walked over)
+    { rect: [300, 2481, 2540, 2520], h: 1.2, wall: 'formwork', roof: 'flat', top: 'sidewalk', lip: false },
+    { rect: [300, 2692, 2540, 2720], h: 1.2, wall: 'formwork', roof: 'flat', top: 'sidewalk', lip: false },
   ],
   spriteWalls: { fence: 'port_fence', rail: 'port_rail' }, // (the port's own chain-link and guardrail)
   lighting: { hemi: 0.85, key: 1.0, exposure: 1.22, sky: 0xb7c8e6, ground: 0x20232a, sun: 0xd0dcf2, background: 0x04070c },
@@ -173,7 +183,7 @@ export const TERMINAL = {
     // the fences: between the pier and the yard / the quay (only the vehicle gate), round the yard (its gates to the
     // road) and the office's front
     W(454, 1330, 2110, 1330, 'fence', [[990, 1070]]), W(300, 1330, 454, 1330, 'fence'), W(2110, 1330, 2380, 1330, 'fence'), W(2380, 1330, 3213, 1330, 'edge'),
-    W(300, 1330, 300, 2474, 'fence'), W(300, 2474, 2110, 2474, 'fence', [[330, 430], [1900, 1950]]), W(2110, 2474, 2540, 2474, 'fence'),
+    W(300, 1330, 300, 2474, 'fence'), W(300, 2474, 2110, 2474, 'fence', [[330, 430], [1885, 1965]]), W(2110, 2474, 2540, 2474, 'fence'),
     // the dispatcher's office (brick): the control room (doors to the yard and to the quay), the workshop behind its
     // wall (a doorway), the front door to the road side
     W(2110, 2060, 2420, 2060, 'brick', [[2240, 2304]]), W(2110, 2060, 2110, 2370, 'brick', [[2100, 2164]]), W(2420, 2060, 2420, 2370, 'brick'),
@@ -209,19 +219,23 @@ export const TERMINAL = {
     ...[0, 1, 2, 3].map((k) => at(Y1, 'mt_pallet', 719, 798, { elev: k * 4.5 })), ...[0, 1, 2, 3, 4].map((k) => at(Y1, 'mt_pallet', 1011, 735, { elev: k * 4.5 })),
     at(Y1, 'mt_drum_striped', 212, 197), at(Y1, 'mt_drum_striped', 239, 195), at(Y1, 'mt_drum_blue', 262, 190),
     at(Y1, 'mt_drum_red', 824, 488), at(Y1, 'mt_drum_blue', 844, 479), at(Y1, 'mt_drum_striped', 868, 483),
-    at(Y1, 'mt_forklift', 136, 461, { rot: FACE_E, yaw: -0.4 }), at(Y1, 'mt_forklift', 1079, 703, { rot: FACE_W, yaw: 0.15 }),
+    { type: 'mt_forklift', x: 334, y: 1830, rot: FACE_S }, at(Y1, 'mt_forklift', 1079, 703, { rot: FACE_W, yaw: 0.15 }), // (D159: parked along the fence, not across its aisle)
     at(Y1, 'mt_crate', 650, 330, { solid: false }), at(Y1, 'mt_box', 668, 345, { solid: false }),
-    { type: 'mt_crate', x: 1120, y: 1598, solid: false }, { type: 'mt_crate', x: 1160, y: 1600, solid: false }, // (cargo inside the open containers)
-    { type: 'mt_box', x: 1240, y: 2094, solid: false }, { type: 'mt_crate', x: 1380, y: 2094, solid: false },
+    // (cargo inside the open containers — D160: solid, against their back walls: a way past it, cover in there)
+    { type: 'mt_crate', x: 1100, y: 1572 }, { type: 'mt_crate', x: 1140, y: 1572 }, { type: 'mt_box', x: 1120, y: 1572, elev: 32.4, solid: false },
+    { type: 'mt_box', x: 1240, y: 2066 }, { type: 'mt_crate', x: 1380, y: 2068 },
     ...[0, 1, 2].map((k) => ({ type: 'mt_pallet', x: 2005, y: 1440, elev: k * 4.5 })), ...[0, 1].map((k) => ({ type: 'mt_pallet', x: 2005, y: 1520, elev: k * 4.5 })),
-    { type: 'mt_crate', x: 2000, y: 1600, solid: false }, { type: 'mt_crate', x: 2012, y: 1640, solid: false }, { type: 'mt_box', x: 2000, y: 1600, elev: 32.4, solid: false },
+    { type: 'mt_crate', x: 2005, y: 1372 }, { type: 'mt_box', x: 2005, y: 1372, elev: 32.4, solid: false }, { type: 'mt_crate', x: 2008, y: 1412 },
     // the floodlight masts, the fences' posts and lanterns, the gates standing open
     at(Y1, 'mt_mast', 163, 231), at(Y1, 'mt_mast', 1283, 233),
-    { type: 'mt_gate_leaf', x: 360, y: 2490, rot: FACE_E, yaw: -0.6 }, { type: 'mt_gate_ped', x: 1960, y: 2490, rot: FACE_S, yaw: 0.9 },
+    { type: 'mt_gate_leaf', x: 360, y: 2490, rot: FACE_E, yaw: -0.6 }, { type: 'mt_gate_ped', x: 1978, y: 2490, rot: FACE_S, yaw: 0.9 },
     { type: 'mt_gate_leaf', x: 975, y: 1346, rot: FACE_S, yaw: 0.7 }, { type: 'mt_gate_leaf', x: 1086, y: 1346, rot: FACE_S, yaw: -0.7 },
     ...[600, 1400, 1800].map((x) => ({ type: 'mt_fence_lantern', x, y: 1340, rot: FACE_S })),
     ...[1600, 2000].map((y) => ({ type: 'mt_fence_lantern', x: 310, y, rot: FACE_E })),
     { type: 'mt_hazard_strip', x: 430, y: 2484, rot: FACE_S }, { type: 'mt_drain', x: 1100, y: 2420 },
+    // D159 (user: a better stealth level): low cover at the aisles' container ends — places to crouch out of sight
+    ...[[1250, 2378], [1650, 1641], [940, 1943], [1530, 2094], [2040, 2440]].map(([x, y]) => ({ type: 'mt_crate', x, y })),
+    { type: 'mt_drum_blue', x: 1690, y: 1648 }, { type: 'mt_drum_striped', x: 935, y: 1978 }, { type: 'mt_box', x: 1250, y: 2378, elev: 32.4, solid: false },
     // D158 (user: fill the empty space) — the lot outside the fence: a stack of containers, a parked truck, pallets,
     // drums; the road: trucks parked along its far side; the pier's east end: a stack, crates and drums by the fence
     // (all clear of the patrols' and the waves' ways); boats moored in the water
@@ -229,7 +243,8 @@ export const TERMINAL = {
     { type: 'mt_truck', x: 150, y: 2230, rot: FACE_S },
     ...[0, 1, 2, 3].map((k) => ({ type: 'mt_pallet', x: 60, y: 1440, elev: k * 4.5 })), ...[0, 1, 2].map((k) => ({ type: 'mt_pallet', x: 96, y: 1446, elev: k * 4.5 })),
     { type: 'mt_drum_blue', x: 230, y: 2420 }, { type: 'mt_drum_red', x: 252, y: 2428 }, { type: 'mt_crate', x: 60, y: 2000 },
-    { type: 'mt_truck', x: 1100, y: 2670, rot: FACE_E }, { type: 'mt_truck', x: 1720, y: 2668, rot: FACE_W }, { type: 'mt_truck', x: 2260, y: 2670, rot: FACE_E },
+    { type: 'mt_truck', x: 1100, y: 2646, rot: FACE_E }, { type: 'mt_truck', x: 1720, y: 2646, rot: FACE_W }, { type: 'mt_truck', x: 2260, y: 2646, rot: FACE_E },
+    ...[640, 1080, 1520, 1960, 2400].map((x) => ({ type: 'mt_jetty_lantern', x, y: 2512 })), // (D159: the road's street lamps — D160: on its north pavement, the south one is under the houses' fronts)
     { type: 'mt_container_red_20', x: 3080, y: 700, rot: FACE_E }, { type: 'mt_container_blue_20', x: 3080, y: 700, rot: FACE_W, elev: 78, solid: false },
     { type: 'mt_crate', x: 2990, y: 1290 }, { type: 'mt_crate', x: 3030, y: 1294 }, { type: 'mt_crate', x: 3010, y: 1292, elev: 32.4, solid: false },
     { type: 'mt_drum_striped', x: 3100, y: 1300 }, { type: 'mt_drum_blue', x: 3122, y: 1296 }, { type: 'mt_cage_empty', x: 3170, y: 1290 },
@@ -258,8 +273,8 @@ export const TERMINAL = {
     { type: 'mt_junction', x: 2212, y: 2213.6, rot: FACE_S }, { type: 'mt_hazard_strip', x: 2224, y: 2210.8, rot: FACE_S },
     { type: 'mt_workbench', x: 2398.9, y: 2296, rot: FACE_W }, { type: 'mt_hand_tools', x: 2398, y: 2278, elev: 28.6 }, { type: 'mt_bench_case', x: 2400, y: 2300, elev: 28.6 },
     { type: 'mt_parts_tin', x: 2396, y: 2316, elev: 28.6 }, { type: 'mt_work_light', x: 2409.3, y: 2270, rot: FACE_W }, { type: 'mt_hose', x: 2409.3, y: 2345, rot: FACE_W },
-    { type: 'mt_crate', x: 2140, y: 2340 }, { type: 'mt_box', x: 2142, y: 2340, elev: 32.4 }, { type: 'mt_storage_box', x: 2176, y: 2352 }, { type: 'mt_storage_box', x: 2176, y: 2352, elev: 9.6 },
-    { type: 'mt_case', x: 2138, y: 2300 }, { type: 'mt_storage_box', x: 2340, y: 2353 }, { type: 'mt_pallet', x: 2336, y: 2298 },
+    // (D159: the way from its south door to the control room's doorway kept clear — the cases and boxes off it)
+    { type: 'mt_storage_box', x: 2340, y: 2353 }, { type: 'mt_pallet', x: 2336, y: 2298 },
     { type: 'mt_carton', x: 2328, y: 2294, elev: 4.5 }, { type: 'mt_carton', x: 2345, y: 2300, elev: 4.5 }, { type: 'mt_carton', x: 2336, y: 2297, elev: 17.4 },
     // its front (to the road): two windows, the lamp over the door standing open, the hose reel, the downpipes, the stains
     { type: 'mt_window_warm', x: 2165, y: 2380.8, rot: FACE_S }, { type: 'mt_window_warm', x: 2362, y: 2380.8, rot: FACE_S },
@@ -328,7 +343,7 @@ export const TERMINAL = {
 
   decals: [
     { t: 'marking', x: 1030, y: 1380, w: 140, d: 6 }, { t: 'hazard', x: 1030, y: 1316, w: 90, d: 22 },
-    { t: 'hazard', x: 2226, y: 610, w: 70, d: 22 }, { t: 'marking', x: 1800, y: 640, w: 1400, d: 6 }, { t: 'marking', x: 1300, y: 2440, w: 900, d: 6 }, { t: 'marking', x: 1400, y: 2600, w: 2000, d: 5 },
+    { t: 'hazard', x: 2226, y: 610, w: 70, d: 22 }, { t: 'marking', x: 1800, y: 640, w: 1400, d: 6 }, { t: 'marking', x: 1300, y: 2440, w: 900, d: 6 }, ...ROAD_MARKS,
     { t: 'scuff', x: 1000, y: 2150, w: 140, r: 0.4 }, { t: 'scuff', x: 1600, y: 1000, w: 160 }, { t: 'coffee', x: 2350, y: 2135, w: 26 },
   ],
   lights: [
@@ -336,16 +351,18 @@ export const TERMINAL = {
     { x: 1030, y: 1400, kind: 'dim', sx: 1.4, sz: 1 }, { x: 1510, y: 900, kind: 'dim', sx: 0.8, sz: 0.8 }, { x: 2226, y: 560, kind: 'lamp', sx: 1.2, sz: 1.2 },
     { x: 2700, y: 540, kind: 'lamp', sx: 1.5, sz: 1 }, { x: 2470, y: 1460, kind: 'lamp', sx: 1.2, sz: 1 },
     { x: 2366, y: 2112, kind: 'screen', sx: 0.8, sz: 0.6 }, { x: 2265, y: 2412, kind: 'lamp', sx: 1, sz: 0.8 },
+    ...[640, 1080, 1520, 1960, 2400].map((x) => ({ x, y: 2560, kind: 'lamp', sx: 1.3, sz: 1.1 })), // D159: the street lamps' pools
   ],
 
   enemies: [
     // the yard's night shift
-    { type: 'cleaner', x: 438, y: 1520, angle: PI / 2, patrol: [[438, 1520, 2, PI / 2], [438, 2140, 2.5, -PI / 2]] },
-    { type: 'assaulter', x: 880, y: 1700, angle: 0, patrol: [[880, 1700, 2, 0], [1400, 1700, 2.5, PI]] },
-    { type: 'cleaner', x: 500, y: 2410, angle: 0, patrol: [[500, 2410, 3, 0], [1600, 2410, 2, PI]] },
-    { type: 'cleaner', x: 1300, y: 1495, angle: 0, patrol: [[1300, 1495, 2, 0], [1900, 1495, 2, PI]] },
-    { type: 'assaulter', x: 2065, y: 1850, angle: PI },
-    { type: 'cleaner', x: 2285, y: 1400, angle: PI / 2, patrol: [[2285, 1400, 2, PI / 2], [2285, 2000, 3, -PI / 2]] },
+    // (D159: rounds with pauses, each looking down a cross aisle — the gaps to slip through; a sentry turning on his post)
+    { type: 'cleaner', x: 438, y: 1520, angle: PI / 2, patrol: [[438, 1520, 2, 0], [438, 1880, 1.4, 0], [438, 2140, 2.5, 0], [438, 1880, 1.4, PI]] },
+    { type: 'assaulter', x: 820, y: 1700, angle: 0, patrol: [[820, 1700, 2, PI / 2], [1400, 1700, 1.6, PI / 2], [1400, 1870, 2, -PI / 2], [820, 1870, 1.6, -PI / 2]] },
+    { type: 'cleaner', x: 500, y: 2422, angle: 0, patrol: [[500, 2422, 2.5, -PI / 2], [1050, 2422, 1.5, -PI / 2], [1600, 2422, 2.5, PI]] },
+    { type: 'cleaner', x: 1300, y: 1495, angle: 0, patrol: [[1300, 1495, 2, PI / 2], [1600, 1495, 1.5, PI / 2], [1900, 1495, 2.5, PI]] },
+    { type: 'assaulter', x: 2065, y: 1850, angle: PI, patrol: [[2065, 1850, 3.5, PI], [2066, 1850, 3, PI / 2], [2065, 1851, 3, -PI / 2]] },
+    { type: 'cleaner', x: 2285, y: 1400, angle: PI / 2, patrol: [[2285, 1400, 2, PI / 2], [2285, 1700, 2, PI], [2285, 2000, 3, -PI / 2]] },
     // the dispatcher at his screens (unarmed, busy — his back to the room; alarmed: he runs for his boat)
     { type: 'dispatcher', x: 2350, y: 2145, angle: -PI / 2, busy: true, harmless: true, capture: true, tag: 'dispatcher', flee: [2540, 1460], castFace: 0.62 }, // (D150: casting off he faces his boat)
     // the pier: the sniper in the crane's cab over the water (never reached), two of the cleaners
@@ -377,7 +394,7 @@ export const TERMINAL = {
 
   objectives: [
     { id: 'capture', type: 'capture', tag: 'dispatcher', textKey: 'obj.term.capture', chaseKey: 'obj.term.chase', castKey: 'obj.term.boat', done: 'captured' },
-    { id: 'talk', type: 'call', textKey: 'obj.term.talk', dialogue: 'term.talk', done: 'talked', gives: 'pierGate' },
+    { id: 'talk', type: 'interrogate', tag: 'dispatcher', textKey: 'obj.term.talk', dialogue: 'term.talk', done: 'talked', gives: 'pierGate' }, // (D159: E at the tied man)
     { id: 'pier', type: 'reach', room: 'pier_w', textKey: 'obj.term.pier', target: [1030, 1330], done: 'atPier' },
     { id: 'sniper', type: 'clear', tag: 'sniper', via: 'rifle_case', textKey: 'obj.term.sniper', done: 'sniperDown', startDialogue: 'term.sniper' },
     {
