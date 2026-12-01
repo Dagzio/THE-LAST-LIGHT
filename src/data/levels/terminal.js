@@ -68,7 +68,7 @@ function yardBoxes() {
     const rot = type === 'mt_container_open_side' ? FACE_E : type === 'mt_container_open_end' ? FACE_S : along === 'x' ? (Math.round(x) % 2 ? FACE_W : FACE_E) : (Math.round(y) % 2 ? FACE_S : FACE_N);
     out.push({ type, x, y, rot });
     // (D160: an open one's roof apart — hidden while the hero is inside it)
-    if (type === 'mt_container_open_side' || type === 'mt_container_open_end') out.push({ type: type === 'mt_container_open_side' ? 'mt_container_roof_side' : 'mt_container_roof_end', x, y, rot, hideInside: footprint(c) });
+    if (type === 'mt_container_open_side' || type === 'mt_container_open_end') out.push({ type: type === 'mt_container_open_side' ? 'mt_container_roof_side' : 'mt_container_roof_end', x, y, rot }); // (D163, user: the roof stays — the hero shows through it as the x-ray, as behind walls)
     if (top) out.push({ type: top, x, y, rot: rot ^ 2, elev: 78, solid: false }); // (stacked: drawn on top, the bottom one collides)
   }
   return out;
