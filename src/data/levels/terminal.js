@@ -55,6 +55,8 @@ const ROAD_PAINT = [
     .map((x) => ({ x, y: (ROAD.n + ROAD.s) / 2, w: 72, d: 3.5 })),
   ...Array.from({ length: 5 }, (_, k) => ({ x: ROAD.zebra, y: ROAD.n + 22 + k * 32, w: 84, d: 16 })),
 ];
+/** D164: the street lights along the road's north pavement (x) — off the gates' gaps. */
+const STREET_LIGHTS = [200, 640, 1080, 1520, 2010, 2400, 2840, 3200];
 const SIZE = { mt_container_blue_20: [73, 182], mt_container_open_end: [97, 396], mt_container_open_side: [103, 366] };
 function footprint([type, x, y, along]) {
   const [a, b] = SIZE[type] || [BOX.y, BOX.x]; // (width, length)
@@ -262,7 +264,13 @@ export const TERMINAL = {
     ...[0, 1, 2, 3].map((k) => ({ type: 'mt_pallet', x: 60, y: 1440, elev: k * 4.5 })), ...[0, 1, 2].map((k) => ({ type: 'mt_pallet', x: 96, y: 1446, elev: k * 4.5 })),
     { type: 'mt_drum_blue', x: 230, y: 2420 }, { type: 'mt_drum_red', x: 252, y: 2428 }, { type: 'mt_crate', x: 60, y: 2000 },
     { type: 'mt_truck', x: 1100, y: 2646, rot: FACE_E }, { type: 'mt_truck', x: 1720, y: 2646, rot: FACE_W }, { type: 'mt_truck', x: 2260, y: 2646, rot: FACE_E },
-    ...[200, 640, 1080, 1520, 1960, 2400, 2840, 3200].map((x) => ({ type: 'mt_jetty_lantern', x, y: 2512 })), // (D159: the road's street lamps — D160: on its north pavement, the south one is under the houses' fronts; D162: right along it)
+    // D164 (user: street lamps where the street is lit, the light from their lamps): street lights on the north pavement,
+    // their arms out over the carriageway — the pools under their heads (data/lighting.js street_light), the gaps
+    // between them dark; (D159 / D162 the jetty lanterns stood here, the pools on the road apart from them)
+    ...STREET_LIGHTS.map((x) => ({ type: 'street_light', x, y: 2497, rot: FACE_S })),
+    // …the storm drains at the kerbs
+    ...[860, 1740, 2620].map((x) => ({ type: 'mt_drain', x, y: ROAD.n + 5, rot: FACE_S, solid: false })),
+    ...[520, 1300, 2180, 3060].map((x) => ({ type: 'mt_drain', x, y: ROAD.s - 5, rot: FACE_N, solid: false })),
     // D162: the road closed at the map's ends — safety posts across the carriageway
     ...[24, 3276].flatMap((x) => [2540, 2568, 2596, 2624, 2652, 2680].map((y) => ({ type: 'mt_safety_post', x, y }))),
     { type: 'mt_container_red_20', x: 3080, y: 700, rot: FACE_E }, { type: 'mt_container_blue_20', x: 3080, y: 700, rot: FACE_W, elev: 78, solid: false },
@@ -362,6 +370,8 @@ export const TERMINAL = {
   ],
 
   paint: ROAD_PAINT, // D162: the road's markings (render3d/OfficeScene.js)
+  // D164 (user: darken and texture the road): its wear over the asphalt, kerb to kerb, right along it
+  overlays: [{ tex: 'marseille/road_wear.webp', rect: [ROAD.x0, ROAD.n, ROAD.x1, ROAD.s], tile: 620 }],
   decals: [
     { t: 'marking', x: 1030, y: 1380, w: 140, d: 6 }, { t: 'hazard', x: 1030, y: 1316, w: 90, d: 22 },
     { t: 'hazard', x: 2226, y: 610, w: 70, d: 22 }, { t: 'marking', x: 1800, y: 640, w: 1400, d: 6 }, { t: 'marking', x: 1300, y: 2440, w: 900, d: 6 },
@@ -372,7 +382,6 @@ export const TERMINAL = {
     { x: 1030, y: 1400, kind: 'dim', sx: 1.4, sz: 1 }, { x: 1510, y: 900, kind: 'dim', sx: 0.8, sz: 0.8 }, { x: 2226, y: 560, kind: 'lamp', sx: 1.2, sz: 1.2 },
     { x: 2700, y: 540, kind: 'lamp', sx: 1.5, sz: 1 }, { x: 2470, y: 1460, kind: 'lamp', sx: 1.2, sz: 1 },
     { x: 2366, y: 2112, kind: 'screen', sx: 0.8, sz: 0.6 }, { x: 2265, y: 2412, kind: 'lamp', sx: 1, sz: 0.8 },
-    ...[200, 640, 1080, 1520, 1960, 2400, 2840, 3200].map((x) => ({ x, y: 2560, kind: 'lamp', sx: 1.3, sz: 1.1 })), // D159: the street lamps' pools
   ],
 
   enemies: [

@@ -10,7 +10,8 @@ import { cpuCanvas } from './render-guard.js';
 import { PROP_TYPES, propBox } from '../data/props.js';
 import { TILE, tileUV } from './officeAtlas.js';
 import { buildPropCards, hasSprite, propAtlasTexture, preloadPropAtlas } from './propSprites.js';
-import { levelLights, LIGHT_KINDS } from './officeLights.js';
+import { levelLights, LIGHT_KINDS, LAMP_GLOWS } from './officeLights.js';
+import { CAMERA } from '../config/camera.js';
 import { buildPropViews, buildTargetViews, buildFlagViews, hasView, propViewTexture, preloadPropViews, VIEW_ATLASES, loadedViewAtlases, releaseViewAtlases } from './propViews.js';
 import { PROP_MODELS } from '../data/propModels.js';
 import { buildCustomProps } from './confTable.js';
@@ -660,6 +661,40 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
     put('stain', g.toNonIndexed());
   }
 
+  // D164 (user: the light from the lamp itself, not a patch on the ground): an outdoor lamp's glow at its head — a soft
+  // halo facing the camera and a hot core (additive, the pools' material: no draw call more); on a rainy level a
+  // standing lamp's reflection on the wet ground where the camera sees it (h·tan(tilt) towards it), drawn out towards it
+  const TILT = (CAMERA.tilt * Math.PI) / 180, wet = !!(level.ambience && level.ambience.rain);
+  const glow = (g, rgb, k) => {
+    const ng = g.toNonIndexed(), n = ng.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { a[i * 3] = rgb[0] * k; a[i * 3 + 1] = rgb[1] * k; a[i * 3 + 2] = rgb[2] * k; }
+    ng.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    g.dispose();
+    put('lightPool', ng);
+  };
+  for (const p of allProps) {
+    const L = LAMP_GLOWS[p.type];
+    if (!L || p.lit === false) continue;
+    const [f, sd, hy, size, kind, wetToo] = L, K = LIGHT_KINDS[kind], rot = (p.rot | 0) & 3;
+    const fx = [0, -1, 0, 1][rot], fz = [1, 0, -1, 0][rot];
+    // (a picture standing turned to the camera — render3d/propViews.js m.sprite — leans back: its head is on it)
+    const spr = (PROP_MODELS[p.type] || {}).sprite, lean = spr ? (Math.PI / 2 - TILT) * (spr.lean ?? 1) : 0;
+    const x = p.x + fx * f - fz * sd, y = (p.elev || 0) + hy * Math.cos(lean);
+    const z = p.y + fz * f + fx * sd - hy * Math.sin(lean), zg = p.y + fz * f + fx * sd;
+    for (const [sz, k] of [[size, 0.5], [size * 0.32, 1.1]]) {
+      const g = new THREE.PlaneGeometry(sz, sz);
+      g.rotateX(TILT - Math.PI / 2); // (its face to the camera)
+      g.translate(x, y + Math.cos(TILT) * 8, z + Math.sin(TILT) * 8); // (a little towards it: clear of the lamp's faces)
+      glow(g, K.color, k);
+    }
+    if (wet && wetToo && !p.elev) {
+      const g = new THREE.PlaneGeometry(size * 0.36, size * 2.0);
+      g.rotateX(-Math.PI / 2);
+      g.translate(x, 0.38, zg + hy * Math.tan(TILT) + size * 0.3);
+      glow(g, K.color, 0.22);
+    }
+  }
+
   // D162 (user: a realistic road): painted markings (level.paint — the road's lines, its crossing): flat strips of a
   // worn white just over the floor (and over the road's slabs past the level's edges)
   for (const m of level.paint || []) {
@@ -707,6 +742,31 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
     mesh.updateMatrix();
     group.add(mesh);
     meshes.push(mesh);
+  }
+
+  // D164 (user: darken and texture the road): overlays that only darken the ground under them (the road's wear — its
+  // tyre tracks, oil, wet kerbs, cracks, patches: tools/build-road-wear.py): a strip each, u world-anchored along x
+  // (`tile` units a repeat), v across the strip (its north edge = the image's top)
+  for (const o of level.overlays || []) {
+    const [x0, z0, x1, z1] = o.rect, key = `overlay:${o.tex}`;
+    if (!mats[key]) {
+      const t = officeTexture(o.tex, aniso);
+      t.wrapT = THREE.ClampToEdgeWrapping;
+      if (t.image) t.needsUpdate = true;
+      mats[key] = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: o.opacity ?? 1 });
+    }
+    const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0);
+    g.rotateX(-Math.PI / 2);
+    g.translate((x0 + x1) / 2, 0.3, (z0 + z1) / 2);
+    const pa = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < pa.count; i++) uv.setXY(i, pa.getX(i) / o.tile, (z1 - pa.getZ(i)) / (z1 - z0));
+    const om = new THREE.Mesh(g, mats[key]);
+    om.name = 'overlay';
+    om.renderOrder = 0.5; // (before the light pools: they light it)
+    om.matrixAutoUpdate = false;
+    om.updateMatrix();
+    group.add(om);
+    meshes.push(om);
   }
 
   // D81: the sprite cards (one mesh) + the invisible shadow casters of those props

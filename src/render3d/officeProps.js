@@ -382,6 +382,17 @@ const BUILD = {
     b.box('chrome', 0.8, 10, 0.8, 0, 1, 0, { rx: 0.25 });
     b.cyl('lampShade', 1.6, 3.6, 3.2, 0, 9.5, 2.6, 12);
   },
+  // D164 (user: street lamps where the streets are lit): a street light — a galvanised pole on its foot, the arm out
+  // over the road (its front), the head with its lit lens underneath (unlit: it glows); 6 m, the arm 1.8 m
+  street_light(b) {
+    b.cyl('metalDark', 4.6, 5.6, 7, 0, 0, 0, 10);
+    b.cyl('metal', 1.9, 3.1, 172, 0, 7, 0, 8);
+    b.box('metal', 3, 12, 3, 0, 168, 2.5, { rx: 0.55 });   // the bracket bending out
+    b.box('metal', 3.2, 3, 50, 0, 176.6, 29);                    // the arm
+    b.box('metalDark', 9, 4.2, 22, 0, 176, 52);                  // the head
+    b.box('metalDark', 6, 1.6, 8, 0, 180, 40);
+    b.box('lampShade', 7, 0.8, 17, 0, 175.6, 53);                // its lens
+  },
   wall_light(b) { b.box('metalDark', 42, 4, 3, 0, 66, -1.5); b.box('lightstrip', 38, 1.6, 0.6, 0, 66.6, 0.2); },
   alarm_light(b) { b.box('black', 7, 7, 2.4, 0, 58, -1.2); b.box('alarm', 5, 5, 1, 0, 59, 0.4); },
   planter(b) {

@@ -21,6 +21,8 @@ export const LIGHT_KINDS = {
   neonPink: { color: [1.0, 0.3, 0.72], radius: 90, power: 0.55 },
   neonCyan: { color: [0.3, 0.88, 1.0], radius: 90, power: 0.55 },
   flood: { color: [0.92, 0.95, 1.0], radius: 260, power: 0.5 },
+  // D164: a street light's pool — warm white, wide, under its head over the road
+  street: { color: [1.0, 0.76, 0.48], radius: 145, power: 1.25 },
 };
 
 /** Room moods (zone.light): which ceiling light kind, how dense the grid (units between lights). */
@@ -58,6 +60,20 @@ const PROP_LIGHTS = {
   mt_jetty_lantern: [['lamp', 0, 0, 1.4, 1.4]], mt_fence_lantern: [['lamp', 12, 0, 1.2, 1.2]], mt_gooseneck: [['lamp', 18, 0, 1.4, 1.4]],
   mt_caged_lantern: [['lamp', 12, 0, 1.2, 1.2]], mt_work_light: [['cool', 18, 0, 1.2, 1.0]],
   mt_monitor_blue: [['screen', 6, 0, 1, 1]], mt_monitor_cyan: [['screen', 6, 0, 1, 1]], mt_mast: [['flood', 0, 0, 1, 1]],
+  street_light: [['street', 54, 0, 1.25, 1.0]], // D164: the pool under its head (the arm reaches 54 over the road)
+};
+
+/**
+ * D164 (user: the light from the lamp itself, not only a patch on the ground): where an outdoor lamp's light is — its
+ * head. Render only: a glow there (render3d/OfficeScene.js), on a rainy level its reflection on the wet ground towards
+ * the camera (`wet`: a standing lamp — a wall lamp's ground is not known). [forward, sideways, height, size, kind, wet]
+ */
+export const LAMP_GLOWS = {
+  street_light: [54, 0, 177, 84, 'street', true],
+  street_lantern: [0, 0, 90, 46, 'lamp', true],
+  mt_jetty_lantern: [0, 0, 26, 24, 'lamp', true],
+  mt_fence_lantern: [7, 0, 57, 26, 'lamp'], mt_caged_lantern: [6, 0, 61, 24, 'lamp'], mt_gooseneck: [8, 0, 59, 26, 'lamp'],
+  mf_alley_lantern: [8, 0, 63, 28, 'lamp'], mf_entry_lantern: [8, 0, 58, 28, 'lamp'], mf_roof_lantern: [5, 0, 57, 20, 'lamp'],
 };
 
 /**

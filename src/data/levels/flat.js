@@ -393,6 +393,7 @@ export const FLAT = {
     // the alley: pots and a planter, its lantern, the fire escape's railings
     C.p('mf_pot', 283, 90), C.p('mf_pot', 283, -40), C.p('mf_pot', 205, -150), C.p('mf_planter', 202, 40, { rot: FACE_E }),
     C.p('mf_alley_lantern', 214, -310.5, { rot: FACE_S }), C.p('mf_neon_pink', 280, -310.5, { rot: FACE_S }),
+    C.p('mf_alley_lantern', 290.5, -60, { rot: FACE_W }), // D164 (user: a lamp where the street is lit): the alley's middle — its pool came from nothing
 
     // ======================= the roofs (L02-2) =======================
     // the west roof: the open hatch (out), the clothesline and its washing, the air conditioner, pots, a lamp
@@ -426,7 +427,7 @@ export const FLAT = {
   lights: [
     { x: C.X(110), y: C.Y(400), kind: 'red', sx: 1.8, sz: 1.0 }, { x: C.X(200), y: C.Y(410), kind: 'screen', sx: 1.8, sz: 1.0 }, // the police at the front door
     { x: A.X(200), y: A.Y(70), kind: 'dim', sx: 0.9, sz: 0.6 }, { x: B.X(157), y: B.Y(90), kind: 'dim', sx: 0.7, sz: 0.9 },
-    { x: C.X(166), y: C.Y(120), kind: 'dim', sx: 0.6, sz: 1.2 }, { x: C.X(244), y: C.Y(-60), kind: 'lamp', sx: 0.9, sz: 1.4 },
+    { x: C.X(166), y: C.Y(120), kind: 'dim', sx: 0.6, sz: 1.2 },
     { x: R.X(640), y: R.Y(225), kind: 'dim', sx: 0.9, sz: 0.8 },
   ],
 

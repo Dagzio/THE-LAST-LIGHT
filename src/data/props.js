@@ -129,6 +129,7 @@ export const PROP_TYPES = {
   van: { w: 74, d: 162, h: 74, cover: 'high' },
   street_tree: { w: 60, d: 60, h: 190, shape: 'circle', r: 10, sight: false },
   street_lantern: { w: 13, d: 13, h: 102, shape: 'circle', r: 4, bullet: false, sight: false },
+  street_light: { w: 10, d: 10, h: 186, shape: 'circle', r: 4, bullet: false, sight: false, noAo: true }, // D164: a street light (built in code: render3d/officeProps.js)
   street_bollard: { w: 6, d: 6, h: 27, shape: 'circle', r: 3, bullet: false },
   tree_pit: { w: 43, d: 43, h: 1, flat: true },
   generator: { w: 104, d: 41, h: 49, cover: 'high' },
