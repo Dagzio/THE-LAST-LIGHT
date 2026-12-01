@@ -134,7 +134,9 @@ export const LEVEL_SFX = {
  * through the walls (a low-pass at `muffle` Hz; `open` Hz outside), eased over `ease` s as he goes in / out.
  */
 export const AMBIENCE = {
-  rain: { sfx: 'rainLoop', out: 1, in: 0.12, muffle: 500 },
+  // D162 (user: quieter, not rain on a roof): the file is the open-air downpour now (its low end cut) — under a roof
+  // it is let through a little higher (its energy is above ~600 Hz)
+  rain: { sfx: 'rainLoop', out: 1, in: 0.2, muffle: 900 },
   siren: { sfx: 'sirenLoop', out: 1, in: 0.55, muffle: 1400 },
   heli: { sfx: 'heliLoop', out: 1, in: 0.6, muffle: 1200 },
   open: 16000,

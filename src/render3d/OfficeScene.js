@@ -83,6 +83,7 @@ export function zoneElev(z, x, y) {
 const SHINY = { leather: 0x34373d, cushion: 0x41444a, chrome: 0xbfc5cc, black: 0x17191d, metal: 0x7f858d, metalDark: 0x2c3037, stone: 0x36373c };
 const COLORS = {
   metalDark: 0x2a2e35, metal: 0x7f858d, chrome: 0xc4c9d0, black: 0x16181c, leather: 0x26282c, fabric: 0x4f555e,
+  paint: 0xb9bcb8, // D162: road paint (a worn white)
   white: 0xe4e2dd, cream: 0xd6cdbe, stone: 0x36373c, pot: 0x8c8c88, soil: 0x3a2a1c, plant: 0x2c6629, plantLight: 0x4b8a35,
   cardboard: 0xb08559, tape: 0xd4c39a, red: 0xae2a22, binder: 0x2c4b76, baseboard: 0x26282c,
   yellow: 0x9c7420, cable: 0x2a5aa8, // D83 cable trays
@@ -657,6 +658,16 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
     g.rotateY(d.r || 0);
     g.translate(d.x, 0.4, d.y);
     put('stain', g.toNonIndexed());
+  }
+
+  // D162 (user: a realistic road): painted markings (level.paint — the road's lines, its crossing): flat strips of a
+  // worn white just over the floor (and over the road's slabs past the level's edges)
+  for (const m of level.paint || []) {
+    const g = new THREE.PlaneGeometry(m.w, m.d);
+    g.rotateX(-Math.PI / 2);
+    g.rotateY(m.r || 0);
+    g.translate(m.x, 0.45, m.y);
+    put('paint', g.toNonIndexed());
   }
 
   // plain-colour parts → vertex colours in two shared buckets

@@ -44,10 +44,16 @@ const YARD_BOXES = [
   ['mt_container_blue', 1143, 2321, 'x', null],
   ['mt_container_red', 1697, 2281, 'y', null],
 ];
-// D159 (user: a better road): the road's dashed centre line and the zebra crossing at the yard's gate
-const ROAD_MARKS = [
-  ...Array.from({ length: 19 }, (_, k) => ({ t: 'marking', x: 480 + k * 110, y: 2606, w: 60, d: 28 })), // (the tile's line is 1/8 of its depth)
-  ...Array.from({ length: 8 }, (_, k) => ({ t: 'marking', x: 380, y: 2531 + k * 21, w: 70, d: 80 })),
+// D162 (user: the road realistic and whole — remodelled): one carriageway right across the map and on past both its
+// edges (the slabs beyond are render only), a pavement with its kerb on each side, white paint as on a French road —
+// the edge lines solid, the centre line dashed, the zebra at the yard's gate; the level's ends closed by safety posts
+const ROAD = { x0: -1600, x1: 4900, n: 2520, s: 2692, zebra: 380 }; // the carriageway between its kerbs
+const ROAD_PAINT = [
+  { x: (ROAD.x0 + ROAD.x1) / 2, y: ROAD.n + 8, w: ROAD.x1 - ROAD.x0, d: 3.5 },
+  { x: (ROAD.x0 + ROAD.x1) / 2, y: ROAD.s - 8, w: ROAD.x1 - ROAD.x0, d: 3.5 },
+  ...Array.from({ length: 50 }, (_, k) => ROAD.x0 + 60 + k * 130).filter((x) => Math.abs(x - ROAD.zebra) > 90)
+    .map((x) => ({ x, y: (ROAD.n + ROAD.s) / 2, w: 72, d: 3.5 })),
+  ...Array.from({ length: 5 }, (_, k) => ({ x: ROAD.zebra, y: ROAD.n + 22 + k * 32, w: 84, d: 16 })),
 ];
 const SIZE = { mt_container_blue_20: [73, 182], mt_container_open_end: [97, 396], mt_container_open_side: [103, 366] };
 function footprint([type, x, y, along]) {
@@ -122,10 +128,20 @@ export const TERMINAL = {
     { rect: [1250, 2727, 1900, 2960], h: 86, wall: 'painted_steel', ridge: 'x', rise: 30 },
     { rect: [1900, 2727, 2540, 2960], h: 78, wall: 'brick', roof: 'flat' },
     { rect: [-320, 1323, -7, 1900], h: 84, wall: 'painted_steel', roof: 'flat' },
-    { rect: [-320, 1900, -7, 2727], h: 76, wall: 'brick', ridge: 'y', rise: 30 },
-    // D159 (user: a better road): its pavements — slabs of flagstones with a concrete kerb (render only, walked over)
-    { rect: [300, 2481, 2540, 2520], h: 1.2, wall: 'formwork', roof: 'flat', top: 'sidewalk', lip: false },
-    { rect: [300, 2692, 2540, 2720], h: 1.2, wall: 'formwork', roof: 'flat', top: 'sidewalk', lip: false },
+    { rect: [-320, 1900, -7, 2470], h: 76, wall: 'brick', ridge: 'y', rise: 30 }, // (D162: up to the road — it goes on west)
+    // D159 / D162: the pavements — slabs of flagstones with a concrete kerb (render only, walked over), right along the
+    // road and past the level; its carriageway past the level's edges (the asphalt of the road zone goes on in them)
+    { rect: [ROAD.x0, 2478, ROAD.x1, ROAD.n], h: 1.2, wall: 'formwork', roof: 'flat', top: 'sidewalk', lip: false },
+    { rect: [ROAD.x0, ROAD.s, ROAD.x1, 2727], h: 1.2, wall: 'formwork', roof: 'flat', top: 'sidewalk', lip: false },
+    { rect: [ROAD.x0, ROAD.n, 0, ROAD.s], h: 0.05, wall: 'formwork', roof: 'flat', top: 'road', lip: false },
+    { rect: [3300, ROAD.n, ROAD.x1, ROAD.s], h: 0.05, wall: 'formwork', roof: 'flat', top: 'road', lip: false },
+    // …and the warehouses on along it
+    { rect: [2540, 2727, 3300, 2960], h: 84, wall: 'painted_steel', roof: 'flat' },
+    { rect: [3300, 2727, 4100, 2960], h: 90, wall: 'brick', ridge: 'x', rise: 30 },
+    { rect: [4100, 2727, 4900, 2960], h: 76, wall: 'painted_steel', roof: 'flat' },
+    { rect: [-1100, 2727, -320, 2960], h: 88, wall: 'painted_steel', ridge: 'x', rise: 30 },
+    { rect: [-1600, 2727, -1100, 2960], h: 80, wall: 'brick', roof: 'flat' },
+    { rect: [-1600, 1900, -320, 2470], h: 82, wall: 'brick', roof: 'flat' },
   ],
   spriteWalls: { fence: 'port_fence', rail: 'port_rail' }, // (the port's own chain-link and guardrail)
   lighting: { hemi: 0.85, key: 1.0, exposure: 1.22, sky: 0xb7c8e6, ground: 0x20232a, sun: 0xd0dcf2, background: 0x04070c },
@@ -142,8 +158,8 @@ export const TERMINAL = {
     { id: 'water_ne', rect: [2380, 1330, 3300, 1420], floor: 'water', light: 'dark', wallLights: false },
     { id: 'water_jetty', rect: [2560, 1420, 3300, 1500], floor: 'water', light: 'dark', wallLights: false },
     { id: 'water_boat', rect: [2380, 1500, 3300, 2060], floor: 'water', light: 'dark', wallLights: false },
-    { id: 'water_se', rect: [2540, 2060, 3300, 2720], floor: 'water', light: 'dark', wallLights: false },
-    { id: 'lot_w', rect: [0, 1330, 300, 2720], floor: 'road', light: 'dark', wallLights: false }, // (outside the fence)
+    { id: 'water_se', rect: [2540, 2060, 3300, 2474], floor: 'water', light: 'dark', wallLights: false }, // (D162: the road goes on along it)
+    { id: 'lot_w', rect: [0, 1330, 300, 2474], floor: 'road', light: 'dark', wallLights: false }, // (outside the fence)
     { id: 'deck', rect: [1010, 90, 2540, 480], floor: 'deck_plate', light: 'dark', wallLights: false, elev: 40, side: 'bulwark' },
     { id: 'bridge', rect: [2540, 90, 2930, 480], floor: 'deck_plate', light: 'dark', wallLights: false, elev: 112, side: 'bulwark' },
     { id: 'gangway', rect: [2196, 480, 2256, 600], floor: 'grating', light: 'dark', wallLights: false, steps: { axis: 'y', from: 40, to: 0, n: 5 } },
@@ -165,7 +181,7 @@ export const TERMINAL = {
     { id: 'office_shop', rect: [2110, 2200, 2420, 2370], floor: 'quay', light: 'dim', wallLights: false },
     { id: 'quay_e', rect: [2420, 2060, 2540, 2370], floor: 'quay', light: 'dark', wallLights: false },
     { id: 'office_front', rect: [2110, 2370, 2540, 2474], floor: 'quay', light: 'dark', wallLights: false },
-    { id: 'road', rect: [300, 2474, 2540, 2720], floor: 'road', light: 'dark', wallLights: false },
+    { id: 'road', rect: [0, 2474, 3300, 2720], floor: 'road', light: 'dark', wallLights: false }, // (D162: right across the map)
   ],
 
   walls: [
@@ -173,7 +189,8 @@ export const TERMINAL = {
     W(454, 507, 2196, 507, 'edge'), W(2256, 507, 3213, 507, 'edge'), W(454, 507, 454, 1330, 'edge'), W(3213, 507, 3213, 1330, 'edge'),
     W(2196, 480, 2196, 600, 'rail'), W(2256, 480, 2256, 600, 'rail'), // the gangway's railings
     W(2380, 1330, 2380, 1420, 'edge'), W(2380, 1500, 2380, 2060, 'edge'), W(2380, 1420, 2560, 1420, 'edge'), W(2380, 1500, 2560, 1500, 'edge'), W(2560, 1420, 2560, 1500, 'edge'),
-    W(2420, 2060, 2540, 2060, 'edge'), W(2540, 2060, 2540, 2720, 'edge'),
+    W(2420, 2060, 2540, 2060, 'edge'), W(2540, 2060, 2540, 2474, 'edge'),
+    W(2540, 2474, 4900, 2474, 'rail'), // D162: the road along the water — its guardrail (on past the map's edge, as the road)
     // the ship: its railing round the raised deck; the bridge house's foot
     W(1010, 90, 2540, 90, 'rail', [], { elev: 40 }), W(1010, 90, 1010, 480, 'rail', [], { elev: 40 }), W(1010, 480, 2540, 480, 'rail', [[2196, 2256]], { elev: 40 }),
     W(2540, 90, 2540, 480, 'edge'),
@@ -208,6 +225,7 @@ export const TERMINAL = {
     { x: 2380, y: 1460, zones: ['quay_n', 'jetty'] }, { x: 2160, y: 2200, zones: ['office_ctrl', 'office_shop'] },
     { x: 2110, y: 2420, zones: ['y5_3', 'office_front'] }, { x: 2480, y: 2370, zones: ['office_front', 'quay_e'] },
     { x: 380, y: 2474, zones: ['road', 'y0_3'] }, { x: 1925, y: 2474, zones: ['road', 'y5_3'] },
+    { x: 150, y: 2474, zones: ['lot_w', 'road'] }, // D162
   ],
 
   props: [
@@ -244,11 +262,13 @@ export const TERMINAL = {
     ...[0, 1, 2, 3].map((k) => ({ type: 'mt_pallet', x: 60, y: 1440, elev: k * 4.5 })), ...[0, 1, 2].map((k) => ({ type: 'mt_pallet', x: 96, y: 1446, elev: k * 4.5 })),
     { type: 'mt_drum_blue', x: 230, y: 2420 }, { type: 'mt_drum_red', x: 252, y: 2428 }, { type: 'mt_crate', x: 60, y: 2000 },
     { type: 'mt_truck', x: 1100, y: 2646, rot: FACE_E }, { type: 'mt_truck', x: 1720, y: 2646, rot: FACE_W }, { type: 'mt_truck', x: 2260, y: 2646, rot: FACE_E },
-    ...[640, 1080, 1520, 1960, 2400].map((x) => ({ type: 'mt_jetty_lantern', x, y: 2512 })), // (D159: the road's street lamps — D160: on its north pavement, the south one is under the houses' fronts)
+    ...[200, 640, 1080, 1520, 1960, 2400, 2840, 3200].map((x) => ({ type: 'mt_jetty_lantern', x, y: 2512 })), // (D159: the road's street lamps — D160: on its north pavement, the south one is under the houses' fronts; D162: right along it)
+    // D162: the road closed at the map's ends — safety posts across the carriageway
+    ...[24, 3276].flatMap((x) => [2540, 2568, 2596, 2624, 2652, 2680].map((y) => ({ type: 'mt_safety_post', x, y }))),
     { type: 'mt_container_red_20', x: 3080, y: 700, rot: FACE_E }, { type: 'mt_container_blue_20', x: 3080, y: 700, rot: FACE_W, elev: 78, solid: false },
     { type: 'mt_crate', x: 2990, y: 1290 }, { type: 'mt_crate', x: 3030, y: 1294 }, { type: 'mt_crate', x: 3010, y: 1292, elev: 32.4, solid: false },
     { type: 'mt_drum_striped', x: 3100, y: 1300 }, { type: 'mt_drum_blue', x: 3122, y: 1296 }, { type: 'mt_cage_empty', x: 3170, y: 1290 },
-    { type: 'mt_boat', x: 3060, y: 2020, rot: FACE_E, yaw: 0.3, solid: false }, { type: 'mt_boat', x: 2900, y: 2560, rot: FACE_N, yaw: -0.2, solid: false },
+    { type: 'mt_boat', x: 3060, y: 2020, rot: FACE_E, yaw: 0.3, solid: false }, { type: 'mt_boat', x: 2880, y: 2290, rot: FACE_E, yaw: -0.2, solid: false }, // (D162: off the road — in the water by it)
     { type: 'mt_boat', x: 260, y: 300, rot: FACE_E, yaw: -0.15, solid: false },
     // ===================== the office (L03-1, right) =====================
     // the control room: the bookcase, the window, the back door; the L-desk — two screens, the radio, the phone, the
@@ -341,9 +361,10 @@ export const TERMINAL = {
     ...[1200, 1500, 1800, 2100, 2400].map((x) => ({ type: 'mt_rust', x, y: 490.8, rot: FACE_S })), { type: 'mt_bow_lettering', x: 1120, y: 490.8, rot: FACE_S },
   ],
 
+  paint: ROAD_PAINT, // D162: the road's markings (render3d/OfficeScene.js)
   decals: [
     { t: 'marking', x: 1030, y: 1380, w: 140, d: 6 }, { t: 'hazard', x: 1030, y: 1316, w: 90, d: 22 },
-    { t: 'hazard', x: 2226, y: 610, w: 70, d: 22 }, { t: 'marking', x: 1800, y: 640, w: 1400, d: 6 }, { t: 'marking', x: 1300, y: 2440, w: 900, d: 6 }, ...ROAD_MARKS,
+    { t: 'hazard', x: 2226, y: 610, w: 70, d: 22 }, { t: 'marking', x: 1800, y: 640, w: 1400, d: 6 }, { t: 'marking', x: 1300, y: 2440, w: 900, d: 6 },
     { t: 'scuff', x: 1000, y: 2150, w: 140, r: 0.4 }, { t: 'scuff', x: 1600, y: 1000, w: 160 }, { t: 'coffee', x: 2350, y: 2135, w: 26 },
   ],
   lights: [
@@ -351,7 +372,7 @@ export const TERMINAL = {
     { x: 1030, y: 1400, kind: 'dim', sx: 1.4, sz: 1 }, { x: 1510, y: 900, kind: 'dim', sx: 0.8, sz: 0.8 }, { x: 2226, y: 560, kind: 'lamp', sx: 1.2, sz: 1.2 },
     { x: 2700, y: 540, kind: 'lamp', sx: 1.5, sz: 1 }, { x: 2470, y: 1460, kind: 'lamp', sx: 1.2, sz: 1 },
     { x: 2366, y: 2112, kind: 'screen', sx: 0.8, sz: 0.6 }, { x: 2265, y: 2412, kind: 'lamp', sx: 1, sz: 0.8 },
-    ...[640, 1080, 1520, 1960, 2400].map((x) => ({ x, y: 2560, kind: 'lamp', sx: 1.3, sz: 1.1 })), // D159: the street lamps' pools
+    ...[200, 640, 1080, 1520, 1960, 2400, 2840, 3200].map((x) => ({ x, y: 2560, kind: 'lamp', sx: 1.3, sz: 1.1 })), // D159: the street lamps' pools
   ],
 
   enemies: [
