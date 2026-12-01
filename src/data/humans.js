@@ -43,6 +43,15 @@ export const HUMAN_TYPES = {
     view: { range: 350, fov: 115, near: 80 },
     reaction: 0.55, keepRange: 220, tint: 0xffffff, flashlight: true,
   },
+  // D165 (level 5's garage): a shotgunner — closes in to fire (TODO: his own model when the user's Eastern Europe
+  // models come; the assaulter's meanwhile)
+  shotgunner: {
+    id: 'shotgunner', nameKey: 'enemy.shotgunner', model: 'assaulter', weapon: 'enemy_shotgun',
+    hp: 60, armor: 0, radius: 15, scale: 1,
+    speed: { patrol: 30, combat: 84 },
+    view: { range: 340, fov: 110, near: 80 },
+    reaction: 0.55, keepRange: 120, tint: 0xffffff, flashlight: true,
+  },
   assaulter: {
     id: 'assaulter', nameKey: 'enemy.assaulter', model: 'assaulter', weapon: 'enemy_rifle',
     hp: 70, armor: 0, radius: 15, scale: 1,

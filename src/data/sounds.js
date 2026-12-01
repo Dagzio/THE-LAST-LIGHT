@@ -204,6 +204,9 @@ WEAPON_SOUNDS.rifle = WEAPON_SOUNDS.assault_rifle;
 // D85: the silenced pistol — the pistol's own shot, higher and much quieter (a "pfft"), the same reload
 WEAPON_SOUNDS.pistol_sd = { shot: { sfx: 'pistol.shot', pitch: 0.04, vol: 0, voices: 2, rate: 1.55, gain: 0.32 }, reload: WEAPON_SOUNDS.pistol.reload };
 
+// D165: the shotgun — TODO its own CC0 shot / pump (NEW/audio); meanwhile the rifle's shot, lower and heavier
+WEAPON_SOUNDS.shotgun = { shot: { sfx: 'assault_rifle.shot', pitch: 0.04, vol: 0, voices: 2, rate: 0.68, gain: 1.15 }, reload: WEAPON_SOUNDS.assault_rifle.reload };
+
 /** Fallback for weapons without own files (user decision 2026-11-09: synthesized, as before). */
 export const DEFAULT_WEAPON_SOUNDS = {
   shot: { sfx: 'shot', pitch: 0.08, vol: 0, voices: 3 },

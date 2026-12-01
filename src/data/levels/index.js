@@ -5,8 +5,12 @@ import { OFFICE } from './office.js';
 import { TRAINING } from './training.js';
 import { FLAT } from './flat.js';
 import { TERMINAL } from './terminal.js';
+import { EE_PROTO4, EE_PROTO5 } from './eeProto.js';
 
 // D88: the training ground first (always open), then the office
 export const LEVELS = [TRAINING, OFFICE, FLAT, TERMINAL]; // D148: + Marseille levels 2–3
 
-export const getLevel = (id) => LEVELS.find((l) => l.id === id) || null;
+/** D165: grey mock-ups to play new mechanics on (never in the campaign: a cheat build opens them by ?dev=<id>). */
+export const DEV_LEVELS = [EE_PROTO4, EE_PROTO5];
+
+export const getLevel = (id) => LEVELS.find((l) => l.id === id) || DEV_LEVELS.find((l) => l.id === id) || null;

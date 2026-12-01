@@ -25,4 +25,42 @@ export const TASKS = {
     cast: 8,
     startle: 1.1,
   },
+  // D165 (Eastern Europe, levels 4–5 — LEVELS_EE_D163.md): the new sub-tasks' defaults
+  photo: {
+    hold: 3,            // [НАБЛЮДЕНИЕ] s of holding E in its zone, its targets on the screen
+    maxSuspicion: 0.5,  // …while nobody's meter is above this (and nobody fights)
+  },
+  plant: {
+    hold: 2.5,          // [САБОТАЖ] s of holding E at a charge's spot
+    blink: 1.1,         // s between the planted charge's flashes
+  },
+  timer: {
+    warnAt: 10,         // [ОТХОД ПОД ТАЙМЕР] the last s — the objective's count turns red
+  },
+  // [ШТУРМ КОМНАТЫ] the charge on the door: its fuse, then the slow motion (game time ×scale for `real` s on screen)
+  breach: {
+    hold: 2,            // s of holding E to set the charge on the door
+    fuse: 2,            // s from set to the blast
+    scale: 0.35,        // the game's speed meanwhile
+    real: 3,            // s of the screen the slow motion lasts
+    damage: 60,         // the blast's damage at the door (falls off to half at `radius`)
+    radius: 110,
+  },
+  // [СЦЕНА] the lights go out
+  blackout: {
+    duration: 5,        // s of the dark (the game goes on)
+    dark: 0.86,         // how dark the screen goes
+  },
+  // deep snow (level.snow): the hero's prints, the walkers slowed, a guard checks a fresh trail
+  snow: {
+    slow: 0.85,         // speed in deep snow (the hero and the enemies)
+    every: 24,          // units walked between two prints (a step)
+    side: 5,            // units off his line (left / right foot)
+    life: 40,           // s a print stays
+    max: 60,            // prints at most (the oldest goes)
+    look: 0.85,         // × a guard's view range: how far he notices a print
+    again: 10,          // s before the same guard follows a trail again
+    suspicion: 0.45,    // his meter as he goes to check (not a fight)
+    scan: 0.4,          // s between the guards' looks at the prints
+  },
 };

@@ -76,6 +76,9 @@ export class UIManager {
       AC.unlock();               // first real gesture unlocks audio (D53: no sound on TAP TO PLAY — user decision)
       this.game.enterMainMenu();
       Music.start();             // once, on entering the main menu; never restarted
+      // D165: a cheat build opens a mock-up straight away (index.html?dev=eeProto4)
+      const dev = CHEATS ? new URLSearchParams(location.search).get('dev') : null;
+      if (dev) this.game.startDevLevel(dev);
       const notice = SAVE_NOTICE[this.game.economy.loadStatus];
       if (notice) this.showToast(T(notice)); // damaged save: say what happened (02_SPEC §15)
     };

@@ -42,6 +42,10 @@ export class HumanAISystem {
     this.stealth = null;
     this.lightAt = null;
     this.searchUntil = -Infinity;
+    /** D165: (x, y) → the walking speed factor of the ground there (deep snow: systems/SnowTracks.js); null = 1 */
+    this.groundMult = null;
+    /** D165: the blizzard — { sight, noise, open(x, y) }: in the open air the guards see ×sight as far, hear ×noise */
+    this.weather = null;
   }
 
   /** D85: the global SEARCH level is on (a body found, a loud shot heard) — the enemies see further, faster. */
@@ -78,7 +82,7 @@ export class HumanAISystem {
     const V = e.type.view, dx = p.x - e.x, dy = p.y - e.y, d2 = dx * dx + dy * dy;
     const tracking = e.ai.mode === 'combat';
     // D149 (user): a sneaking hero (C / the touch button) is seen nearer and never felt from behind — until a fight
-    const sneak = p.stance === 'crouch' && !tracking, R = V.range * (sneak ? SNEAK.rangeMult : 1);
+    const sneak = p.stance === 'crouch' && !tracking, R = V.range * (sneak ? SNEAK.rangeMult : 1) * this._sightMult(p);
     if (d2 > R * R) return false;
     const d = Math.sqrt(d2);
     // D118: a guard busy at the files (his back to the room) does not feel the hero close behind him — he can be crept
@@ -273,7 +277,7 @@ export class HumanAISystem {
    */
   _spotRate(e, p) {
     const V = e.type.view, ai = e.ai, dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy);
-    const R = V.range * (p.stance === 'crouch' ? SNEAK.rangeMult : 1);
+    const R = V.range * (p.stance === 'crouch' ? SNEAK.rangeMult : 1) * this._sightMult(p);
     const k = clamp01((d - V.near) / Math.max(1, R - V.near));
     const half = (V.fov * Math.PI) / 360, a = Math.abs(angDiff(Math.atan2(dy, dx), e.faceAngle));
     const periph = d > V.near && a > SPOT.periphFrom * half ? SPOT.periphMult : 1;
@@ -364,8 +368,12 @@ export class HumanAISystem {
     this.events.emit('enemyShot', b.x, b.y, a, s.id, e);
   }
 
+  /** D165: the blizzard's sight factor for a target there (1 under a roof / no blizzard). */
+  _sightMult(p) { const W = this.weather; return W && W.open(p.x, p.y) ? W.sight : 1; }
+
   /** A shot / blast heard at (x, y) with this loudness (units). */
   hear(enemies, x, y, noise, time) {
+    if (this.weather && this.weather.open(x, y)) noise *= this.weather.noise; // D165: the blizzard covers it
     for (const e of enemies) {
       if (!e.alive || e.ai.mode === 'combat') continue;
       const d = Math.hypot(e.x - x, e.y - y);
@@ -527,6 +535,7 @@ export class HumanAISystem {
     } else { ai.progressAt = time; ai.progressX = e.x; ai.progressY = e.y; }
 
     const x0 = e.x, y0 = e.y;
+    if (speed > 0 && this.groundMult) speed *= this.groundMult(e.x, e.y); // D165: deep snow
     if (speed > 0) this.world.move(e, mx * speed * dt, my * speed * dt, (e.id & 1) ? 1 : -1, null, BLOCK.MOVE);
     e.vx = dt > 0 ? (e.x - x0) / dt : 0;
     e.vy = dt > 0 ? (e.y - y0) / dt : 0;
@@ -568,17 +577,20 @@ export class HumanAISystem {
     if (p.dodging) spread *= 2.5;
     else if (Math.hypot(p.vx, p.vy) > 20) spread *= T.movingTargetSpread;
     const base = Math.atan2(p.y - my, p.x - mx);
-    const a = base + (this.rng.next() - 0.5) * spread;
-    const b = this.pool.spawn();
-    b.x = b.prevX = mx; b.y = b.prevY = my;
-    b.vx = Math.cos(a) * s.projectileSpeed; b.vy = Math.sin(a) * s.projectileSpeed;
-    b.angle = a;
-    b.maxDistance = s.range * 1.1;
-    b.hitsLeft = 1;
-    b.weaponId = s.id;
-    b.stats = s;
-    b.hostile = true;
-    b.spawnedAt = time;
+    let a = base;
+    for (let k = 0, n = Math.max(1, s.pelletsPerShot | 0); k < n; k++) { // (D165: a shotgun's pellets)
+      a = base + (this.rng.next() - 0.5) * spread;
+      const b = this.pool.spawn();
+      b.x = b.prevX = mx; b.y = b.prevY = my;
+      b.vx = Math.cos(a) * s.projectileSpeed; b.vy = Math.sin(a) * s.projectileSpeed;
+      b.angle = a;
+      b.maxDistance = s.range * 1.1;
+      b.hitsLeft = 1;
+      b.weaponId = s.id;
+      b.stats = s;
+      b.hostile = true;
+      b.spawnedAt = time;
+    }
     g.ammo -= 1;
     g.lastShotAt = time;
     g.burstLeft -= 1;

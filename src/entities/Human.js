@@ -56,6 +56,7 @@ export class Human {
     this.noFade = !!spawn.noFade || !!spawn.dead;
     this.elev = spawn.elev || 0; // D148 presentation: drawn this high (the sniper on the crane's walkway)
     this.onlyBy = Array.isArray(spawn.onlyBy) ? spawn.onlyBy : null; // D161: only these weapons hurt him (the sniper's armoured cab)
+    this.protect = !!spawn.protect; // D165: a man to be kept alive (Corvin) — the hero's rounds / grenades pass him; dead → failure
     if (spawn.carries) this.carries = spawn.carries;
     if (spawn.damageMult > 0) weapon = { ...weapon, damage: weapon.damage * spawn.damageMult };
     this.gun = {

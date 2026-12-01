@@ -21,7 +21,7 @@ export class AutoAim {
 
   _valid(e, o, reach) {
     if (!e || !e.alive || e.bulletProof) return false; // D89: never at a target rounds cannot fell (training ground)
-    if (e.captured || e.capture) return false; // D148: never at the man to be taken alive (the dispatcher)
+    if (e.captured || e.capture || e.protect) return false; // (D165: nor one to be kept alive) // D148: never at the man to be taken alive (the dispatcher)
     if (e.onlyBy && !e.onlyBy.includes(this.weaponId)) return false; // D161: not at a target this gun cannot hurt
     if (this.ok && !this.ok(e)) return false;
     const d = Math.hypot(e.x - o.x, e.y - o.y) - (e.radius || 0);

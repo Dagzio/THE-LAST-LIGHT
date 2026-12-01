@@ -20,7 +20,7 @@ import { preloadIcons } from './data/icons.js';
 import { openAirMap, openAirDistance } from './core/openAir.js';
 import { initDebugOverlay } from './ui/DebugOverlay.js';
 
-const ENEMY_SHOT_SFX = { enemy_pistol: 'pistol.shot', enemy_rifle: 'assault_rifle.shot', enemy_heavy: 'assault_rifle.shot', enemy_sniper: 'assault_rifle.shot' };
+const ENEMY_SHOT_SFX = { enemy_pistol: 'pistol.shot', enemy_rifle: 'assault_rifle.shot', enemy_heavy: 'assault_rifle.shot', enemy_sniper: 'assault_rifle.shot', enemy_shotgun: 'assault_rifle.shot' }; // (D165: TODO the shotgun's own file)
 
 /** Gameplay facts → sounds. Repeated sounds get a small cosmetic pitch variation. */
 function wireCombatSounds(events, game) {

@@ -26,6 +26,16 @@ export class MissionTakedown {
   get searchNote() { return this.tasks ? this.tasks.searchNote : null; }
   objectiveProgress() { return this.tasks ? this.tasks.objectiveProgress() : null; }
   objectiveTextKey() { return this.tasks ? this.tasks.objectiveTextKey() : null; }
+  /** D165: the game's speed now (a breach's slow motion) — 1 normally. */
+  timeScale(time) { return this.tasks ? this.tasks.timeScale(time) : 1; }
+  /** D165: the blackout scene's darkness of the screen (0…1). */
+  blackoutFade() { return this.tasks ? this.tasks.blackoutFade() : 0; }
+  /** D165: the objective's count running out (red in the HUD). */
+  objectiveUrgent() { return !!this.tasks && this.tasks.objectiveUrgent(); }
+  /** D165: the hero's prints in deep snow (the renderer), or null. */
+  get snowPrints() { return this.tasks && this.tasks.snow ? this.tasks.snow.prints : null; }
+  /** D165: the photo held — its spoiled state (the HUD: "NO SHOT"). */
+  get photo() { return this.tasks ? this.tasks.photo : null; }
   holdLabel() { return this.tasks ? this.tasks.holdLabel() : null; }
   /** D159: the man to tie up / interrogate in reach (an interaction), or null. */
   personTarget() { return this.tasks ? this.tasks.personTarget() : null; }
@@ -56,7 +66,7 @@ export class MissionTakedown {
     }
     const e = this._findTakedown();
     // D159 (user: the man to be taken alive is not knocked out from behind — he is tied up: MissionTasks personTarget)
-    this.takedownTarget = e && !e.captured && !e.capture && !e.ai.aware && e.ai.mode !== 'search' && !e.ai.investigate && !(e.ai.suspicion > 0.3) ? e : null;
+    this.takedownTarget = e && !e.captured && !e.capture && !e.protect && !e.ai.aware && e.ai.mode !== 'search' && !e.ai.investigate && !(e.ai.suspicion > 0.3) ? e : null;
     if (this.takedownTarget) {
       const viaE = !run.interactTarget && input.consumePressed('interact'); // (touch: the context button; as in stealth)
       if (input.consumePressed('takedown') || viaE) this._startTakedown(this.takedownTarget, time);

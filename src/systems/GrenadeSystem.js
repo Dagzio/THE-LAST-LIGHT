@@ -141,7 +141,7 @@ export class GrenadeSystem {
     const x = g.x1, y = g.y1;
     this.blasts.push({ type: g.type, x, y, r: G.radius, at: time });
     for (const e of enemies) {
-      if (!e.alive || e.tied || (e.onlyBy && !e.onlyBy.includes(g.type))) continue; // (D161: a tied man — out of the fight; the sniper's cab — out of reach)
+      if (!e.alive || e.tied || e.protect || (e.onlyBy && !e.onlyBy.includes(g.type))) continue; // (D165: nor one to be kept alive) // (D161: a tied man — out of the fight; the sniper's cab — out of reach)
       const dx = e.x - x, dy = e.y - y, d = Math.hypot(dx, dy);
       if (d > G.radius + e.radius) continue;
       if (this.world && !this.world.clear(x, y, e.x, e.y)) continue; // walls / closed doors shield

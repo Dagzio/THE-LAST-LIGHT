@@ -116,6 +116,9 @@ export class Game {
       this.run.ai.inView = this.inViewAI || null;         // D82: enemies fire only from the screen
       if (this.run.mode && 'inView' in this.run.mode) this.run.mode.inView = this.inViewAI || null; // D85: survival spawns off screen
       this.run.update(this.input, dt, this.clock.time);
+      // D165: a breach's slow motion — the run's own game speed (the next steps shorter, smooth)
+      const ts = this.run.mode && this.run.mode.timeScale ? this.run.mode.timeScale(this.clock.time) : 1;
+      if (ts !== this._runScale) { this._runScale = ts; this.setTimeScale(ts); }
       if (this.onSimStep) this.onSimStep(this.run, this.clock.time);
     }
   }
@@ -173,6 +176,14 @@ export class Game {
   /** D128: dialogues read or skipped once never play again (the profile keeps them). */
   isDialogueSeen(id) { return this.progress.isDialogueSeen(id); }
   markDialoguesSeen(ids) { return this.progress.markDialoguesSeen(ids); }
+
+  /** D165 (CHEATS only): a grey mock-up level (data/levels/index.js DEV_LEVELS) started from the main menu. */
+  startDevLevel(id) {
+    const level = CHEATS ? getLevel(id) : null;
+    if (!level || !level.dev) return false;
+    this.openMapSelect();
+    return this._startRun(level, 'mission');
+  }
 
   /** Test cheat (CHEATS): main menu logo tap → every level opens. @returns {boolean} something changed */
   cheatUnlockAllMaps() { return CHEATS && this.progress.cheatUnlockAll() > 0; }

@@ -199,7 +199,7 @@ export class HUD {
   /** "E · OPEN" above the crate in reach (a button: tap opens it). */
   _crateLabel(run, running) {
     const c = this.cache, el = this.el.crate, r3 = this.game.renderer3d, it = run.interactTarget;
-    let on = running && !!it && !!r3 && it.def.kind !== 'search' && it.def.kind !== 'door' && it.def.kind !== 'person'; // (D159: a person has his own label)// (D141: a search spot has its own label — _stealthHud; D150: a door too)
+    let on = running && !!it && !!r3 && it.def.kind !== 'search' && it.def.kind !== 'door' && it.def.kind !== 'person' && it.def.kind !== 'photo' && it.def.kind !== 'plant'; // (D165: the photo / a charge — their own label) // (D159: a person has his own label)// (D141: a search spot has its own label — _stealthHud; D150: a door too)
     if (on) {
       r3.projectToScreen(it.def.x, it.def.y, 40, PT);
       on = !this._underHud(el, PT.x, PT.y, -1);
@@ -241,11 +241,14 @@ export class HUD {
     else if (running && it && it.def.kind === 'activate') { key = 'activate'; x = it.def.x; y = it.def.y; h = 44; } // D143: "E · START"
     else if (running && it && it.def.kind === 'door') { key = 'door'; x = it.def.x; y = it.def.y; h = (it.def.elev || 0) + 68; } // D150: "E · GO DOWN"
     else if (running && it && it.def.kind === 'person') { key = `person:${it.def.label}`; x = r3._lx(it.e); y = r3._ly(it.e); h = it.e.tied ? 46 : 66; } // D159: "E · TIE UP" / "E · INTERROGATE"
-    else if (running && it && (it.def.kind === 'search' || it.def.kind === 'inspect')) { // D141: "E · SEARCH" / "SEARCHING 60%" over the spot (D148: "E · EXAMINE")
-      const s = m.searching, ins = it.def.kind === 'inspect';
-      key = s && s.pk === it ? `${ins ? 'inspecting' : 'searching'}:${Math.floor(s.progress * 100)}` : ins ? 'inspect' : 'search'; x = it.def.x; y = it.def.y; h = (it.def.h || 48) + 10;
-    } else if (running && m.searchNote && run.lastTime < m.searchNote.until) { // …and what it gave: empty / found
-      key = m.searchNote.found ? 'note:found' : 'note:empty'; x = m.searchNote.x; y = m.searchNote.y; h = 58;
+    else if (running && it && it.def.kind === 'photo') { // D165: "E · PHOTO" over the hero / "FOCUSING 40%" / "NO SHOT"
+      const s = m.searching;
+      key = s && s.pk === it ? (s.blocked ? 'photo:no' : `photo:${Math.floor(s.progress * 100)}`) : 'photo'; x = run.player.x; y = run.player.y; h = 78;
+    } else if (running && it && (it.def.kind === 'search' || it.def.kind === 'inspect' || it.def.kind === 'plant')) { // D141: "E · SEARCH" / "SEARCHING 60%" over the spot (D148: "E · EXAMINE"; D165: "E · PLANT CHARGE")
+      const s = m.searching, ins = it.def.kind === 'inspect' ? 'inspect' : it.def.kind === 'plant' ? 'plant' : null;
+      key = s && s.pk === it ? `${ins ? `${ins}ing` : 'searching'}:${Math.floor(s.progress * 100)}` : ins || 'search'; x = it.def.x; y = it.def.y; h = (it.def.h || 48) + 10;
+    } else if (running && m.searchNote && run.lastTime < m.searchNote.until) { // …and what it gave: empty / found (D165: the photo taken)
+      key = m.searchNote.text ? `note:text:${m.searchNote.text}` : m.searchNote.found ? 'note:found' : 'note:empty'; x = m.searchNote.x; y = m.searchNote.y; h = 58;
     }
     if (key !== c.ctxKey) {
       c.ctxKey = key;
@@ -253,10 +256,16 @@ export class HUD {
       el.ctx.classList.toggle('near', !!key);
       el.ctx.classList.toggle('takedown', key === 'takedown' || key === 'capture');
       el.ctx.classList.toggle('note', key.startsWith('note:'));
-      el.ctx.classList.toggle('found', key === 'note:found');
+      el.ctx.classList.toggle('found', key === 'note:found' || key.startsWith('note:text:'));
       if (key === 'takedown') { el.ctxKey.textContent = 'F'; el.ctxText.textContent = T('hud.takedown'); }
       else if (key === 'capture') { el.ctxKey.textContent = 'F'; el.ctxText.textContent = T('hud.capture'); } // D148
       else if (key === 'inspect') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.inspect'); }
+      else if (key === 'plant') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.plant'); } // D165
+      else if (key.startsWith('planting:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.planting', { p: key.slice(9) }); }
+      else if (key === 'photo') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.photo'); }
+      else if (key === 'photo:no') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.photoNoShot'); }
+      else if (key.startsWith('photo:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.photographing', { p: key.slice(6) }); }
+      else if (key.startsWith('note:text:')) { el.ctxKey.textContent = ''; el.ctxText.textContent = T(key.slice(10)); }
       else if (key.startsWith('inspecting:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.inspecting', { p: key.slice(11) }); }
       else if (key === 'search') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.search'); }
       else if (key === 'activate') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T((it && it.def.label) || 'hud.activate'); } // (D146: the alarm panel's own words)
@@ -450,7 +459,7 @@ export class HUD {
     if (mag !== c.mag) { c.mag = mag; el.mag.textContent = String(mag); }
     // D85: the first slot is the mode's pistol; D88: three slots (pistol, SMG, M4A1) — the M4A1 slot only once seen
     // D148: a fourth slot — the sniper rifle, once carried
-    const slotIds = [run.slotWeapon(0) || HERO_WEAPONS[0], HERO_WEAPONS[1], HERO_WEAPONS[2], HERO_WEAPONS[3]].filter((id, i) => i < 2 || run.inventory.includes(id));
+    const slotIds = [run.slotWeapon(0) || HERO_WEAPONS[0], HERO_WEAPONS[1], HERO_WEAPONS[2], HERO_WEAPONS[3], HERO_WEAPONS[4]].filter((id, i) => i < 2 || run.inventory.includes(id)); // (D165: 5 the shotgun)
     const slotN = (id) => Math.max(0, HERO_WEAPONS.indexOf(id)) + 1; // (the key of its slot: 1 the pistols … 4 the sniper rifle)
     const slots = slotIds.map((id) => (run.inventory.includes(id) ? (id === w.weaponId ? `[${slotN(id)}]` : String(slotN(id))) : '')).join(' ') + `|${this._tutSlot || 0}`;
     if (slots !== c.slots) {
@@ -511,6 +520,8 @@ export class HUD {
     } else if (run.modeId !== 'survival') {
       // D141: a hold shows its per cent in the text ("… (45%)") — rewritten only when it changes
       const pr = run.mode && run.mode.objectiveProgress ? run.mode.objectiveProgress() : null;
+      const urgent = !!(run.mode && run.mode.objectiveUrgent && run.mode.objectiveUrgent()); // D165: the time running out
+      if (urgent !== c.objUrgent) { c.objUrgent = urgent; el.objective.classList.toggle('urgent', urgent); }
       const tk = (run.mode && run.mode.objectiveTextKey && run.mode.objectiveTextKey()) || objKey; // D143: "start the download" first
       const fullKey = `${tk}|${pr}`;
       if (fullKey !== c.objKey || run.objectiveIndex !== c.objIdx) {

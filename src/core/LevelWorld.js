@@ -134,6 +134,7 @@ export class LevelWorld {
   updateDoors(bodies, time, dt) {
     for (const d of this.doors) {
       const D = d.def;
+      if (d.forced) d.nearAt = time; // D165: blown open (a breach) — it stays open
       if (!d.locked) {
         const reach = DOOR.openDist + D.width / 2;
         for (let i = 0; i < bodies.length; i++) {

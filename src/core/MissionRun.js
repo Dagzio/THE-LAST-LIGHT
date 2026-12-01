@@ -397,7 +397,7 @@ export class MissionRun {
       if (pk.def.kind === 'crate') {
         if (pk.def.for && !this.inventory.includes(pk.def.for)) continue; // D161: a box for a gun not carried yet waits
         if (pk.openedAt < 0 && d <= INTERACT.radius + p.radius && d < bestD) { best = pk; bestD = d; }
-      } else if (pk.def.kind === 'terminal' || pk.def.kind === 'search' || pk.def.kind === 'activate' || pk.def.kind === 'inspect' || pk.def.kind === 'door') { // (D148: a scene's spot; D150: a stairs door)
+      } else if (pk.def.kind === 'terminal' || pk.def.kind === 'search' || pk.def.kind === 'activate' || pk.def.kind === 'inspect' || pk.def.kind === 'plant' || pk.def.kind === 'door') { // (D148: a scene's spot; D150: a stairs door; D165: a charge's spot)
         // D85 stealth: the copy is held at the terminal (the stealth director advances it) — not a walk-over pickup;
         // D141: a search spot is held the same way, a computer to start is pressed (MissionTasks). D143 (user: searched
         // through a wall): those only from their own room
@@ -694,8 +694,8 @@ export class MissionRun {
 
     if (input.consumePressed('switchWeapon')) this.switchWeapon();
     if (input.consumePressed('switchWeaponPrev')) this.switchWeapon(null, -1);
-    // D88: 1 / 2 / 3 — the pistol / SMG / M4A1 slots (a slot not carried does nothing)
-    for (let n = 0; n < 4; n++) if (input.consumePressed(`weapon${n + 1}`)) { const id = this.slotWeapon(n); if (id) this.switchWeapon(id); }
+    // D88: 1 / 2 / 3 — the pistol / SMG / M4A1 slots (a slot not carried does nothing); D148: 4 the sniper; D165: 5 the shotgun
+    for (let n = 0; n < 5; n++) if (input.consumePressed(`weapon${n + 1}`)) { const id = this.slotWeapon(n); if (id) this.switchWeapon(id); }
     if (input.consumePressed('interact')) this.interact(time);
 
     // D93 (user): the mobile version no longer fires by itself — the aim locks onto the nearest target in reach (aim

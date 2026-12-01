@@ -46,6 +46,14 @@ export const WEAPONS = {
     projectileSpeed: 2400, spreadAngle: 0.3, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
     noise: 900, reserve: 15, reserveMax: 20,
   },
+  // D165 (user-approved roster, LEVELS_EE_D163.md: level 5's garage): the pump shotgun — 7 pellets in a 10° cone, short
+  // (260): close up all of them hit (≈ 63 — a man down), further fewer; its own shells (the shotgunners drop them)
+  shotgun: {
+    id: 'shotgun', nameKey: 'weapon.shotgun', gun: 'rifle', ammo: 'shells',
+    damage: 9, fireInterval: 0.85, magazineSize: 6, reloadDuration: 2.4, range: 260,
+    projectileSpeed: 950, spreadAngle: 10, pelletsPerShot: 7, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
+    noise: 700, reserve: 12, reserveMax: 30,
+  },
   // --- enemies (shoot at the hero; damage per bullet)
   enemy_pistol: {
     id: 'enemy_pistol', gun: 'pistol', hostile: true, drops: 'pistol',
@@ -62,6 +70,12 @@ export const WEAPONS = {
     damage: 4.5, fireInterval: 0.1, burst: 5, magazineSize: 40, reloadDuration: 2.4, range: 560,
     projectileSpeed: 720, spreadAngle: 9, pelletsPerShot: 1, critChance: 0, critMultiplier: 1, penetrationCount: 0,
   },
+  // D165: the garage's shotgunners (level 5) — 6 pellets, close
+  enemy_shotgun: {
+    id: 'enemy_shotgun', gun: 'rifle', hostile: true, drops: 'shells',
+    damage: 2.6, fireInterval: 1.15, burst: 1, magazineSize: 6, reloadDuration: 2.6, range: 260,
+    projectileSpeed: 700, spreadAngle: 12, pelletsPerShot: 6, critChance: 0, critMultiplier: 1, penetrationCount: 0,
+  },
   // D148: the crane sniper (level 3) — after his laser has held on the hero (data/humans.js sniper); fast, hard, rare
   enemy_sniper: {
     id: 'enemy_sniper', gun: 'rifle', hostile: true, drops: null,
@@ -71,13 +85,13 @@ export const WEAPONS = {
 };
 
 /** Weapons the hero can carry, in slot order (1, 2, 3, 4); slot 1 holds whichever pistol the mode gives (D85). */
-export const HERO_WEAPONS = ['pistol', 'smg', 'rifle', 'sniper'];
+export const HERO_WEAPONS = ['pistol', 'smg', 'rifle', 'sniper', 'shotgun']; // (D165: slot 5 — the shotgun)
 
 /**
  * D88 (user request): rounds on a dead enemy, by the class of his gun (`drops`): pistol rounds 5–12, rifle rounds
  * 10–15 (the SMG and the M4A1 take them). Taken by walking over the body — into the carried gun of that class (the one
  * in the hands first), up to its reserveMax; what does not fit stays on the body.
  */
-export const AMMO_DROPS = { pistol: [5, 12], rifle: [10, 15] };
+export const AMMO_DROPS = { pistol: [5, 12], rifle: [10, 15], shells: [2, 5] }; // (D165: shells — the shotgun's)
 
 export const getWeapon = (id) => WEAPONS[id] || null;

@@ -1623,6 +1623,8 @@ body.paused .act-grenade.armed, body.paused .grenade-neon.armed { animation-play
 .hud-obj-kicker { font-size: calc(12px * var(--fs)); letter-spacing: 0.18em; color: #ffcf3a; }
 .hud-obj-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: calc(19px * var(--fs)); letter-spacing: 0.05em; color: #fff; }
 .hud-objective.pop { animation: objPop 0.6s ease-out; }
+/* D165: an objective against the clock — its last seconds in red */
+.hud-objective.urgent #hudObjText { color: #ff5a4a; }
 @keyframes objPop { 0% { transform: scale(1.12); filter: brightness(1.7); } 100% { transform: none; filter: none; } }
 body.map-over .hud-objective { display: none; }
 /* the phone-call card: same paper card as the old intro cards, a phone icon */

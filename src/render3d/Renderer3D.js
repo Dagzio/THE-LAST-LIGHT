@@ -519,6 +519,19 @@ export class Renderer3D {
     this.pools.frustumCulled = false;
     this.pools.renderOrder = 2;
     this.pools.count = 0;
+    // D165: the hero's prints in deep snow (MissionTasks → SnowTracks) — a boot's sole each, dark while fresh, filling
+    // in (lighter) as they age; one instanced mesh
+    const sole = iconTexture((g) => {
+      g.fillStyle = '#fff';
+      g.beginPath(); g.ellipse(32, 22, 11, 17, 0, 0, Math.PI * 2); g.fill(); // the toe / the ball of the foot (the image's top: forward)
+      g.beginPath(); g.ellipse(32, 50, 9, 10, 0, 0, Math.PI * 2); g.fill(); // the heel
+    });
+    this.prints = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ map: sole, transparent: true, depthWrite: false, opacity: 0.85 }), TASKS.snow.max); // (lit: darker than the snow round them, as dents are)
+    this.prints.frustumCulled = false;
+    this.prints.renderOrder = 1;
+    this.prints.count = 0;
+    this.prints.setColorAt(0, new THREE.Color(1, 1, 1)); // (makes its instance colour buffer)
+    this.scene.add(this.prints);
     // blob shadows (Low preset: no shadow map)
     this.blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), m.blob, MAX_BARS + 1);
     this.blobs.frustumCulled = false;
@@ -562,13 +575,30 @@ export class Renderer3D {
       root.position.set(def.x, def.elev || 0, def.y); // (D148: on the watch platform)
       let lid = null, spin = null;
       let dot = null;
-      if (def.hidden) { /* D88: the training ground's chests — the prop is drawn already */ } else if (def.kind === 'search' || def.kind === 'inspect') { // (D148: a scene's spot too)
+      let charge = null;
+      if (def.hidden) { /* D88: the training ground's chests — the prop is drawn already */ } else if (def.kind === 'search' || def.kind === 'inspect' || def.kind === 'plant') { // (D148: a scene's spot too; D165: a charge's)
         // D141: a place to search — the white dot over it (the furniture is the level's prop)
         dot = new THREE.Group();
         dot.add(new THREE.Mesh(this._dotGeo || (this._dotGeo = new THREE.SphereGeometry(3.2, 12, 8)), this._dotMat || (this._dotMat = new THREE.MeshBasicMaterial({ color: 0xffffff }))));
         dot.add(new THREE.Mesh(this._haloGeo || (this._haloGeo = new THREE.SphereGeometry(6, 12, 8)), this._haloMat || (this._haloMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false }))));
         dot.position.y = def.h || 48;
         root.add(dot);
+        if (def.kind === 'plant') { // D165: the charge once planted — a dark brick, its red light blinking
+          charge = new THREE.Group();
+          charge.add(new THREE.Mesh(new THREE.BoxGeometry(12, 6, 8).translate(0, 3, 0), dark));
+          charge.add(new THREE.Mesh(new THREE.BoxGeometry(6, 1.2, 4).translate(-1.5, 6.6, 0), olive));
+          const blink = new THREE.Mesh(this._dotGeo, new THREE.MeshBasicMaterial({ color: 0xff2a1a }));
+          blink.scale.setScalar(0.55);
+          blink.position.set(3.5, 7.4, 0);
+          const glow = new THREE.Mesh(this._haloGeo, new THREE.MeshBasicMaterial({ color: 0xff3a22, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+          glow.scale.setScalar(1.4);
+          glow.position.copy(blink.position);
+          charge.add(blink, glow);
+          charge.position.y = def.ch || 0; // (its height on the wagon's side)
+          charge.userData.blink = [blink, glow];
+          charge.visible = false;
+          root.add(charge);
+        }
       } else if (def.kind === 'crate') {
         const body = new THREE.Mesh(new THREE.BoxGeometry(40, 12, 20).translate(0, 6, 0), olive);
         const band = new THREE.Mesh(new THREE.BoxGeometry(41, 2, 21).translate(0, 8, 0), stripe);
@@ -629,10 +659,34 @@ export class Renderer3D {
       }
       root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       g.add(root);
-      return { def, root, lid, spin, dot };
+      return { def, root, lid, spin, dot, charge };
     });
     this.pickupGroup = g;
     this.scene.add(g);
+  }
+
+  /** D165: the prints in the snow — along his way (each turned to where he went), lighter as they fill in. */
+  _syncPrints(run, time) {
+    const list = run.mode && run.mode.snowPrints, im = this.prints;
+    if (!list || !list.length) { im.count = 0; return; }
+    const life = TASKS.snow.life, c = this._printCol || (this._printCol = new THREE.Color()), q = this._printQ || (this._printQ = new THREE.Quaternion());
+    const UP = this._up || (this._up = new THREE.Vector3(0, 1, 0));
+    let n = 0;
+    for (const pr of list) {
+      if (n >= im.instanceMatrix.count) break;
+      const k = Math.min(1, Math.max(0, (time - pr.t) / life));
+      q.setFromAxisAngle(UP, Math.atan2(-Math.cos(pr.a), -Math.sin(pr.a)));
+      Q.multiplyQuaternions(q, FLAT_X);
+      P.set(pr.x, this._elevAt(run, pr.x, pr.y) + 0.42, pr.y); S.set(7.5, 14, 1);
+      M.compose(P, Q, S);
+      im.setMatrixAt(n, M);
+      c.setRGB(0.42 + 0.48 * k, 0.47 + 0.45 * k, 0.58 + 0.38 * k);
+      im.setColorAt(n, c);
+      n++;
+    }
+    im.count = n;
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
   }
 
   _syncPickups(run, time) {
@@ -643,6 +697,15 @@ export class Renderer3D {
         const p = run.player, d = Math.hypot(p.x - v.def.x, p.y - v.def.y);
         v.root.visible = !st.taken && !run.over && d <= TASKS.search.dotRange;
         if (v.root.visible) { const k = 1 + 0.18 * Math.sin(time * 4 + i) + (d < 70 ? 0.25 : 0); v.dot.scale.setScalar(k); v.dot.position.y = (v.def.h || 48) + Math.sin(time * 2.4 + i) * 1.5; }
+      }
+      if (v.charge) { // D165: planted — the charge stays, its light flashing
+        v.charge.visible = !!st.planted;
+        v.dot.visible = !st.planted;
+        if (st.planted) {
+          v.root.visible = true;
+          const on = ((time - (st.plantedAt || 0)) % TASKS.plant.blink) < 0.16;
+          for (const b of v.charge.userData.blink) b.visible = on;
+        }
       }
       if (v.lid) {
         const k = st.openedAt >= 0 ? Math.min(1, (time - st.openedAt) / 0.35) : 0;
@@ -661,7 +724,7 @@ export class Renderer3D {
       }
     }
     const it = run.interactTarget;
-    const ring = !!it && it.def.kind !== 'door'; // (D150: a stairs door has its gold frame instead)
+    const ring = !!it && it.def.kind !== 'door' && it.def.kind !== 'photo'; // (D150: a stairs door has its gold frame instead; D165: the photo is the hero's own spot)
     this.reachRing.visible = ring;
     if (ring) { this._flat(this.reachRing, it.def.x, it.def.y, (it.def.hidden ? 44 : 30) + Math.sin(time * 6) * 2, 1.2, 0.85); } // D88: round the chest prop
     // D90: the lesson's objects lit up (training ground) — instead of the area marker
@@ -814,6 +877,7 @@ export class Renderer3D {
     // D88: a level may bring its own light (the training ground is outdoors by day); else the night office
     const Lt = { ...LIGHTING, ...(level.lighting || {}) };
     this.hemi.intensity = Lt.hemi; this.sun.intensity = Lt.key; this.renderer.toneMappingExposure = Lt.exposure;
+    this.levelExposure = Lt.exposure; // D165: the blackout scene dims it (the HUD stays lit)
     this.hemi.color.set(Lt.sky ?? 0xc9d6ec); this.hemi.groundColor.set(Lt.ground ?? 0x2b2722); this.sun.color.set(Lt.sun ?? 0xffe6c8);
     this.scene.background.set(Lt.background ?? 0x07090d);
     this.office = buildOfficeScene(level, { aniso: pr.aniso, shadows: true });
@@ -1272,6 +1336,7 @@ export class Renderer3D {
     if (p.alive) this.heroRing.position.set(hx, this._elevAt(run, hx, hy) + 0.7, hy);
     this.pools.count = pools;
     this.blobs.count = blobs;
+    this._syncPrints(run, time); // D165
     this.ammoMarks.count = mags;
     this.ammoMarks.instanceMatrix.needsUpdate = true;
     for (const im of [this.hpBack, this.hpFill, this.iconAlert, this.iconCombat, this.pools, this.blobs]) im.instanceMatrix.needsUpdate = true;
@@ -1279,7 +1344,10 @@ export class Renderer3D {
     // D148: the cleaners' torches, the searchlights, the crane sniper's laser
     const fxAt = this._fxAt || (this._fxAt = { x: 0, y: 0 });
     this.fx.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, (x, y) => this._onScreen(x, y, 120), (x, y) => this._elevAt(run, x, y), FACE_CAM, { x: hx, y: hy }, this.rig, this.camera); // (D151: the helicopter in the view's corner)
-    if (this.rain) this.rain.sync(time, this.rig.x, this.rig.y); // D151
+    if (this.rain) this.rain.sync(time, this.rig.x, this.rig.y, this.camera.projectionMatrix.elements[5] * this.renderer.domElement.height * 0.5); // D151 (D165: the flakes' px scale)
+    // D165: the blackout scene — the level's light goes out (the picture's exposure), the HUD stays as it is
+    const bo = run.mode && run.mode.blackoutFade ? run.mode.blackoutFade() : 0;
+    if (this.levelExposure) this.renderer.toneMappingExposure = this.levelExposure * (1 - bo);
 
     // ---- level: doors, pickups, objective
     this.office.update(run);

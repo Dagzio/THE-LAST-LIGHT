@@ -26,6 +26,26 @@
 //                    come in `waves` from `spawnPoints` heading for `guard` (a rect); one who stays in it `reachFor` s
 //                    → failure 'crew'. Then `gives`.
 //   level.searchlights — systems/Searchlights.js (the helicopter on the roofs, the towers of the terminal).
+// D165 (Eastern Europe, levels 4–5 — LEVELS_EE_D163.md):
+//   `noAlarm` (any objective) — [СТЕЛС!] mandatory stealth: the level's alarm raised while it is on → failure
+//                    'alarmRaised' (the retry: from its start — its restart point).
+//   `timer` (any objective) — s to complete it from its start; run out → its `blast` points go off (the FX), failure
+//                    `timerFail` ('timeout'); the count is its progress. `alarm: true` — the level's alarm rings at its start.
+//   type 'photo'   — [НАБЛЮДЕНИЕ] hold E in its `zone` (rect) `hold` s while every one of its `targets` is on the
+//                    screen (a point [x, y], { tag } — an enemy, { actor } — a level actor's id) and nobody's meter is
+//                    above TASKS.photo.maxSuspicion (nobody fights); broken — it starts over. Then `gives` / `done`.
+//   type 'plant'   — [САБОТАЖ] every spot of the task (pickups of kind 'plant', dormant until it) held E (TASKS.plant):
+//                    a charge left blinking on it; all of them → `done`.
+//   level.snow     — deep snow: prints, slower walkers, guards checking a trail (systems/SnowTracks.js).
+//   type 'breach'  — [ШТУРМ КОМНАТЫ] its charge (a 'plant' pickup of the task) set on the `door` (E, TASKS.breach.hold),
+//                    the fuse, the blast (the door blown open for good, its lock's fact given, hurt round it), then the
+//                    slow motion (TASKS.breach: the game ×scale for `real` s of the screen). Then `done`.
+//   `protect` (an enemy's spawn) — a man to be kept alive: the hero's rounds / grenades pass him, a takedown never
+//                    takes him; dead all the same → failure 'protectedKilled'.
+//   type 'blackout' — [СЦЕНА] the lights go out `duration` s (the game goes on); then the men tagged `kill` lie dead
+//                    (the scene's murder — no one's kill) and `done`.
+//   type 'search' with `items` > 1 — that many items hidden in its spots (different ones); all found → `gives`.
+//   level.blizzard — { sight, noise }: in the open air the guards see ×sight as far and hear ×noise (HumanAISystem).
 // Restart points (D141/D143, user: at the key moments, with exactly what was carried then): every objective's start
 // and the computer started — a death restarts from the last one: the guns, rounds and grenades of that moment, the
 // facts, who is down, what is open. Pure simulation, game clock only; balance numbers in data/tasks.js / the level.
@@ -33,6 +53,8 @@ import { TASKS } from '../data/tasks.js';
 import { INTERACT } from '../data/player.js';
 import { SeededRandom } from '../core/SeededRandom.js';
 import { Searchlights } from './Searchlights.js';
+import { SnowTracks } from './SnowTracks.js';
+import { openAirMap, openAirDistance } from '../core/openAir.js';
 
 const inRect = (r, x, y) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
 
@@ -49,7 +71,12 @@ export class MissionTasks {
     for (const o of run.level.objectives) {
       if (o.type !== 'search') continue;
       const spots = run.level.pickups.filter((p) => p.kind === 'search' && p.task === o.id);
-      if (spots.length) this.hidden[o.id] = spots[Math.floor(this.rng.next() * spots.length) % spots.length].id;
+      if (!spots.length) continue;
+      const n = Math.min(o.items || 1, spots.length); // (D165: several items — different spots)
+      if (n <= 1) { this.hidden[o.id] = spots[Math.floor(this.rng.next() * spots.length) % spots.length].id; continue; }
+      const pool = spots.map((q) => q.id), pick = [];
+      while (pick.length < n) pick.push(pool.splice(Math.floor(this.rng.next() * pool.length) % pool.length, 1)[0]);
+      this.hidden[o.id] = pick;
     }
     this.searching = null;      // { pk, t0, progress }
     this.searchNote = null;     // { x, y, found, until } the last search's result over its spot
@@ -74,9 +101,25 @@ export class MissionTasks {
     this.waveIdx = 0;
     this.atGuard = new Map();    // enemy → s he has stood at the guarded spot
     this.lights = run.level.searchlights ? new Searchlights(run, this) : null;
+    // D165: deep snow (its prints, the walkers slowed); a photo held; the charges planted; an objective's time limit
+    this.snow = run.level.snow ? new SnowTracks(run) : null;
+    if (this.snow) { const g = (x, y) => this.snow.speedAt(x, y); run.ai.groundMult = g; run.controller.groundMult = g; }
+    this.photo = null;           // { pk, t0, progress, blocked }
+    this.planted = new Set();    // the charges' spots planted (pickup ids)
+    this.timerEnd = Infinity;
+    this.fuseAt = Infinity;       // a breach's blast
+    this.slowFrom = -Infinity;    // the slow motion's start (game time)
+    this.blackoutAt = -Infinity;  // the blackout's start; its end — the scene
+    this.blackoutDone = true;
+    // D165: the blizzard over the open air (the guards' sight / hearing there)
+    if (run.level.blizzard) {
+      const air = openAirMap(run.level, true), B = run.level.blizzard;
+      run.ai.weather = { sight: B.sight ?? 0.8, noise: B.noise ?? 0.5, open: (x, y) => openAirDistance(air, x, y) === 0 };
+    }
     this._unsubs = [
       run.events.on('escaped', (e) => { if (e && e.capture && !run.over) run._setDefeat('escaped'); }),
       run.events.on('kill', (e) => { if (e && e.capture && !e.captured && !run.over) run._setDefeat('targetKilled'); }),
+      run.events.on('kill', (e) => { if (e && e.protect && !run.over) run._setDefeat('protectedKilled'); }), // D165
     ];
   }
 
@@ -85,7 +128,7 @@ export class MissionTasks {
   /** The alarm's rules apply now (the level has one, the objective is one it covers). */
   _alarmWatch() {
     const A = this.run.level.alarm, o = this.objective;
-    return !!A && !!o && A.during.includes(o.id);
+    return !!A && !!o && (A.during.includes(o.id) || !!o.noAlarm); // (D165: a mandatory-stealth one is watched too)
   }
 
   _alarmUpdate(time) {
@@ -130,6 +173,8 @@ export class MissionTasks {
     run.stats.alarm = true;
     this.nextAlarmAt = time + A.first;
     run.events.emit('alarm');
+    // D165: [СТЕЛС!] raised during a mandatory-stealth objective — it failed (the retry: from its start)
+    if (this.objective && this.objective.noAlarm) { run._setDefeat('alarmRaised'); return; }
     if (A.dialogue) run.events.emit('dialogue', A.dialogue);
     // D148: a man to be taken alive runs for his way out
     for (const e of run.enemies) if (e.alive && e.capture && !e.captured) run.ai.flee(e, time);
@@ -172,17 +217,50 @@ export class MissionTasks {
   _tagged(tag) { return this.run.enemies.filter((e) => e.alive && e.tag === tag); }
   /** D148: the scene's spots of an 'inspect' objective. */
   _spots(o) { return this.run.pickups.filter((pk) => pk.def.kind === 'inspect' && pk.def.task === o.id); }
+  /** D165: the charges' spots of a 'plant' objective. */
+  _plants(o) { return this.run.pickups.filter((pk) => pk.def.kind === 'plant' && pk.def.task === o.id); }
 
   /** The HUD's progress of the current objective (a hold: its per cent, once started; D148: left / seen / %), or null. */
   objectiveProgress() {
     const o = this.objective;
     if (!o) return null;
+    if (o.timer > 0 && Number.isFinite(this.timerEnd)) return Math.max(0, Math.ceil(this.timerEnd - this.run.lastTime)); // D165: the s left
+    if (o.type === 'plant') { const s = this._plants(o); return `${s.filter((pk) => pk.planted).length}/${s.length}`; } // D165
+    if (o.type === 'search' && Array.isArray(this.hidden[o.id])) return `${this._foundOf(o.id)}/${this.hidden[o.id].length}`; // D165
     if (o.type === 'clear') return this._tagged(o.tag).length + this.pending.filter((q) => q.s.tag === o.tag).length;
     if (o.type === 'inspect') { const s = this._spots(o); return `${s.filter((pk) => pk.taken).length}/${s.length}`; }
     if (o.type === 'defend') return Math.min(100, Math.floor((this.defendTime / o.duration) * 100));
     if (o.type === 'capture') { const t = this._captureTarget(o); return t && t.ai.mode === 'cast' ? Math.max(0, Math.ceil(t.ai.castUntil - this.run.lastTime)) : null; } // D150
     if (o.type !== 'hold' || !this.activated) return null;
     return Math.min(100, Math.floor((this.holdProgress / o.duration) * 100));
+  }
+
+  /** D165: how many of a search's items are found (their spots searched). */
+  _foundOf(task) {
+    const h = this.hidden[task];
+    return Array.isArray(h) ? h.filter((id) => { const pk = this.run.pickups.find((q) => q.def.id === id); return pk && pk.taken; }).length : 0;
+  }
+
+  /** D165: the game's speed now — a breach's slow motion (game time ×scale for `real` s of the screen), else 1. */
+  timeScale(time) {
+    const B = TASKS.breach;
+    return time >= this.slowFrom && time < this.slowFrom + B.real * B.scale ? B.scale : 1;
+  }
+
+  /** D165: the blackout's darkness of the screen — a flicker as it goes, the dark, the lights back at its end. */
+  blackoutFade() {
+    if (this.blackoutDone) return 0;
+    const o = this.objective, D = (o && o.duration) || TASKS.blackout.duration, dark = TASKS.blackout.dark;
+    const k = this.run.lastTime - this.blackoutAt;
+    if (k < 0) return 0;
+    if (k < 0.55) return [dark, 0.15, dark, 0.3, dark][Math.min(4, Math.floor(k / 0.11))];
+    return k < D - 0.35 ? dark : dark * Math.max(0, (D - k) / 0.35);
+  }
+
+  /** D165: the objective's count is urgent (its time running out) — the HUD shows it red. */
+  objectiveUrgent() {
+    const o = this.objective;
+    return !!o && o.timer > 0 && Number.isFinite(this.timerEnd) && this.timerEnd - this.run.lastTime <= TASKS.timer.warnAt;
   }
 
   /** The objective's text now (a hold not started yet has its own: "start the download"). */
@@ -213,6 +291,7 @@ export class MissionTasks {
    */
   personTarget() {
     const run = this.run, o = this.objective, p = run.player;
+    if (o && o.type === 'photo' && !run.over && p.alive) return this._photoTarget(o); // D165
     if (!o || run.over || !p.alive || (o.type !== 'capture' && o.type !== 'interrogate')) return null;
     const t = run.enemies.find((e) => e.capture && e.tag === o.tag && e.alive && (o.type === 'capture' ? !e.captured : e.captured));
     const d = t ? Math.hypot(t.x - p.x, t.y - p.y) : Infinity;
@@ -221,6 +300,51 @@ export class MissionTasks {
     const P = this._person || (this._person = { def: { id: 'person', kind: 'person', x: 0, y: 0, label: '' }, taken: false, openedAt: -1 });
     P.def.x = t.x; P.def.y = t.y; P.def.label = o.type === 'capture' ? 'hud.tie' : 'hud.interrogate'; P.e = t; P.o = o;
     return P;
+  }
+
+  /** D165: the photo's interaction — in its zone (the hero's own spot: "E · PHOTO"), or null. */
+  _photoTarget(o) {
+    const p = this.run.player;
+    if (!inRect(o.zone, p.x, p.y)) { this.photo = null; return null; }
+    const P = this._photoPk || (this._photoPk = { def: { id: 'photo', kind: 'photo', x: 0, y: 0, label: 'hud.photo' }, taken: false, openedAt: -1 });
+    P.def.x = p.x; P.def.y = p.y; P.o = o;
+    return P;
+  }
+
+  /** D165: a target of a photo now → { x, y } or null (gone). */
+  _targetPoint(t) {
+    if (Array.isArray(t)) return { x: t[0], y: t[1] };
+    if (t.tag) return this.run.enemies.find((e) => e.alive && e.tag === t.tag) || null;
+    if (t.actor) return (this.run.level.actors || []).find((a) => a.id === t.actor) || null;
+    return null;
+  }
+
+  /** D165: the photo can be taken now — every target on the screen, nobody suspicious (nor fighting). */
+  photoReady(o) {
+    const run = this.run, inView = run.ai.inView;
+    for (const t of o.targets || []) { const q = this._targetPoint(t); if (!q || (inView && !inView(q.x, q.y))) return false; }
+    for (const e of run.enemies) if (e.alive && !e.harmless && (e.ai.mode === 'combat' || (e.ai.suspicion || 0) > TASKS.photo.maxSuspicion)) return false;
+    return true;
+  }
+
+  /** D165: holding E for the photo — moved, hit or the shot spoiled: it starts over. */
+  _photoHold(pk, input, dt, time) {
+    const run = this.run, p = run.player, o = pk.o;
+    if (!input.isDown('interact')) { this.photo = null; this.searching = null; return; }
+    input.consumePressed('interact');
+    if (!this.photo || this.photo.pk !== pk) this.photo = { pk, t0: time, progress: 0, blocked: false };
+    const s = this.photo;
+    this.searching = s; // (the HUD's per cent)
+    const ready = this.photoReady(o);
+    if (!ready || Math.hypot(p.vx, p.vy) > TASKS.search.stillBelow || p.lastHitAt > s.t0) { s.t0 = time; s.progress = 0; s.blocked = !ready; return; }
+    s.blocked = false;
+    s.progress = Math.min(1, s.progress + dt / (o.hold || TASKS.photo.hold));
+    if (s.progress < 1) return;
+    this.photo = null; this.searching = null;
+    this.searchNote = { x: p.x, y: p.y, found: true, text: 'hud.photoTaken', until: time + TASKS.search.resultFor };
+    run.events.emit('photo', o.id);
+    if (o.gives) run.give(o.gives, time);
+    if (o.done) run.has[o.done] = true;
   }
 
   /** Before the hero moves: holding E at a search spot; E at the hold's computer. */
@@ -237,13 +361,15 @@ export class MissionTasks {
       if (o.done) run.has[o.done] = true;
       return;
     }
+    if (pk.def.kind === 'photo') { this._photoHold(pk, input, dt, time); return; } // D165
     if (pk.def.kind === 'activate') {
       this.searching = null;
       if (pk.def.task === 'alarm') { if (this.alarm === 'on' && input.consumePressed('interact')) this._cutAlarm(pk); return; } // D146
       if (o && o.type === 'hold' && o.activate === pk.def.id && !this.activated && input.consumePressed('interact')) this._activate(pk, time);
       return;
     }
-    const inspect = pk.def.kind === 'inspect'; // D148: the scene's spots — held like a search
+    const plant = pk.def.kind === 'plant'; // D165: a charge's spot — held like a scene's
+    const inspect = pk.def.kind === 'inspect' || plant; // D148: the scene's spots — held like a search
     if (pk.def.kind !== 'search' && !inspect) { this.searching = null; return; }
     const S = TASKS.search;
     if (!input.isDown('interact')) { this.searching = null; return; }
@@ -251,20 +377,38 @@ export class MissionTasks {
     const s = this.searching;
     // moved off the spot or hit: it starts over
     if (Math.hypot(p.vx, p.vy) > S.stillBelow || p.lastHitAt > s.t0) { s.t0 = time; s.progress = 0; return; }
-    s.progress = Math.min(1, s.progress + dt / (pk.def.hold || (inspect ? TASKS.inspect.hold : S.hold)));
+    const breachHold = plant && o && o.type === 'breach' && o.id === pk.def.task ? TASKS.breach.hold : 0; // D165
+    s.progress = Math.min(1, s.progress + dt / (pk.def.hold || breachHold || (plant ? TASKS.plant.hold : inspect ? TASKS.inspect.hold : S.hold)));
     input.consumePressed('interact');
     if (s.progress < 1) return;
     // the search is done: the spot is empty or holds the task's item
     pk.taken = true;
     this.searching = null;
+    if (plant) { this._planted(pk, time); return; } // D165
     if (inspect) { this._inspected(pk); return; }
-    const task = pk.def.task, found = !!task && this.hidden[task] === pk.def.id && o && o.id === task;
+    const task = pk.def.task, h = this.hidden[task];
+    const found = !!task && (Array.isArray(h) ? h.includes(pk.def.id) : h === pk.def.id) && o && o.id === task; // (D165: one of several)
     this.searchNote = { x: pk.def.x, y: pk.def.y, found, until: time + S.resultFor };
     run.events.emit('searched', pk.def.id, found);
     if (!found) return;
+    if (Array.isArray(h) && this._foundOf(task) < h.length) return; // D165: more to find
     // D143 (user): found — the other places of this task are not searched any more (their dots go)
     for (const q of run.pickups) if (q.def.kind === 'search' && q.def.task === task) q.taken = true;
     if (o.gives) run.give(o.gives, time);
+  }
+
+  /** D165: a charge planted — it blinks there; the last one completes the objective. */
+  _planted(pk, time) {
+    const run = this.run, o = this.objective;
+    pk.planted = true;
+    pk.plantedAt = time;
+    this.planted.add(pk.def.id);
+    run.events.emit('planted', pk.def.id);
+    if (o && o.type === 'breach' && o.id === pk.def.task) { this.fuseAt = time + (o.fuse || TASKS.breach.fuse); run.events.emit('breachArmed', pk.def.id); return; } // D165
+    if (o && o.type === 'plant' && o.id === pk.def.task && this._plants(o).every((q) => q.planted)) {
+      if (o.gives) run.give(o.gives, time);
+      if (o.done) run.has[o.done] = true;
+    }
   }
 
   /** D148: a spot of the scene looked at — its words; the last one completes the objective. */
@@ -306,6 +450,61 @@ export class MissionTasks {
     }
   }
 
+  /** D165: the breach's blast — the door blown open for good (its lock's fact), the men by it hurt, the slow motion. */
+  _breach(o, time) {
+    const run = this.run, B = TASKS.breach;
+    this.fuseAt = Infinity;
+    const dr = run.doors.find((d) => d.id === o.door);
+    if (dr) { dr.locked = false; dr.forced = true; dr.open = 1; dr.target = 1; dr.shape.on = false; run.events.emit('doorUnlocked', dr.id); }
+    const x = dr ? dr.def.x : run.player.x, y = dr ? dr.def.y : run.player.y;
+    for (const pk of this._plants(o)) { pk.planted = false; this.planted.delete(pk.def.id); } // (the charge is spent)
+    // the blast — through the open doorway (walls still shield); the hero too if he stayed by it
+    run.grenades.blasts.push({ type: 'frag', x, y, r: B.radius, at: time });
+    for (const e of run.enemies) {
+      if (!e.alive || e.tied || e.protect) continue;
+      const d = Math.hypot(e.x - x, e.y - y);
+      if (d > B.radius + e.radius || !run.world.clear(x, y, e.x, e.y)) continue;
+      const killed = e.applyDamage(B.damage * (1 - 0.5 * Math.min(1, d / B.radius)), time);
+      run.events.emit('hit', e.x, e.y, B.damage, false, e, 0);
+      if (killed) run.events.emit('kill', e, time);
+    }
+    const p = run.player, dp = Math.hypot(p.x - x, p.y - y);
+    if (p.alive && dp <= B.radius + p.radius && run.world.clear(x, y, p.x, p.y)) {
+      const applied = p.applyDamage(B.damage * (1 - 0.5 * Math.min(1, dp / B.radius)), time);
+      if (applied > 0) run.events.emit('playerHit', p.x, p.y, applied, 'breach', Math.atan2(p.y - y, p.x - x));
+    }
+    run.events.emit('grenadeBlast', 'frag', x, y, B.radius); // (the FX, the noise: the men inside turn to it)
+    if (o.gives) run.give(o.gives, time);
+    this.slowFrom = time;
+    run.events.emit('breach', o.id);
+    if (o.done) run.has[o.done] = true;
+  }
+
+  /** D165: the lights back — the scene: the men tagged `kill` lie dead (no one's kill: no stats, no failure). */
+  _afterBlackout(o, time) {
+    const run = this.run;
+    this.blackoutDone = true;
+    for (const e of run.enemies) {
+      if (!e.alive || !o.kill || e.tag !== o.kill) continue;
+      e.protect = false; e.tied = false; e.captured = false;
+      e.hp = 0; e.state = 'DEAD'; e.deathAt = time; e.vx = 0; e.vy = 0;
+      e.reported = true; e.noFade = true; e.noDrop = true;
+      if (e.spawnIdx !== undefined) this.killed.add(e.spawnIdx);
+      run.events.emit('sceneDeath', e);
+    }
+    run.events.emit('lightsBack', o.id);
+    if (o.done) run.has[o.done] = true;
+  }
+
+  /** D165: an objective's time is out — its blast (the charges go off), the failure. */
+  _timeOut(o) {
+    const run = this.run;
+    this.timerEnd = Infinity;
+    for (const [x, y] of o.blast || []) run.events.emit('grenadeBlast', 'frag', x, y, 140);
+    run.events.emit('timerOut', o.id);
+    run._setDefeat(o.timerFail || 'timeout');
+  }
+
   /** D148: a 'defend' objective's next group — from one of its points, heading for the guarded spot. */
   _wave(o, time) {
     const run = this.run, W = o.waves;
@@ -342,7 +541,12 @@ export class MissionTasks {
     if (run.objectiveIndex !== this.lastIndex) { this.lastIndex = run.objectiveIndex; this._onObjective(); }
     const o = this.objective;
     if (!o || run.over || !p.alive) return;
+    if (this.snow) this.snow.update(dt, time); // D165
+    if (time >= this.timerEnd) { this._timeOut(o); return; } // D165
+    if (time >= this.fuseAt) this._breach(o, time); // D165
+    if (!this.blackoutDone && time >= this.blackoutAt + (o.duration || TASKS.blackout.duration)) this._afterBlackout(o, time); // D165
     this._alarmUpdate(time); // D146
+    if (run.over) return; // (D165: a mandatory-stealth objective failed)
     if (this.lights) this.lights.update(dt, time); // D148
     if (this.pending.length) this._pendingUpdate(time); // D150
     // D145: 'reach' — done once the hero is in its room (the parking crossed: on the service stairs)
@@ -393,6 +597,8 @@ export class MissionTasks {
       return best ? out : null;
     };
     if (o.type === 'inspect') { const r = nearest(this._spots(o).filter((pk) => !pk.taken), (pk) => [pk.def.x, pk.def.y]); if (r) return r; }
+    if (o.type === 'plant' || (o.type === 'breach' && !Number.isFinite(this.fuseAt))) { const r = nearest(this._plants(o).filter((pk) => !pk.planted), (pk) => [pk.def.x, pk.def.y]); if (r) return r; } // D165
+    if (o.type === 'photo' && inRect(o.zone, p.x, p.y)) return null; // D165: in its zone — no marker
     if (o.type === 'clear') {
       const via = o.via && run.pickups.find((pk) => pk.def.id === o.via);
       if (via && !via.taken && via.openedAt < 0) { out.x = via.def.x; out.y = via.def.y; return out; }
@@ -414,7 +620,7 @@ export class MissionTasks {
 
   // ---------------- restart points ----------------
   _onObjective() {
-    this.holdProgress = 0; this.activated = false; this.nextTrickleAt = Infinity; this.searching = null; this.saidRoom = false;
+    this.holdProgress = 0; this.activated = false; this.nextTrickleAt = Infinity; this.searching = null; this.saidRoom = false; this.photo = null;
     this._enterObjective();
     this._save();
     this._startObjective();
@@ -427,6 +633,8 @@ export class MissionTasks {
     if (!o) return;
     // the scene's spots wait (dormant) until their objective — then the white dots come up
     if (o.type === 'inspect') for (const pk of this._spots(o)) if (!this.inspected.has(pk.def.id)) pk.taken = false;
+    if (o.type === 'plant' || o.type === 'breach') for (const pk of this._plants(o)) if (!pk.planted) pk.taken = false; // D165
+    this.fuseAt = Infinity;
     for (const e of run.enemies) if (e.wakeOn === o.id) e.active = true; // (the crane's sniper: from his duel on)
     for (const pk of run.pickups) if (pk.def.wakeOn === o.id && pk.openedAt < 0) pk.taken = false; // (the bath's stash: after the call)
   }
@@ -436,6 +644,9 @@ export class MissionTasks {
     const run = this.run, o = this.objective;
     if (!o) return;
     this._spawnFor(o);
+    this.timerEnd = o.timer > 0 ? run.lastTime + o.timer : Infinity; // D165: its time limit (again on a restart)
+    if (o.type === 'blackout') { this.blackoutAt = run.lastTime; this.blackoutDone = false; run.events.emit('blackout', o.id); } // D165
+    if (o.alarm && this.alarm === null && run.level.alarm) this._raiseAlarm(run.lastTime); // D165: the siren at its start
     if (o.type === 'call' && o.dialogue) run.events.emit('dialogue', o.dialogue);
     if (o.startDialogue) run.events.emit('dialogue', o.startDialogue);
     if (o.type === 'defend') this.nextWaveAt = run.lastTime + o.waves.first;
@@ -483,6 +694,8 @@ export class MissionTasks {
       inspected: [...this.inspected], // D148: the scene's spots looked at
       captured: run.enemies.filter((e) => e.captured).map((e) => e.spawnIdx), // D148: the dispatcher on his knees
       lights: this.lights ? this.lights.snap() : null,
+      planted: [...this.planted], // D165: the charges left on the wagons
+      forced: run.doors.filter((d) => d.forced).map((d) => d.id), // D165: the doors blown open
     };
   }
 
@@ -524,6 +737,8 @@ export class MissionTasks {
     }
     // D148: the scene's spots seen, the dispatcher taken, the woken sniper; the objective's own enemies come again
     for (const id of cp.inspected || []) this.inspected.add(id);
+    for (const d of run.doors) if ((cp.forced || []).includes(d.id)) { d.locked = false; d.forced = true; d.open = 1; d.shape.on = false; } // D165
+    for (const pk of run.pickups) if ((cp.planted || []).includes(pk.def.id)) { pk.planted = true; pk.plantedAt = 0; pk.taken = true; this.planted.add(pk.def.id); } // D165
     for (const e of run.enemies) if ((cp.captured || []).includes(e.spawnIdx)) this.capture(e);
     for (let i = 0; i <= cp.objectiveIndex; i++) { const o = run.level.objectives[i]; for (const e of run.enemies) if (o && e.wakeOn === o.id) e.active = true; }
     if (this.lights && cp.lights) this.lights.restore(cp.lights);

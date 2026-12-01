@@ -81,7 +81,7 @@ export class ProjectileSystem {
       let hit = null, hitT = wallT;
       for (let j = 0; j < enemies.length; j++) {
         const e = enemies[j];
-        if (!e.alive || p.hasHit(e.id)) continue;
+        if (!e.alive || p.hasHit(e.id) || e.protect) continue; // (D165: a man to be kept alive — the hero's rounds pass him)
         let t = segLen2 > 0 ? ((e.x - sx) * ex + (e.y - sy) * ey) / segLen2 : 0;
         t = t < 0 ? 0 : t > 1 ? 1 : t;
         const cx = sx + ex * t - e.x, cy = sy + ey * t - e.y;
