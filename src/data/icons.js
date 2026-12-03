@@ -7,7 +7,7 @@ const GUN_FILES = { pistol: 'pistol', pistol_sd: 'pistol', smg: 'smg', rifle: 'r
  * D167 (user: about 20 guns, each its own icon): the guns whose own icon is in (assets/ui/guns/<id>.webp — the user's
  * sheet cut by tools/split-gun-icons.py); the rest show their class's (a pistol / an SMG / a rifle) until then.
  */
-const OWN_ICONS = new Set(['pistol_sd', 'pistol_heavy', 'pistol_auto', 'pistol_compact', 'smg_fast', 'smg_heavy', 'smg_pdw', 'rifle_ak', 'rifle_battle', 'rifle_carbine', 'lmg', 'shotgun', 'shotgun_auto', 'shotgun_double', 'sniper', 'sniper_dmr', 'sniper_heavy']);
+const OWN_ICONS = new Set(['pistol_sd', 'pistol_heavy', 'pistol_auto', 'pistol_compact', 'smg_fast', 'smg_heavy', 'smg_pdw', 'rifle_ak', 'rifle_battle', 'rifle_carbine', 'lmg', 'shotgun', 'shotgun_auto', 'shotgun_double', 'sniper', 'sniper_dmr', 'sniper_heavy', 'pistol', 'smg', 'rifle']);
 const CLASS_FILES = { pistol: 'pistol', smg: 'smg', rifle: 'rifle', shotgun: 'rifle', sniper: 'rifle' };
 const GRENADE_FILES = { frag: 'frag_grenade' };
 
