@@ -12,6 +12,7 @@ import { TRAINING_VIEW_ATLAS } from '../data/trainingViews.js';
 import { MARSEILLE_L01_VIEW_ATLAS } from '../data/views/marseille_l01.js';
 import { MARSEILLE_L02_VIEW_ATLAS } from '../data/views/marseille_l02.js';
 import { MARSEILLE_L03_VIEW_ATLAS } from '../data/views/marseille_l03.js';
+import { EUROPE_L04_VIEW_ATLAS } from '../data/views/europe_l04.js';
 import { PROP_MODELS } from '../data/propModels.js';
 import { PROP_TYPES } from '../data/props.js';
 import { lightAt } from './officeLights.js';
@@ -31,6 +32,7 @@ const LT = [0, 0, 0];
 export const VIEW_ATLASES = {
   office: PROP_VIEW_ATLAS, training: TRAINING_VIEW_ATLAS, marseille_l01: MARSEILLE_L01_VIEW_ATLAS,
   marseille_l02: MARSEILLE_L02_VIEW_ATLAS, marseille_l03: MARSEILLE_L03_VIEW_ATLAS, // D148
+  europe_l04: EUROPE_L04_VIEW_ATLAS, // D169
 };
 /** D145: the atlases loaded at start; a story location's level atlas loads with its level (weight: never before). */
 const GLOBAL_ATLASES = ['office', 'training'];

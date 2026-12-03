@@ -1,0 +1,328 @@
+// D169 — Eastern Europe, level 4 "Corvin's plant" (LEVELS_EE_D163.md, STORY_DESIGN_D133.md §6). Laid out from the
+// user's references and the catalogue's placement of them (NEW/eastern-europe/L04/catalog.json):
+//   L04-1.png — the freight yard: three tracks (boxcars; the shunter and the gondolas; the pipe wagons), the watchtowers
+//   with their searchlights at the ends of the north track, braziers, stacks of pipes / sleepers / blocks, drums, the
+//   concrete fence with barbed wire (broken in the south-west: the way in), the checkpoint's barrier and the guard booth
+//   (south-east: the way out), the trodden roads round the yard and to the hall's gate;
+//   L04-2.png — the shipping hall (brick, 60 × 35 m) north of the yard: the walkway along its west wall (the photo is
+//   taken from its north end), the machines, the conveyor, the glass office, the server crates and the forklift, the
+//   deal's folding table, the siding with two open boxcars at the east wall.
+// A reference pixel → the world by the two mappings below (the yard 2.2 units a pixel, the hall 1.295 / 1.29 — both at
+// the catalogue's real sizes: a boxcar 14 m = 420 units). Data only (world units).
+//
+// Section 1 (the yard): [СТЕЛС!] reach the hall unseen — the alarm restarts it; the searchlights sweep the yard, the
+// patrols walk the trodden roads; the hero's prints in the deep snow give him away.
+// Section 2 (the hall): [НАБЛЮДЕНИЕ] the photo of the deal from the walkway → [САБОТАЖ] three charges → [ОТХОД ПОД
+// ТАЙМЕР] 45 s across the yard to the checkpoint, the siren on.
+const W = (x0, y0, x1, y1, style, gaps = [], extra = {}) => ({ x0, y0, x1, y1, style, gaps, ...extra });
+const FACE_S = 0, FACE_W = 1, FACE_N = 2, FACE_E = 3; // prop `rot`: where its front faces (catalogue 0 / 90 / 180 / 270° → S / W / N / E)
+const PI = Math.PI;
+
+/** L04-1 (the yard) → world. */
+const Y1 = (px, py) => [Math.round(40 + (px - 60) * 2.2), Math.round(1130 + (py - 110) * 2.2)];
+/** L04-2 (the hall) → world. */
+const H2 = (px, py) => [Math.round(842 + (px - 128) * 1.295), Math.round(90 + (py - 60) * 1.29)];
+/** A prop at a reference point. */
+const at = (map, type, px, py, o = {}) => { const [x, y] = map(px, py); return { type, x, y, ...o }; };
+
+// the yard's three tracks (their centres; the bed's strips on the texture's 102-unit tile) and what stands on them
+const TRACK = [1479, 1785, 2091];
+const WAGONS = [
+  // [type, x, track] (along x)
+  ['ee_boxcar', 669, 0], ['ee_boxcar', 1096, 0], ['ee_boxcar', 1536, 0], ['ee_boxcar', 2178, 0], ['ee_boxcar', 2610, 0], ['ee_boxcar', 3042, 0],
+  ['ee_shunter', 823, 1], ['ee_gondola', 1419, 1], ['ee_gondola', 2211, 1], ['ee_gondola', 2768, 1],
+  ['ee_pipe_wagon', 693, 2], ['ee_pipe_wagon', 1320, 2], ['ee_pipe_wagon', 2258, 2], ['ee_pipe_wagon', 2845, 2],
+];
+const LEN = { ee_boxcar: 420, ee_shunter: 330, ee_gondola: 390, ee_pipe_wagon: 390 };
+const footprint = ([type, x, t]) => [x - LEN[type] / 2, TRACK[t] - 45, x + LEN[type] / 2, TRACK[t] + 45];
+
+// the trodden roads (no prints, the patrols' ways): round the yard, down the middle to the hall's gate, to the breach,
+// out through the checkpoint
+const PATHS = [
+  [270, 1230, 3250, 1320], [270, 1230, 360, 2690], [3160, 1230, 3250, 2530], [270, 2440, 3250, 2530],
+  [1850, 1130, 1950, 2530], [2620, 2530, 2780, 3020], [270, 2690, 360, 2860],
+];
+// the hall's big things (its grid's way-finding goes round them)
+const HALL_BLOCKS = [[1370, 135, 1590, 225], [1680, 270, 1730, 880], [1260, 660, 1445, 720], [2173, 80, 2425, 320], [2477, 174, 2567, 1038], [2050, 300, 2275, 760]];
+
+/**
+ * A rect as a grid of rooms for the enemies' way-finding (rule 14: rooms and their openings, no navmesh): nx × ny
+ * cells; two neighbours joined where their shared edge has the widest gap between the blocks (D149, the terminal).
+ */
+function gridZones(prefix, rect, nx, ny, blocks, floor, light, clear = 26) {
+  const [x0, y0, x1, y1] = rect, cw = (x1 - x0) / nx, ch = (y1 - y0) / ny;
+  const zones = [], openings = [];
+  const id = (i, j) => `${prefix}${i}_${j}`;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    zones.push({ id: id(i, j), rect: [Math.round(x0 + i * cw), Math.round(y0 + j * ch), Math.round(x0 + (i + 1) * cw), Math.round(y0 + (j + 1) * ch)], floor, light, wallLights: false });
+  }
+  const gap = (px, py) => { let d = Infinity; for (const [a, b, c, e] of blocks) { const dx = Math.max(a - px, 0, px - c), dy = Math.max(b - py, 0, py - e); d = Math.min(d, Math.hypot(dx, dy)); } return d; };
+  const best = (pts) => { let m = null, md = clear; for (const p of pts) { const d = gap(p[0], p[1]); if (d > md) { md = d; m = p; } } return m; };
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const zx0 = x0 + i * cw, zy0 = y0 + j * ch;
+    if (i + 1 < nx) { const x = Math.round(zx0 + cw), p = best(Array.from({ length: 15 }, (_, k) => [x, Math.round(zy0 + ch * (k + 0.5) / 15)])); if (p) openings.push({ x: p[0], y: p[1], zones: [id(i, j), id(i + 1, j)] }); }
+    if (j + 1 < ny) { const y = Math.round(zy0 + ch), p = best(Array.from({ length: 15 }, (_, k) => [Math.round(zx0 + cw * (k + 0.5) / 15), y])); if (p) openings.push({ x: p[0], y: p[1], zones: [id(i, j), id(i, j + 1)] }); }
+  }
+  return { zones, openings, id };
+}
+const YARD = gridZones('y', [0, 1130, 3500, 2520], 7, 4, WAGONS.map(footprint), 'snow', 'dark');
+const HALL = gridZones('h', [902, 90, 2642, 1110], 4, 3, HALL_BLOCKS, 'factory', 'dim');
+const HALL_ROOMS = HALL.zones.map((z) => z.id);
+
+/** The fence's panels along y 2690 (the cast concrete, the barbed wire on top), the breach and the checkpoint apart. */
+function fencePanels() {
+  const out = [];
+  for (let x = 45; x < 3500; x += 90) {
+    if (x > 255 && x < 375) continue;          // the breach (its broken panel)
+    if (x > 2585 && x < 2795) continue;        // the checkpoint
+    if (x > 2995 && x < 3305) continue;        // the guard booth's wall
+    out.push({ type: 'ee_fence', x, y: 2690, rot: FACE_S });
+  }
+  out.push({ type: 'ee_fence_broken', x: 315, y: 2690, rot: FACE_S });
+  return out;
+}
+
+/** The trees and the dry grass round the plant (the references' edges; off the fence and the roads). */
+const GREEN = [
+  // south of the fence (the field)
+  ...[[104, 845], [207, 894], [371, 853], [466, 842], [616, 853], [750, 836], [869, 850], [1002, 847], [1150, 850], [1254, 847], [1516, 842], [1581, 837]].map(([x, y]) => at(Y1, 'ee_grass', x, y)),
+  ...[[117, 869], [438, 876], [639, 873], [905, 872], [987, 872], [1123, 875], [1183, 889], [1588, 873]].map(([x, y]) => at(Y1, 'ee_sapling', x, y)),
+  ...[[46, 865], [234, 876], [507, 885], [592, 885], [751, 863], [839, 883], [948, 893], [1050, 878], [1222, 859], [1504, 863], [1540, 890]].map(([x, y]) => at(Y1, 'ee_shrub', x, y)),
+  // the yard's own (the reference's few by the stacks)
+  ...[[652, 635], [362, 618], [564, 176], [1100, 195], [1408, 208], [1494, 600]].map(([x, y]) => at(Y1, 'ee_grass', x, y)),
+  // its west and east edges (the wood beyond)
+  ...[1180, 1620, 2010, 2380].map((y) => ({ type: 'ee_sapling', x: 18, y })), ...[1340, 1900, 2250].map((y) => ({ type: 'ee_shrub', x: 22, y })),
+  ...[1250, 1640, 2000, 2420].map((y) => ({ type: 'ee_sapling', x: 3482, y })), ...[1420, 1840, 2300].map((y) => ({ type: 'ee_shrub', x: 3478, y })),
+];
+
+export const FACTORY = {
+  id: 'factory',
+  nameKey: 'level.factory.name',
+  descKey: 'level.factory.desc',
+  location: 'europe',
+  requires: 'terminal',
+  preview: 'assets/ui/previews/factory.webp',
+  width: 3500,
+  height: 3020,
+  wallHeight: 96,
+  wallThickness: 20,
+  outdoor: true,
+  buildingRect: [842, 90, 2642, 1110], // (the hall)
+  playerSpawn: { x: 315, y: 2930, angle: -PI / 2 }, // in the field south of the fence, before its breach
+  menuModes: ['mission'],
+  modes: { mission: {} },
+  loadout: { weapons: ['pistol_sd', 'smg'], grenades: { frag: 2 } },
+  enemyTypes: ['mercenary', 'gunner', 'enforcer'],
+  sounds: [],
+  ambience: { snow: true },
+  indoor: { zones: [...HALL_ROOMS, 'booth', 'walk_n', 'walk', 'stair_n', 'stair_s'] },
+  outside: 'snow',
+  // (a winter night: the snow is white — the light kept low and cold, the lamps' pools warm)
+  lighting: { hemi: 0.55, key: 0.62, exposure: 0.82, sky: 0x8ea4cc, ground: 0x1c2029, sun: 0xb8c8e6, background: 0x04060a },
+  // the deep snow: the yard and the field but the trodden roads (no prints there — the patrols' ways)
+  snow: { deep: [[0, 1130, 3500, 3020]], paths: PATHS },
+  // the plant round the level (render only): its other shops west and east of the hall, behind it; the tracks' beds on
+  // past the map; the trodden roads drawn over the snow (slabs of their own texture, a hair over it)
+  blocks: [
+    { rect: [-900, -500, 822, 1110], h: 120, wall: 'factory_brick', roof: 'flat', top: 'snow_roof' },
+    { rect: [822, -500, 2662, 70], h: 126, wall: 'factory_brick', roof: 'flat', top: 'snow_roof' },
+    { rect: [2662, -500, 4400, 1110], h: 112, wall: 'factory_brick', roof: 'flat', top: 'snow_roof' },
+    ...PATHS.map((r) => ({ rect: r, h: 0.3, wall: 'masonry', roof: 'flat', top: 'snow_path', lip: false })),
+    ...TRACK.map((y) => ({ rect: [-900, y - 51, 4400, y + 51], h: 0.5, wall: 'masonry', roof: 'flat', top: 'track_bed', lip: false })),
+    ...TRACK.map((y) => ({ rect: [1850, y - 51, 1950, y + 51], h: 0.6, wall: 'masonry', roof: 'flat', top: 'track_bed', lip: false })), // (over the crossing's road)
+  ],
+
+  zones: [
+    // --- the hall (its grid of rooms), the walkway along its west wall (raised) and its two stairs
+    ...HALL.zones,
+    { id: 'stair_n', rect: [842, 90, 902, 200], floor: 'ee_grating', light: 'dim', wallLights: false, steps: { axis: 'y', from: 0, to: 70, n: 6 } },
+    { id: 'walk_n', rect: [842, 200, 902, 500], floor: 'ee_grating', light: 'dim', wallLights: false, elev: 70, side: 'corrugated', zoom: 2.7, zoomTouch: 3.0, look: [2300, 640, 0] }, // (the photo spot: the deal in sight)
+    { id: 'walk', rect: [842, 500, 902, 1000], floor: 'ee_grating', light: 'dim', wallLights: false, elev: 70, side: 'corrugated' },
+    { id: 'stair_s', rect: [842, 1000, 902, 1110], floor: 'ee_grating', light: 'dim', wallLights: false, steps: { axis: 'y', from: 70, to: 0, n: 6 } },
+    // --- the yard (its grid), its south strip, the guard booth; the field outside the fence
+    ...YARD.zones,
+    { id: 'yard_s', rect: [0, 2520, 3010, 2690], floor: 'snow', light: 'dark', wallLights: false },
+    { id: 'booth', rect: [3010, 2520, 3290, 2690], floor: 'factory', light: 'dark', wallLights: false },
+    { id: 'yard_se', rect: [3290, 2520, 3500, 2690], floor: 'snow', light: 'dark', wallLights: false },
+    { id: 'field_w', rect: [0, 2690, 2600, 3020], floor: 'snow', light: 'dark', wallLights: false },
+    { id: 'gate', rect: [2600, 2690, 2780, 3020], floor: 'snow', light: 'dark', wallLights: false },
+    { id: 'field_e', rect: [2780, 2690, 3500, 3020], floor: 'snow', light: 'dark', wallLights: false },
+  ],
+
+  walls: [
+    // the hall: its brick walls (the gate to the yard), the yard's north wall on along the other shops
+    W(832, 80, 2652, 80, 'factory_brick'), W(832, 80, 832, 1120, 'factory_brick'), W(2652, 80, 2652, 1120, 'factory_brick'),
+    W(0, 1120, 3500, 1120, 'factory_brick', [[1833, 1965]]),
+    // the walkway's railing (up on it) and its stairs'
+    W(902, 200, 902, 1000, 'rail', [], { elev: 70 }),
+    W(902, 130, 902, 200, 'rail'), W(902, 1000, 902, 1070, 'rail'),
+    // the glass office in the hall's north-east corner (its door at the south-west)
+    W(2173, 80, 2173, 320, 'glass'), W(2425, 80, 2425, 320, 'glass'), W(2173, 320, 2425, 320, 'glass', [[2185, 2245]]),
+    // the concrete fence (drawn by its panels: data/props ee_fence) — the breach, the checkpoint; the guard booth on it
+    W(0, 2690, 3010, 2690, 'cfence', [[270, 360], [2600, 2780]]), W(3290, 2690, 3500, 2690, 'cfence'),
+    W(3010, 2520, 3290, 2520, 'factory_brick'), W(3010, 2520, 3010, 2690, 'factory_brick', [[2590, 2654]]),
+    W(3290, 2520, 3290, 2690, 'factory_brick'), W(3010, 2690, 3290, 2690, 'factory_brick'),
+  ],
+  doors: [],
+  openings: [
+    ...HALL.openings, ...YARD.openings,
+    { x: 872, y: 200, zones: ['stair_n', 'walk_n'] }, { x: 872, y: 500, zones: ['walk_n', 'walk'] }, { x: 872, y: 1000, zones: ['walk', 'stair_s'] },
+    { x: 902, y: 110, zones: ['stair_n', HALL.id(0, 0)] }, { x: 902, y: 1090, zones: ['stair_s', HALL.id(0, 2)] },
+    { x: 1899, y: 1120, zones: [HALL.id(2, 2), YARD.id(3, 0)] }, // the hall's gate
+    ...[[0, 250], [1, 750], [2, 1250], [3, 1750], [4, 2250], [5, 2750]].map(([i, x]) => ({ x, y: 2520, zones: [YARD.id(i, 3), 'yard_s'] })),
+    { x: 3400, y: 2520, zones: [YARD.id(6, 3), 'yard_se'] }, { x: 3010, y: 2622, zones: ['yard_s', 'booth'] },
+    { x: 315, y: 2690, zones: ['yard_s', 'field_w'] }, { x: 2690, y: 2690, zones: ['yard_s', 'gate'] },
+    { x: 2600, y: 2860, zones: ['field_w', 'gate'] }, { x: 2780, y: 2860, zones: ['gate', 'field_e'] },
+  ],
+
+  props: [
+    // ===================== the yard (L04-1) =====================
+    ...WAGONS.map(([type, x, t]) => ({ type, x, y: TRACK[t], rot: x % 2 ? FACE_S : FACE_N })),
+    { type: 'ee_shunter_roof', x: 875, y: TRACK[1], elev: 118, solid: false },
+    // the watchtowers at the north track's ends, their searchlights (systems/Searchlights.js sweeps their beams)
+    { type: 'ee_tower', x: 179, y: TRACK[0] }, { type: 'ee_tower', x: 3316, y: TRACK[0] },
+    { type: 'ee_searchlight', x: 200, y: TRACK[0] + 20, elev: 262, rot: FACE_E, yaw: 0.45 }, { type: 'ee_searchlight', x: 3295, y: TRACK[0] + 20, elev: 262, rot: FACE_W, yaw: -0.45 },
+    // braziers, stacks of blocks / pipes / sleepers, drums (the reference's)
+    at(Y1, 'ee_brazier', 1055, 201), at(Y1, 'ee_brazier', 392, 662),
+    at(Y1, 'ee_block', 393, 196), at(Y1, 'ee_block', 423, 189, { elev: 27, solid: false }), at(Y1, 'ee_block', 276, 646), at(Y1, 'ee_block', 306, 639, { elev: 27, solid: false }),
+    at(Y1, 'ee_block', 509, 646), at(Y1, 'ee_block', 539, 639, { elev: 27, solid: false }),
+    at(Y1, 'ee_pipes', 621, 199), at(Y1, 'ee_pipes', 707, 657), at(Y1, 'ee_sleepers', 1192, 201), at(Y1, 'ee_sleepers', 1001, 657),
+    at(Y1, 'ee_drum_dark', 1303, 211), at(Y1, 'ee_drum_green', 1327, 211), at(Y1, 'ee_drum_red', 1315, 199),
+    at(Y1, 'ee_drum_dark', 1107, 665), at(Y1, 'ee_drum_green', 1131, 665), at(Y1, 'ee_drum_red', 1119, 653),
+    // low cover between the tracks (places to crouch out of the beams; off the roads)
+    { type: 'ee_block', x: 1180, y: 1640 }, { type: 'ee_block', x: 2480, y: 1640 }, { type: 'ee_sleepers', x: 620, y: 1940 },
+    { type: 'ee_block', x: 1720, y: 1950 }, { type: 'ee_drum_red', x: 2620, y: 1945 }, { type: 'ee_drum_dark', x: 2645, y: 1958 },
+    { type: 'ee_pipes', x: 2980, y: 2300 }, { type: 'ee_block', x: 1420, y: 2310 }, { type: 'ee_sleepers', x: 3000, y: 1640 },
+    // the yard's north wall: its lamps, the gate's beacons, the steam risers (the hall's heating) and their soot
+    ...[194, 968, 1601, 2248, 3292].map((x) => ({ type: 'ee_lamp', x, y: 1133.3, rot: FACE_S })),
+    { type: 'ee_beacon', x: 1820, y: 1133, rot: FACE_S }, { type: 'ee_beacon', x: 1978, y: 1133, rot: FACE_S },
+    { type: 'ee_riser', x: 799, y: 1142, rot: FACE_S }, { type: 'ee_riser', x: 2418, y: 1142, rot: FACE_S },
+    { type: 'ee_soot', x: 799, y: 1130.1, rot: FACE_S }, { type: 'ee_soot', x: 2418, y: 1130.1, rot: FACE_S },
+    { type: 'ee_window', x: 1250, y: 1131, rot: FACE_S }, { type: 'ee_window', x: 2250, y: 1131, rot: FACE_S }, { type: 'ee_window', x: 1550, y: 1131, rot: FACE_S },
+    { type: 'ee_runoff', x: 1000, y: 1130.1, rot: FACE_S }, { type: 'ee_runoff', x: 2700, y: 1130.1, rot: FACE_S },
+    // the hall's gate leaves standing open into the yard
+    { type: 'ee_gate_open', x: 1846, y: 1156, rot: FACE_S, yaw: 1.15 }, { type: 'ee_gate_open', x: 1952, y: 1156, rot: FACE_S, yaw: -1.15 },
+    // the fence, its breach (rubble), the checkpoint's barrier and beacon
+    ...fencePanels(),
+    ...[[155, 817, 11], [147, 840, 31], [158, 858, 67], [168, 855, 142], [178, 863, 111], [195, 858, 31], [204, 849, 114], [218, 833, 59], [221, 822, 224], [235, 840, 158], [229, 852, 112]]
+      .map(([x, y, r]) => at(Y1, 'ee_rubble', x, y, { yaw: r * PI / 180 })),
+    { type: 'ee_barrier', x: 2690, y: 2690, rot: FACE_S }, { type: 'ee_beacon', x: 2598, y: 2684, rot: FACE_S, elev: -30 },
+    // the guard booth (brick, on the fence): the desk under the lamp — the phone, the papers, a mug — the chair, the
+    // locker, the shelf, the cabinet; its window, its lamp
+    { type: 'ee_desk', x: 3170, y: 2541.5, rot: FACE_S }, { type: 'ee_desk_lamp', x: 3140, y: 2536, elev: 22.8 }, { type: 'ee_phone', x: 3192, y: 2538, elev: 22.8 },
+    { type: 'ee_papers', x: 3170, y: 2544, elev: 22.8, yaw: 0.3 }, { type: 'ee_mug', x: 3205, y: 2548, elev: 22.8 },
+    { type: 'ee_chair_plain', x: 3170, y: 2582, rot: FACE_N, yaw: 0.4 }, { type: 'ee_locker', x: 3272, y: 2610, rot: FACE_W },
+    { type: 'ee_cabinet', x: 3271, y: 2552, rot: FACE_W }, { type: 'ee_shelf', x: 3026, y: 2548, rot: FACE_E },
+    { type: 'ee_stool', x: 3100, y: 2650 }, { type: 'ee_bin', x: 3240, y: 2668 },
+    { type: 'ee_window_booth', x: 3150, y: 2508.5, rot: FACE_N }, { type: 'ee_lamp', x: 2996.7, y: 2565, rot: FACE_W }, { type: 'ee_notice', x: 3100, y: 2531, rot: FACE_S },
+    // the trees and the grass round it all
+    ...GREEN,
+
+    // ===================== the shipping hall (L04-2) =====================
+    // the walkway along the west wall: its deck, railing, trestles; the two stairs
+    ...[260, 380, 500, 620, 740, 860, 940].map((y) => ({ type: 'ee_walkway', x: 872, y, rot: FACE_W, elev: 61, solid: false })),
+    ...[260, 380, 500, 620, 740, 860, 940].map((y) => ({ type: 'ee_railing', x: 903, y, rot: FACE_W, elev: 70, solid: false })),
+    ...[240, 460, 680, 900].map((y) => ({ type: 'ee_trestle', x: 880, y, rot: FACE_W, solid: false })),
+    { type: 'ee_stair', x: 872, y: 145, rot: FACE_S, solid: false }, { type: 'ee_stair', x: 872, y: 1055, rot: FACE_N, solid: false },
+    // the machines: the enclosed mill, the drill press, the lathe; drums, crates, pallets, the control boxes
+    at(H2, 'ee_mill', 620, 130), at(H2, 'ee_drill', 523, 319), at(H2, 'ee_lathe', 521, 525),
+    at(H2, 'ee_drum_red', 416, 295), at(H2, 'ee_drum_red', 440, 303),
+    at(H2, 'ee_box', 404, 602), at(H2, 'ee_box', 441, 601), at(H2, 'ee_box', 627, 356), at(H2, 'ee_box', 483, 96),
+    at(H2, 'ee_pallet', 407, 614), at(H2, 'ee_pallet', 483, 107), at(H2, 'ee_pallet', 829, 158),
+    at(H2, 'ee_box', 852, 155, { elev: 4.5 }), at(H2, 'ee_box', 875, 155, { elev: 4.5 }),
+    at(H2, 'ee_control_box', 647, 353), at(H2, 'ee_control_box', 751, 212), at(H2, 'ee_control_box', 752, 674),
+    // the roller conveyor down the middle (north–south)
+    ...[335, 455, 575, 695, 815].map((y) => ({ type: 'ee_conveyor', x: 1704, y, rot: FACE_W })),
+    { type: 'ee_control_box', x: 1736, y: 420 }, { type: 'ee_control_box', x: 1736, y: 600 }, { type: 'ee_control_box', x: 1672, y: 740 },
+    // the deal: the server crates (one on the forklift), the closed crate, the folding table — the laptop, the papers,
+    // a mug, a flask — the transit case
+    at(H2, 'ee_servers', 1121, 261), at(H2, 'ee_servers', 1206, 410), at(H2, 'ee_crate', 1121, 412),
+    at(H2, 'ee_forklift', 1093, 546, { rot: FACE_E }), at(H2, 'ee_servers', 1183, 545),
+    at(H2, 'ee_table', 1218, 692), at(H2, 'ee_laptop', 1226, 684, { elev: 22.5, yaw: -0.26 }), at(H2, 'ee_papers', 1190, 695, { elev: 22.5, yaw: -0.38 }),
+    at(H2, 'ee_mug', 1251, 688, { elev: 22.5 }), at(H2, 'ee_flask', 1259, 687, { elev: 22.5 }), at(H2, 'ee_case', 1247, 736), at(H2, 'ee_box', 1286, 729),
+    at(H2, 'ee_box', 1066, 306), at(H2, 'ee_reel', 1092, 322), at(H2, 'ee_coil', 1126, 328),
+    // the glass office: the desk, its lamp, the papers, the chair, the bookcase
+    { type: 'ee_desk', x: 2344, y: 205, rot: FACE_S }, { type: 'ee_desk_lamp', x: 2368, y: 198, elev: 22.8 }, { type: 'ee_papers', x: 2330, y: 204, elev: 22.8, yaw: 0.33 },
+    { type: 'ee_chair', x: 2344, y: 240, rot: FACE_N, yaw: 0.2 }, { type: 'ee_bookcase', x: 2190, y: 170, rot: FACE_E },
+    { type: 'ee_cabinet', x: 2405, y: 110, rot: FACE_S },
+    // the siding at the east wall: two open boxcars (the servers inside) on their track, their roofs, the buffers
+    ...[150, 270, 390, 510, 630, 750, 870, 990].map((y) => ({ type: 'ee_track', x: 2522, y, rot: FACE_W })),
+    { type: 'ee_boxcar_open', x: 2522, y: 384, rot: FACE_W }, { type: 'ee_boxcar_open', x: 2522, y: 828, rot: FACE_W },
+    { type: 'ee_boxcar_roof', x: 2522, y: 384, rot: FACE_W, elev: 116, solid: false }, { type: 'ee_boxcar_roof', x: 2522, y: 828, rot: FACE_W, elev: 116, solid: false },
+    { type: 'ee_buffer', x: 2522, y: 116, rot: FACE_S }, { type: 'ee_buffer', x: 2522, y: 1084, rot: FACE_N },
+    // the walls: arched windows (north), lamps, the heating's pipes and risers, junction boxes, soot
+    ...[1180, 1500, 1820].map((x) => ({ type: 'ee_window_arch', x, y: 91.8, rot: FACE_S })),
+    ...[1060, 1340, 1660, 1980].map((x) => ({ type: 'ee_lamp', x, y: 93.3, rot: FACE_S })),
+    ...[1100, 1500, 2200, 2400].map((x) => ({ type: 'ee_lamp', x, y: 1106.7, rot: FACE_N })),
+    ...[300, 700].map((y) => ({ type: 'ee_lamp', x: 2638.7, y, rot: FACE_W })),
+    { type: 'ee_steam_pipe', x: 1300, y: 98, rot: FACE_S }, { type: 'ee_steam_pipe', x: 1420, y: 98, rot: FACE_S },
+    { type: 'ee_riser', x: 1206, y: 105 }, { type: 'ee_riser', x: 1040, y: 105 },
+    { type: 'ee_junction', x: 1640, y: 92.1, rot: FACE_S }, { type: 'ee_junction', x: 2620, y: 1107.9, rot: FACE_N }, { type: 'ee_junction', x: 1040, y: 1107.9, rot: FACE_N },
+    { type: 'ee_soot', x: 1206, y: 90.1, rot: FACE_S }, { type: 'ee_sign', x: 2120, y: 1108.4, rot: FACE_N },
+  ],
+
+  decals: [
+    { t: 'scuff', x: 1900, y: 1200, w: 160 }, { t: 'scuff', x: 1820, y: 900, w: 140, r: 0.3 }, { t: 'dirt', x: 2200, y: 620, w: 160 },
+    { t: 'scuff', x: 1400, y: 560, w: 150 }, { t: 'dirt', x: 1380, y: 260, w: 120 },
+  ],
+  lights: [
+    { x: 2229, y: 1330, kind: 'lamp', sx: 1.4, sz: 1.4 }, { x: 770, y: 2344, kind: 'lamp', sx: 1.4, sz: 1.4 }, // the braziers
+    { x: 1899, y: 1180, kind: 'lamp', sx: 1.4, sz: 1 }, { x: 3150, y: 2600, kind: 'lamp', sx: 1, sz: 0.8 },
+    { x: 2690, y: 2700, kind: 'red', sx: 0.7, sz: 0.7 }, { x: 2254, y: 905, kind: 'desk', sx: 1.2, sz: 1.2 },
+    { x: 2238, y: 541, kind: 'rack', sx: 1.3, sz: 1.3 }, { x: 2128, y: 349, kind: 'rack', sx: 1.3, sz: 1.3 }, { x: 2208, y: 716, kind: 'rack', sx: 1.3, sz: 1.3 },
+    { x: 2344, y: 205, kind: 'desk', sx: 1.2, sz: 1.2 },
+  ],
+
+  // Mirek — the programmer with his tablet by the crates (unarmed, busy: not an enemy); in the photo
+  actors: [{ id: 'mirek', model: 'mirek', x: 2300, y: 640, angle: PI * 0.9, busy: true }],
+  enemies: [
+    // --- the yard's watch (8): five on the roads, one in the booth, two at the towers' feet
+    { type: 'mercenary', x: 500, y: 2485, angle: 0, patrol: [[500, 2485, 2, -PI / 2], [1400, 2485, 1.5, -PI / 2], [2500, 2485, 2.5, PI]] },
+    { type: 'mercenary', x: 1900, y: 1300, angle: PI / 2, patrol: [[1900, 1300, 2, PI / 2], [1900, 1940, 1.5, 0], [1900, 2400, 2.5, -PI / 2]] },
+    { type: 'mercenary', x: 450, y: 1275, angle: 0, patrol: [[450, 1275, 2, PI / 2], [1300, 1275, 1.5, PI / 2], [1700, 1275, 2.5, PI]] },
+    { type: 'mercenary', x: 3205, y: 1350, angle: PI / 2, patrol: [[3205, 1350, 2.5, PI], [3205, 1940, 1.5, PI], [3205, 2400, 2.5, -PI / 2]] },
+    { type: 'mercenary', x: 1050, y: 1940, angle: 0, patrol: [[1050, 1940, 2, PI / 2], [2700, 1940, 2, PI / 2], [1700, 1630, 1.5, -PI / 2]] },
+    { type: 'mercenary', x: 3150, y: 2600, angle: PI },
+    { type: 'mercenary', x: 250, y: 1570, angle: 0.4, patrol: [[250, 1570, 3, 0.4], [251, 1570, 3, 1.2]] },
+    { type: 'mercenary', x: 3245, y: 1570, angle: PI - 0.4, patrol: [[3245, 1570, 3, PI - 0.4], [3246, 1570, 3, PI - 1.2]] },
+    // --- the hall (7): four mercenaries, the machine gunner, two enforcers at the loading
+    { type: 'gunner', x: 1850, y: 300, angle: PI / 2, patrol: [[1850, 300, 2.5, PI / 2], [1850, 1000, 2.5, -PI / 2]] },
+    { type: 'enforcer', x: 2410, y: 520, angle: PI },
+    { type: 'enforcer', x: 2400, y: 980, angle: PI },
+    { type: 'mercenary', x: 1250, y: 880, angle: 0, patrol: [[1250, 880, 2, -PI / 2], [1250, 300, 2, 0], [1560, 300, 2, PI / 2]] },
+    { type: 'mercenary', x: 2000, y: 1040, angle: -PI / 2, patrol: [[2000, 1040, 2.5, -PI / 2], [2420, 1040, 2, PI]] },
+    { type: 'mercenary', x: 2215, y: 360, angle: PI / 2 },
+    { type: 'mercenary', x: 1520, y: 900, angle: -PI / 2, patrol: [[1520, 900, 2, PI], [1100, 1050, 2, -PI / 2]] },
+  ],
+
+  pickups: [
+    // the charges: the two boxcars of servers (their open sides) and the crates on the forklift
+    { id: 'charge0', kind: 'plant', task: 'charges', x: 2468, y: 384, h: 60, ch: 0, dormant: true },
+    { id: 'charge1', kind: 'plant', task: 'charges', x: 2468, y: 828, h: 60, ch: 0, dormant: true },
+    { id: 'charge2', kind: 'plant', task: 'charges', x: 2208, y: 699, h: 34, ch: 0, dormant: true },
+    { id: 'ammo_yard', kind: 'crate', item: 'ammo', count: 2, x: 2940, y: 2280 },
+    { id: 'ammo_hall', kind: 'crate', item: 'ammo', count: 2, x: 1120, y: 1060 },
+    { id: 'grenades_booth', kind: 'crate', item: 'grenades', count: 2, x: 3060, y: 2600 },
+  ],
+
+  // the alarm: only the escape's siren (the stealth before it is mandatory — the alarm then fails it); in the hall a
+  // spotted hero fights (the alarm then brings no more — the plant's watch is all there)
+  alarm: {
+    radio: 3, first: 4, every: [8, 12], group: [1, 2], maxAlive: 4, types: ['mercenary', 'mercenary', 'gunner'],
+    from: { hall: { x: 1899, y: 1060 }, gate: { x: 2690, y: 2960 }, east: { x: 3400, y: 1300 } }, during: ['escape'],
+  },
+  // the watchtowers' searchlights sweep the yard (lit 0.9 s — the alarm: the restart)
+  searchlights: [
+    { kind: 'sweep', x: 200, y: TRACK[0] + 20, top: 262, reach: 900, from: -0.35, to: 0.75, period: 11, radius: 72, spot: 0.9, during: ['sneak'] },
+    { kind: 'sweep', x: 3295, y: TRACK[0] + 20, top: 262, reach: 900, from: PI - 0.75, to: PI + 0.35, period: 12, radius: 72, spot: 0.9, during: ['sneak'] },
+  ],
+
+  objectives: [
+    { id: 'sneak', type: 'reach', room: HALL_ROOMS, noAlarm: true, textKey: 'obj.ee.sneak', target: [1899, 1120], done: 'inHall' },
+    { id: 'photo', type: 'photo', zone: [842, 200, 902, 500], targets: [{ actor: 'mirek' }, [2238, 541]], textKey: 'obj.ee.photo', target: [872, 330], done: 'photo', startDialogue: 'fac.hall' },
+    { id: 'charges', type: 'plant', textKey: 'obj.ee.plant', done: 'planted', startDialogue: 'fac.photo' },
+    { id: 'escape', type: 'reach', room: 'gate', timer: 45, alarm: true, blast: [[2522, 384], [2522, 828], [2208, 716]], textKey: 'obj.ee.escape', target: [2690, 2760], done: 'out', startDialogue: 'fac.escape' },
+    { id: 'exit', textKey: 'obj.ee.exit', target: 'exit', startDialogue: 'fac.out' },
+  ],
+  exit: { rect: [2600, 2880, 2780, 3020], x: 2690, y: 2950 },
+};

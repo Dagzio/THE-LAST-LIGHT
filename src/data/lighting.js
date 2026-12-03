@@ -61,6 +61,9 @@ const PROP_LIGHTS = {
   mt_caged_lantern: [['lamp', 12, 0, 1.2, 1.2]], mt_work_light: [['cool', 18, 0, 1.2, 1.0]],
   mt_monitor_blue: [['screen', 6, 0, 1, 1]], mt_monitor_cyan: [['screen', 6, 0, 1, 1]], mt_mast: [['flood', 0, 0, 1, 1]],
   street_light: [['street', 54, 0, 1.25, 1.0]], // D164: the pool under its head (the arm reaches 54 over the road)
+  // D169: Corvin's plant — the caged lamps on its walls, the gate's red beacons, the server crates' LEDs, the screens
+  ee_lamp: [['lamp', 16, 0, 1.4, 1.2]], ee_beacon: [['red', 10, 0, 0.8, 0.8]], ee_servers: [['rack', 22, 0, 1.2, 1.0]],
+  ee_laptop: [['screen', 4, 0, 0.8, 0.8]], ee_desk_lamp: [['desk', 0, 0, 1, 1]],
 };
 
 /**

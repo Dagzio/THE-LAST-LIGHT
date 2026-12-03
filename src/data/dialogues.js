@@ -47,6 +47,12 @@ export const DIALOGUES = {
   'term.sniper': [H('dlg.tsn.1')],
   'term.cover': [H('dlg.tc.1')],
   'term.board': [H('dlg.tb.1'), K('dlg.tb.2'), H('dlg.tb.3')], // the gangway down — Lyra's line (the key moment)
+  // ---- D169: Eastern Europe level 4 — Corvin's plant
+  'fac.start': [H('dlg.ffs.1'), K('dlg.ffs.2'), H('dlg.ffs.3')],
+  'fac.hall': [H('dlg.ffh.1')],                                     // in the hall: the photo from the walkway
+  'fac.photo': [K('dlg.ffp.1'), H('dlg.ffp.2'), H('dlg.ffp.3')],    // the photo taken — the key moment; the charges
+  'fac.escape': [H('dlg.ffe.1')],                                   // the charges set — 45 s
+  'fac.out': [H('dlg.ffo.1'), K('dlg.ffo.2')],                      // out through the checkpoint
   // ---- office · stealth
   'stealth.start': [H('dlg.ss.1'), K('dlg.ss.2'), H('dlg.ss.3'), H('dlg.ss.4'), K('dlg.ss.5')],
   'stealth.keycard': [K('dlg.sk.1'), H('dlg.sk.2')],
@@ -92,6 +98,7 @@ export const LEVEL_DIALOGUES = {
   // D148: by the run's events (the start, a story item / fact picked up)
   flat: { mission: { start: 'flat.start', stash: 'flat.stash', order: 'flat.order' } },
   terminal: { mission: { start: 'term.start', gangway: 'term.board' } },
+  factory: { mission: { start: 'fac.start' } }, // D169
 };
 
 /** Letters per second of the typed text (fast — the user asked for a quick typewriter). */

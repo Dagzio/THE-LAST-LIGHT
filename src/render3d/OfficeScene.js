@@ -47,6 +47,13 @@ const FLOORS = {
   roof: ['marseille/bitumen_flat_roof.webp', 110], planks: ['marseille/weathered_utility_planks.webp', 60],
   setts: ['marseille/granite_setts.webp', 54], quay: ['marseille/industrial_concrete_slabs.webp', 120],
   water: ['marseille/harbor_water.webp', 160], grating: ['marseille/steel_walkway_grating.webp', 40],
+  // D169: Eastern Europe (NEW/eastern-europe/textures) — the plant's snow, the track bed (turned along x), its concrete
+  snow: ['europe/snow_deep.webp', 120], snow_path: ['europe/snow_trodden.webp', 120],
+  snow_concrete: ['europe/concrete_thin_snow.webp', 120], ice: ['europe/concrete_ice_patch.webp', 90],
+  track_bed: ['europe/rail_bed_snowy_h.webp', 90], factory: ['europe/concrete_factory_oiled.webp', 120],
+  apron: ['europe/concrete_apron_slabs.webp', 120], snow_soil: ['europe/ground_soil_snowy.webp', 120],
+  ee_grating: ['europe/steel_grating.webp', 36], chequer: ['europe/steel_chequer_plate.webp', 36],
+  snow_roof: ['europe/roof_flat_snowy.webp', 120],
 };
 const WALLS = {
   ext: ['concrete_blue', 130], int: ['plaster_cool', 110], warm: ['plaster_warm', 110], acoustic: ['acoustic', 80],
@@ -62,15 +69,19 @@ const WALLS = {
   bulwark: ['marseille/painted_industrial_steel.webp', 60],
   tiles: ['marseille/terracotta_barrel_roof_tile.webp', 60], // D149: the neighbours' gable roofs
   crane: ['marseille/crane_steel.webp', 60], // D168: the gantry crane's painted steel (tools/build-crane-steel.py)
+  // D169: Eastern Europe — the plant's brick, corrugated sheds, the concrete fence, the rough foundations
+  factory_brick: ['europe/brick_factory_red_brown.webp', 60], corrugated: ['europe/steel_corrugated.webp', 60],
+  concrete_fence: ['europe/concrete_fence_panel.webp', 90], masonry: ['europe/masonry_rough_foundation.webp', 60],
+  snow_roof: ['europe/roof_flat_snowy.webp', 120],
 };
 /** D145: a texture of a story location — made on demand (its level only), not with the start-up set. */
-const isLocationTex = (file) => file.startsWith('marseille/');
+const isLocationTex = (file) => file.startsWith('marseille/') || file.startsWith('europe/'); // (D169: Eastern Europe)
 /** D88: wall styles drawn as a row of the user's sprites instead of a box (collision: data in core/LevelWorld.js). */
 const SPRITE_WALLS = { fence: 'mesh_fence', rail: 'guard_rail', banister: 'mf_balustrade' }; // D148: rail — the roofs' / the watch platform's railing; D149: banister — the stairs' wooden balustrade
 /** D148: low walls — the roofs' parapets, the quay's edge, the ship's bulwark — stand this tall; the rest H. */
 const WALL_H = { parapet: 30, bulwark: 34 };
 /** D148: an edge that is never drawn — a roof's drop, the water's edge (it only stops walkers: core/LevelWorld.js). */
-const HIDDEN_WALLS = new Set(['edge']);
+const HIDDEN_WALLS = new Set(['edge', 'cfence']); // (D169: cfence — the plant's concrete fence: a solid wall drawn by its panels, data/props ee_fence)
 
 /** D148: the ground height of a point in a zone (a raised platform: `elev`; a stair: `steps` rising along its axis). */
 export function zoneElev(z, x, y) {

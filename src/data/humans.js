@@ -43,10 +43,9 @@ export const HUMAN_TYPES = {
     view: { range: 350, fov: 115, near: 80 },
     reaction: 0.55, keepRange: 220, tint: 0xffffff, flashlight: true,
   },
-  // D165 (level 5's garage): a shotgunner — closes in to fire (TODO: his own model when the user's Eastern Europe
-  // models come; the assaulter's meanwhile)
+  // D165 (level 5's garage): a shotgunner — closes in to fire. D169: his own model (the user's europe-shotgunner)
   shotgunner: {
-    id: 'shotgunner', nameKey: 'enemy.shotgunner', model: 'assaulter', weapon: 'enemy_shotgun',
+    id: 'shotgunner', nameKey: 'enemy.shotgunner', model: 'shotgunnerEE', weapon: 'enemy_shotgun',
     hp: 60, armor: 0, radius: 15, scale: 1,
     speed: { patrol: 30, combat: 84 },
     view: { range: 340, fov: 110, near: 80 },
@@ -73,6 +72,49 @@ export const HUMAN_TYPES = {
     view: { range: 1500, fov: 360, near: 0 },
     reaction: 0, keepRange: 0, tint: 0xffffff,
     sniper: { aim: 1.9, after: 1.6, lose: 0.6 }, // s of aim before the shot / pause after it / the aim falls back ×this per s of no sight
+  },
+  // D169 (Eastern Europe, LEVELS_EE_D163.md): Corvin's people, each its own model. The mercenary — the patrols (a rifle /
+  // an SMG); the machine gunner — armoured, slow, a long burst; the enforcer ("бык") — a big man, tough, closes in;
+  // the bodyguard — level 5's house. Mirek (level 4, the programmer: unarmed, busy at the wagons — never an enemy)
+  mercenary: {
+    id: 'mercenary', nameKey: 'enemy.mercenary', model: 'mercenary', weapon: 'enemy_rifle',
+    hp: 65, armor: 0, radius: 15, scale: 1,
+    speed: { patrol: 30, combat: 74 },
+    view: { range: 360, fov: 110, near: 80 },
+    reaction: 0.6, keepRange: 260, tint: 0xffffff, flashlight: true,
+  },
+  gunner: {
+    id: 'gunner', nameKey: 'enemy.gunner', model: 'gunner', weapon: 'enemy_heavy',
+    hp: 150, armor: 2, radius: 16, scale: 1,
+    speed: { patrol: 26, combat: 54 },
+    view: { range: 360, fov: 110, near: 90 },
+    reaction: 0.5, keepRange: 220, tint: 0xffffff,
+  },
+  enforcer: {
+    id: 'enforcer', nameKey: 'enemy.enforcer', model: 'enforcer', weapon: 'enemy_pistol',
+    hp: 130, armor: 1, radius: 17, scale: 1,
+    speed: { patrol: 28, combat: 70 },
+    view: { range: 330, fov: 110, near: 80 },
+    reaction: 0.6, keepRange: 160, tint: 0xffffff,
+  },
+  bodyguard: {
+    id: 'bodyguard', nameKey: 'enemy.bodyguard', model: 'bodyguard', weapon: 'enemy_rifle',
+    hp: 80, armor: 1, radius: 15, scale: 1,
+    speed: { patrol: 30, combat: 74 },
+    view: { range: 370, fov: 115, near: 80 },
+    reaction: 0.5, keepRange: 240, tint: 0xffffff,
+  },
+  mirek: {
+    id: 'mirek', nameKey: 'enemy.mirek', model: 'mirek', weapon: 'enemy_pistol', unarmed: true,
+    hp: 40, armor: 0, radius: 15, scale: 1, speed: { patrol: 0, combat: 0 }, view: { range: 0, fov: 0, near: 0 },
+    reaction: 1, keepRange: 0, tint: 0xffffff,
+  },
+  corvin: {
+    id: 'corvin', nameKey: 'enemy.corvin', model: 'corvin', weapon: 'enemy_pistol', unarmed: true,
+    hp: 60, armor: 0, radius: 15, scale: 1,
+    speed: { patrol: 26, combat: 60 },
+    view: { range: 300, fov: 110, near: 70 },
+    reaction: 0.8, keepRange: 400, tint: 0xffffff,
   },
   // D148 (level 2): Moro, the department's man in Marseille — found dead in the safe flat (a body from the start).
   // D151: his own model (the user's NEW/enemies/marseille-moro.glb); D148 / D151 the dispatcher's too

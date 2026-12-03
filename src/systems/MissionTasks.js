@@ -550,7 +550,7 @@ export class MissionTasks {
     if (this.lights) this.lights.update(dt, time); // D148
     if (this.pending.length) this._pendingUpdate(time); // D150
     // D145: 'reach' — done once the hero is in its room (the parking crossed: on the service stairs)
-    if (o.type === 'reach' && o.room && run.levelWorld.zoneAt(p.x, p.y) === o.room) { run.has[o.done] = true; return; }
+    if (o.type === 'reach' && o.room && [].concat(o.room).includes(run.levelWorld.zoneAt(p.x, p.y))) { run.has[o.done] = true; return; } // (D169: or any of a list — the hall's grid of rooms)
     // D148: the other sub-tasks of Marseille
     if (o.type === 'call') { if (o.gives) run.give(o.gives, time); if (o.done) run.has[o.done] = true; return; } // (its words played at its start)
     if (o.type === 'clear') { if (!this._tagged(o.tag).length && !this.pending.length && o.done) run.has[o.done] = true; return; }

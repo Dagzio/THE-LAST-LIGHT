@@ -21,6 +21,17 @@ export const HUMAN_MODELS = {
   dispatcher: { file: `${DIR}marseille_dispatcher.glb`, height: 55, lazy: true },
   moro: { file: `${DIR}marseille_moro.glb`, height: 55, lazy: true },
   crew: { file: `${DIR}marseille_crew.glb`, height: 55, lazy: true },
+  // D169: Eastern Europe (the user's NEW/enemies/europe-*.glb, textures 4096 → 1024): the mercenary, the machine gunner,
+  // the shotgunner — Tripo's Mixamo rig; the bodyguard, the enforcer, Corvin, Mirek came without a skeleton — the
+  // mercenary's / the gunner's given to them by tools/rig-from-reference.py (the same pose: weights of the nearest
+  // vertices)
+  mercenary: { file: `${DIR}europe_mercenary.glb`, height: 56, lazy: true },
+  gunner: { file: `${DIR}europe_gunner.glb`, height: 57, lazy: true },
+  shotgunnerEE: { file: `${DIR}europe_shotgunner.glb`, height: 56, lazy: true },
+  bodyguard: { file: `${DIR}europe_bodyguard.glb`, height: 57, lazy: true },
+  enforcer: { file: `${DIR}europe_enforcer.glb`, height: 59, lazy: true },
+  corvin: { file: `${DIR}europe_corvin.glb`, height: 55, lazy: true },
+  mirek: { file: `${DIR}europe_mirek.glb`, height: 54, lazy: true },
 };
 
 /** Enemy model of a level (level.enemyModel) — the key of HUMAN_MODELS; the office keeps the default enemy. */
