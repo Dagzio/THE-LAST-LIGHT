@@ -1,3 +1,4 @@
+import { WEAPONS } from './weapons.js'; // D167: a variant's base gun
 // Recorded sounds (user files in assets/audio/, 2026-11-09). Everything without a file stays synthesized
 // (platform/SfxLibrary.js) — a file simply overrides the synth recipe of the same name when it is loaded.
 //
@@ -205,6 +206,8 @@ WEAPON_SOUNDS.rifle = WEAPON_SOUNDS.assault_rifle;
 WEAPON_SOUNDS.pistol_sd = { shot: { sfx: 'pistol.shot', pitch: 0.04, vol: 0, voices: 2, rate: 1.55, gain: 0.32 }, reload: WEAPON_SOUNDS.pistol.reload };
 
 // D165: the shotgun — TODO its own CC0 shot / pump (NEW/audio); meanwhile the rifle's shot, lower and heavier
+// D167: the sniper rifles (D148 — it fell back to the synthesized shot) — TODO their own CC0 shot; meanwhile the rifle's, deep and heavy
+WEAPON_SOUNDS.sniper = { shot: { sfx: 'assault_rifle.shot', pitch: 0.03, vol: 0, voices: 2, rate: 0.6, gain: 1.3 }, reload: WEAPON_SOUNDS.assault_rifle.reload };
 WEAPON_SOUNDS.shotgun = { shot: { sfx: 'assault_rifle.shot', pitch: 0.04, vol: 0, voices: 2, rate: 0.68, gain: 1.15 }, reload: WEAPON_SOUNDS.assault_rifle.reload };
 
 /** Fallback for weapons without own files (user decision 2026-11-09: synthesized, as before). */
@@ -221,6 +224,7 @@ export const DEFAULT_WEAPON_SOUNDS = {
 };
 
 export function weaponSounds(weaponId) {
-  const w = WEAPON_SOUNDS[weaponId] || {};
+  const W = WEAPONS[weaponId];
+  const w = WEAPON_SOUNDS[weaponId] || (W && W.base && WEAPON_SOUNDS[W.base]) || {}; // (D167: a variant — its base gun's)
   return { shot: w.shot || DEFAULT_WEAPON_SOUNDS.shot, reload: w.reload || DEFAULT_WEAPON_SOUNDS.reload };
 }

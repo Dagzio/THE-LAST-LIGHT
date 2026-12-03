@@ -10,13 +10,13 @@
 // More are taken from the bodies of the enemies (AMMO_DROPS, by the gun the enemy held).
 export const WEAPONS = {
   pistol: {
-    id: 'pistol', nameKey: 'weapon.pistol', gun: 'pistol', ammo: 'pistol',
+    id: 'pistol', nameKey: 'weapon.pistol', cls: 'pistol', gun: 'pistol', ammo: 'pistol',
     damage: 22, fireInterval: 0.3, magazineSize: 12, reloadDuration: 1.6, range: 560, // D83: 1.3 → 1.6 s (a calmer reload, user)
     projectileSpeed: 1000, spreadAngle: 1.5, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
     noise: 520, reserve: 36, reserveMax: 60,
   },
   smg: {
-    id: 'smg', nameKey: 'weapon.smg', gun: 'smg', ammo: 'rifle',
+    id: 'smg', nameKey: 'weapon.smg', cls: 'smg', gun: 'smg', ammo: 'rifle',
     damage: 13.2, fireInterval: 0.085, magazineSize: 30, reloadDuration: 1.8, range: 480,
     projectileSpeed: 1050, spreadAngle: 6, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
     noise: 560, reserve: 60, reserveMax: 120,
@@ -24,7 +24,7 @@ export const WEAPONS = {
   // D88 (user request): the M4A1 — taken in the training ground (and later levels); slower than the SMG, harder hitting,
   // more accurate, further
   rifle: {
-    id: 'rifle', nameKey: 'weapon.rifle', gun: 'rifle', ammo: 'rifle',
+    id: 'rifle', nameKey: 'weapon.rifle', cls: 'rifle', gun: 'rifle', ammo: 'rifle',
     damage: 19, fireInterval: 0.12, magazineSize: 30, reloadDuration: 2.0, range: 620,
     projectileSpeed: 1150, spreadAngle: 2.5, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
     noise: 620, reserve: 60, reserveMax: 120,
@@ -33,7 +33,7 @@ export const WEAPONS = {
   // does ×sneakMult. D87 (user: stealth was "just kill everyone"): ×3 → ×2.5 — one shot fells only a thug (55, a side
   // hit 46.8 ≥ 45); a gunman (60) survives it and raises the alarm. D88 (user): 5 in the magazine + 5 in reserve
   pistol_sd: {
-    id: 'pistol_sd', nameKey: 'weapon.pistol_sd', gun: 'pistol', ammo: 'pistol',
+    id: 'pistol_sd', nameKey: 'weapon.pistol_sd', cls: 'pistol', gun: 'pistol', ammo: 'pistol',
     damage: 22, fireInterval: 0.45, magazineSize: 5, reloadDuration: 1.6, range: 420,
     projectileSpeed: 950, spreadAngle: 1.5, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
     noise: 140, sneakMult: 2.5, reserve: 5, reserveMax: 15,
@@ -41,7 +41,7 @@ export const WEAPONS = {
   // D148 (user-approved roster: the sniper rifle — picked up only, level 3's watch tower): one heavy shot, far, slow;
   // its own rounds (none on the bodies — only from the tower's case)
   sniper: {
-    id: 'sniper', nameKey: 'weapon.sniper', gun: 'rifle', ammo: 'sniper',
+    id: 'sniper', nameKey: 'weapon.sniper', cls: 'sniper', gun: 'rifle', ammo: 'sniper',
     damage: 95, fireInterval: 1.15, magazineSize: 5, reloadDuration: 2.6, range: 1500,
     projectileSpeed: 2400, spreadAngle: 0.3, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
     noise: 900, reserve: 15, reserveMax: 20,
@@ -49,10 +49,98 @@ export const WEAPONS = {
   // D165 (user-approved roster, LEVELS_EE_D163.md: level 5's garage): the pump shotgun — 7 pellets in a 10° cone, short
   // (260): close up all of them hit (≈ 63 — a man down), further fewer; its own shells (the shotgunners drop them)
   shotgun: {
-    id: 'shotgun', nameKey: 'weapon.shotgun', gun: 'rifle', ammo: 'shells',
+    id: 'shotgun', nameKey: 'weapon.shotgun', cls: 'shotgun', gun: 'rifle', ammo: 'shells',
     damage: 9, fireInterval: 0.85, magazineSize: 6, reloadDuration: 2.4, range: 260,
     projectileSpeed: 950, spreadAngle: 10, pelletsPerShot: 7, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
     noise: 700, reserve: 12, reserveMax: 30,
+  },
+  // D167 (user: guns drop from the enemies as in shooters — about 20 different ones, each its own): the variants of the
+  // five classes (`cls`), each with its own numbers round its class's gun; the 3D model is the class's (`gun`), the
+  // icon its own (data/icons.js — the class's until the user's art comes), the sounds its `base`'s. `title` — a maker's
+  // name, the same in every language (the classes' first guns keep their translated names).
+  pistol_heavy: {
+    id: 'pistol_heavy', title: 'BULLDOG .44', cls: 'pistol', base: 'pistol', gun: 'pistol', ammo: 'pistol',
+    damage: 34, fireInterval: 0.5, magazineSize: 7, reloadDuration: 1.9, range: 600,
+    projectileSpeed: 1050, spreadAngle: 2, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
+    noise: 640, reserve: 21, reserveMax: 42,
+  },
+  pistol_auto: {
+    id: 'pistol_auto', title: 'VIPER MP-18', cls: 'pistol', base: 'pistol', gun: 'pistol', ammo: 'pistol',
+    damage: 14, fireInterval: 0.11, magazineSize: 18, reloadDuration: 1.5, range: 440,
+    projectileSpeed: 950, spreadAngle: 5, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
+    noise: 540, reserve: 36, reserveMax: 72,
+  },
+  pistol_compact: {
+    id: 'pistol_compact', title: 'SPARROW C-7', cls: 'pistol', base: 'pistol', gun: 'pistol', ammo: 'pistol',
+    damage: 19, fireInterval: 0.24, magazineSize: 15, reloadDuration: 1.3, range: 500,
+    projectileSpeed: 1000, spreadAngle: 2.2, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
+    noise: 500, reserve: 45, reserveMax: 75,
+  },
+  smg_fast: {
+    id: 'smg_fast', title: 'VORTEX V9', cls: 'smg', base: 'smg', gun: 'smg', ammo: 'rifle',
+    damage: 11, fireInterval: 0.065, magazineSize: 32, reloadDuration: 1.9, range: 450,
+    projectileSpeed: 1050, spreadAngle: 7, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
+    noise: 560, reserve: 64, reserveMax: 128,
+  },
+  smg_heavy: {
+    id: 'smg_heavy', title: 'MAULER UMX-45', cls: 'smg', base: 'smg', gun: 'smg', ammo: 'rifle',
+    damage: 16.5, fireInterval: 0.11, magazineSize: 25, reloadDuration: 2.0, range: 500,
+    projectileSpeed: 1000, spreadAngle: 5, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
+    noise: 580, reserve: 50, reserveMax: 100,
+  },
+  smg_pdw: {
+    id: 'smg_pdw', title: 'KITE PDW', cls: 'smg', base: 'smg', gun: 'smg', ammo: 'rifle',
+    damage: 12.5, fireInterval: 0.075, magazineSize: 40, reloadDuration: 2.1, range: 460,
+    projectileSpeed: 1100, spreadAngle: 6.5, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
+    noise: 550, reserve: 80, reserveMax: 120,
+  },
+  rifle_ak: {
+    id: 'rifle_ak', title: 'STEPPE AKR-74', cls: 'rifle', base: 'rifle', gun: 'rifle', ammo: 'rifle',
+    damage: 23, fireInterval: 0.13, magazineSize: 30, reloadDuration: 2.2, range: 600,
+    projectileSpeed: 1100, spreadAngle: 4, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
+    noise: 640, reserve: 60, reserveMax: 120,
+  },
+  rifle_battle: {
+    id: 'rifle_battle', title: 'RANGER G3', cls: 'rifle', base: 'rifle', gun: 'rifle', ammo: 'rifle',
+    damage: 30, fireInterval: 0.2, magazineSize: 20, reloadDuration: 2.4, range: 700,
+    projectileSpeed: 1250, spreadAngle: 1.8, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
+    noise: 680, reserve: 40, reserveMax: 80,
+  },
+  rifle_carbine: {
+    id: 'rifle_carbine', title: 'FOX C-8', cls: 'rifle', base: 'rifle', gun: 'rifle', ammo: 'rifle',
+    damage: 17, fireInterval: 0.1, magazineSize: 30, reloadDuration: 1.8, range: 560,
+    projectileSpeed: 1100, spreadAngle: 3, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
+    noise: 600, reserve: 60, reserveMax: 120,
+  },
+  lmg: {
+    id: 'lmg', title: 'GRINDER LMG-90', cls: 'rifle', base: 'rifle', gun: 'rifle', ammo: 'rifle',
+    damage: 18, fireInterval: 0.095, magazineSize: 60, reloadDuration: 3.6, range: 620,
+    projectileSpeed: 1100, spreadAngle: 6, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
+    noise: 700, reserve: 60, reserveMax: 180,
+  },
+  shotgun_auto: {
+    id: 'shotgun_auto', title: 'BRUTE AS-12', cls: 'shotgun', base: 'shotgun', gun: 'rifle', ammo: 'shells',
+    damage: 8, fireInterval: 0.35, magazineSize: 8, reloadDuration: 2.8, range: 240,
+    projectileSpeed: 950, spreadAngle: 12, pelletsPerShot: 6, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
+    noise: 720, reserve: 16, reserveMax: 32,
+  },
+  shotgun_double: {
+    id: 'shotgun_double', title: 'COACHMAN DB-2', cls: 'shotgun', base: 'shotgun', gun: 'rifle', ammo: 'shells',
+    damage: 9, fireInterval: 0.25, magazineSize: 2, reloadDuration: 2.0, range: 220,
+    projectileSpeed: 950, spreadAngle: 13, pelletsPerShot: 9, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
+    noise: 740, reserve: 12, reserveMax: 24,
+  },
+  sniper_dmr: {
+    id: 'sniper_dmr', title: 'MARKSMAN DMR-14', cls: 'sniper', base: 'sniper', gun: 'rifle', ammo: 'sniper',
+    damage: 60, fireInterval: 0.45, magazineSize: 10, reloadDuration: 2.4, range: 1200,
+    projectileSpeed: 2200, spreadAngle: 0.6, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
+    noise: 820, reserve: 20, reserveMax: 30,
+  },
+  sniper_heavy: {
+    id: 'sniper_heavy', title: 'ANVIL AM-50', cls: 'sniper', base: 'sniper', gun: 'rifle', ammo: 'sniper',
+    damage: 140, fireInterval: 1.6, magazineSize: 4, reloadDuration: 3.2, range: 1800,
+    projectileSpeed: 2600, spreadAngle: 0.25, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 1, // (through one man)
+    noise: 1100, reserve: 8, reserveMax: 12,
   },
   // --- enemies (shoot at the hero; damage per bullet)
   enemy_pistol: {
@@ -84,14 +172,52 @@ export const WEAPONS = {
   },
 };
 
-/** Weapons the hero can carry, in slot order (1, 2, 3, 4); slot 1 holds whichever pistol the mode gives (D85). */
-export const HERO_WEAPONS = ['pistol', 'smg', 'rifle', 'sniper', 'shotgun']; // (D165: slot 5 — the shotgun)
+/**
+ * D167 (user): the hero carries two guns — slot 1 a pistol (any of them), slot 2 one other gun of any class. A gun found
+ * goes to its slot; that slot taken by another gun — they are swapped (the old one stays where the new one lay).
+ */
+export const HERO_SLOTS = 2;
+export const slotOf = (id) => (WEAPONS[id] && WEAPONS[id].gun === 'pistol' ? 0 : 1);
+/** Every gun the hero can hold (not the enemies'). */
+export const HERO_WEAPONS = Object.keys(WEAPONS).filter((id) => !WEAPONS[id].hostile);
 
 /**
  * D88 (user request): rounds on a dead enemy, by the class of his gun (`drops`): pistol rounds 5–12, rifle rounds
  * 10–15 (the SMG and the M4A1 take them). Taken by walking over the body — into the carried gun of that class (the one
  * in the hands first), up to its reserveMax; what does not fit stays on the body.
  */
-export const AMMO_DROPS = { pistol: [5, 12], rifle: [10, 15], shells: [2, 5] }; // (D165: shells — the shotgun's)
+export const AMMO_DROPS = { pistol: [4, 9], rifle: [7, 13], shells: [2, 4], sniper: [2, 3] }; // (D165: shells; D167: a little less, never a round number — weaponDrop)
+
+/**
+ * D167 (user): the gun a dead enemy leaves, by the gun he held: one of these, picked by the run's seeded RNG. Taken
+ * (E on his body) it comes with part of a magazine and a few rounds; the same gun as the hero's — only its rounds.
+ */
+export const DROP_POOLS = {
+  enemy_pistol: ['pistol', 'pistol_compact', 'pistol_heavy', 'pistol_auto'],
+  enemy_rifle: ['rifle', 'rifle_ak', 'rifle_carbine', 'rifle_battle', 'smg', 'smg_fast', 'smg_heavy', 'smg_pdw'],
+  enemy_heavy: ['lmg', 'rifle_battle', 'rifle_ak'],
+  enemy_shotgun: ['shotgun', 'shotgun_auto', 'shotgun_double'],
+};
+
+/** D167: rounds a pick of a drop gives — in the class's range, never a multiple of 5 (11, 13, 19… not 10, 15, 20). */
+export function ammoRoll(ammo, rng) {
+  const R = AMMO_DROPS[ammo];
+  if (!R) return 0;
+  const ok = [];
+  for (let n = R[0]; n <= R[1]; n++) if (n % 5) ok.push(n);
+  return ok.length ? ok[Math.floor(rng.next() * ok.length) % ok.length] : R[0];
+}
+
+/** D167: what an enemy with this gun drops → { id, ammo (in the magazine), reserve } or null. */
+export function weaponDrop(enemyWeaponId, rng) {
+  const pool = DROP_POOLS[enemyWeaponId];
+  if (!pool || !pool.length) return null;
+  const id = pool[Math.floor(rng.next() * pool.length) % pool.length], W = WEAPONS[id];
+  const ammo = Math.max(1, Math.round(W.magazineSize * (0.4 + 0.6 * rng.next())));
+  return { id, ammo, reserve: ammoRoll(W.ammo, rng) };
+}
+
+/** D167: the name a gun is shown by — its maker's name, else its class's translated name (T: i18n). */
+export const weaponTitle = (id, T) => { const W = WEAPONS[id]; return !W ? '' : W.title || T(W.nameKey); };
 
 export const getWeapon = (id) => WEAPONS[id] || null;

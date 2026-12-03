@@ -7,6 +7,7 @@ import { TUTORIAL } from '../data/tutorial.js';
 import { STEALTH } from '../data/stealth.js';
 import { StealthDirector } from './StealthDirector.js';
 import { PROP_TYPES, propBox } from '../data/props.js';
+import { WEAPONS } from '../data/weapons.js'; // D167
 
 const NO_TARGETS = [];
 
@@ -98,7 +99,7 @@ export class TutorialDirector {
         const [x0, y0, x1, y1] = h.arrow;
         out.push({ arrow: h.arrow, x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
       } else if (h.bodies) {
-        for (const e of run.enemies) if (!e.alive && e.ammoDrop > 0 && h.bodies.includes(e.tag)) out.push({ x: e.x, y: e.y, r: 20, e });
+        for (const e of run.enemies) if (!e.alive && e.drop && h.bodies.includes(e.tag)) out.push({ x: e.x, y: e.y, r: 20, e }); // (D167: his gun)
       }
     }
     return out;
@@ -186,6 +187,8 @@ export class TutorialDirector {
     if (s.id === 'arm') {
       this.count = (run.inventory.includes('smg') ? 1 : 0) + (run.inventory.includes('rifle') ? 1 : 0);
       if (this.count >= s.need) this._done();
+    } else if (s.id === 'swap') { // D167: the gun of the lesson taken (swapped for the one in its slot)
+      if (run.inventory.includes(s.weapon)) this._done();
     } else if (s.id === 'coverLow') {
       if (run.player.cover && run.player.cover.kind === 'low') this._done();
     } else if (s.id === 'kill') {
@@ -195,7 +198,7 @@ export class TutorialDirector {
       // nothing left to take (every body emptied, or no gun for those rounds) — the lesson is over anyway
       // D128 (user: killed with the rifle and the pistol full — nothing could be taken, the gate stayed shut): rounds no
       // carried gun has room for do not count
-      if (!run.enemies.some((e) => !e.alive && e.ammoDrop > 0 && (e.tag === 'cover1' || e.tag === 'cover2') && run.canTakeAmmo(e.ammoType))) this._done();
+      if (!run.enemies.some((e) => !e.alive && e.drop && (e.tag === 'cover1' || e.tag === 'cover2') && run.canTakeAmmo(WEAPONS[e.drop.id].ammo))) this._done(); // (D167: his gun)
     } else if (s.id === 'takedown') {
       // D116 (user): both guards of the yard taken down — then the gate opens
       const group = run.enemies.filter((e) => e.tag === 'stealth');
@@ -251,8 +254,9 @@ export class TutorialDirector {
 
   /** D110: is the hero inside the yard of the lesson's spot (a spot outside every yard — the exit — counts as anywhere)? */
   _inLessonYard(s, p) {
-    if (!s || !s.target) return true;
-    const W = this.run.levelWorld, yard = W.zoneAt(s.target[0], s.target[1]);
+    const at = s && (s.talkAt || s.target); // (D167: `talkAt` — its briefing where the last lesson was: the swap's, at the range)
+    if (!at) return true;
+    const W = this.run.levelWorld, yard = W.zoneAt(at[0], at[1]);
     return !yard || W.zoneAt(p.x, p.y) === yard;
   }
 

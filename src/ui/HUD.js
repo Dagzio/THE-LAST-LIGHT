@@ -6,7 +6,7 @@
 import { T, onLanguageChange } from '../i18n/i18n.js';
 import { STATES } from '../core/GameStateMachine.js';
 import { gunIcon } from '../data/icons.js';
-import { HERO_WEAPONS } from '../data/weapons.js';
+import { slotOf, weaponTitle } from '../data/weapons.js';
 import { PLAYER } from '../data/player.js';
 import { coversHud, invalidateHudBlockers } from './hudBlockers.js';
 
@@ -70,7 +70,7 @@ export class HUD {
       coverPrompt: $('coverPrompt'), coverBtn: $('coverBtn'), sneakBtn: $('sneakBtn'), sneak: $('hudSneak'),
       // D85 stealth
       stealth: $('stealthHud'), alertLabel: $('alertLabel'), vis: $('visLabel'), visText: $('visText'),
-      ctx: $('ctxPrompt'), ctxKey: $('ctxKey'), ctxText: $('ctxText'),
+      ctx: $('ctxPrompt'), ctxKey: $('ctxKey'), ctxText: $('ctxText'), ctxIcon: $('ctxIcon'), // (D167: a gun's icon)
       dl: $('dlPrompt'), dlText: $('dlText'), // D143: the download's per cent over its computer
       gBtns: [[$('grenadeBtn'), $('grenadeBtnCount')], [$('hudGrenade'), $('hudGrenadeCount')]].filter((b) => b[0]),
     };
@@ -199,7 +199,7 @@ export class HUD {
   /** "E · OPEN" above the crate in reach (a button: tap opens it). */
   _crateLabel(run, running) {
     const c = this.cache, el = this.el.crate, r3 = this.game.renderer3d, it = run.interactTarget;
-    let on = running && !!it && !!r3 && it.def.kind !== 'search' && it.def.kind !== 'door' && it.def.kind !== 'person' && it.def.kind !== 'photo' && it.def.kind !== 'plant'; // (D165: the photo / a charge — their own label) // (D159: a person has his own label)// (D141: a search spot has its own label — _stealthHud; D150: a door too)
+    let on = running && !!it && !!r3 && it.def.kind !== 'search' && it.def.kind !== 'door' && it.def.kind !== 'person' && it.def.kind !== 'photo' && it.def.kind !== 'plant' && it.def.kind !== 'weapon' && !(it.def.kind === 'crate' && run.swapsGun && run.swapsGun(it.item)); // (D165: the photo / a charge — their own label; D167: a gun) // (D159: a person has his own label)// (D141: a search spot has its own label — _stealthHud; D150: a door too)
     if (on) {
       r3.projectToScreen(it.def.x, it.def.y, 40, PT);
       on = !this._underHud(el, PT.x, PT.y, -1);
@@ -241,7 +241,9 @@ export class HUD {
     else if (running && it && it.def.kind === 'activate') { key = 'activate'; x = it.def.x; y = it.def.y; h = 44; } // D143: "E · START"
     else if (running && it && it.def.kind === 'door') { key = 'door'; x = it.def.x; y = it.def.y; h = (it.def.elev || 0) + 68; } // D150: "E · GO DOWN"
     else if (running && it && it.def.kind === 'person') { key = `person:${it.def.label}`; x = r3._lx(it.e); y = r3._ly(it.e); h = it.e.tied ? 46 : 66; } // D159: "E · TIE UP" / "E · INTERROGATE"
-    else if (running && it && it.def.kind === 'photo') { // D165: "E · PHOTO" over the hero / "FOCUSING 40%" / "NO SHOT"
+    else if (running && it && (it.def.kind === 'weapon' || (it.def.kind === 'crate' && run.swapsGun && run.swapsGun(it.item)))) { // D167: "E · [icon] TAKE / SWAP name"
+      key = `gun:${run.slotHolder(it.item) ? 'swap' : 'take'}:${it.item}`; x = it.def.x; y = it.def.y; h = 44;
+    } else if (running && it && it.def.kind === 'photo') { // D165: "E · PHOTO" over the hero / "FOCUSING 40%" / "NO SHOT"
       const s = m.searching;
       key = s && s.pk === it ? (s.blocked ? 'photo:no' : `photo:${Math.floor(s.progress * 100)}`) : 'photo'; x = run.player.x; y = run.player.y; h = 78;
     } else if (running && it && (it.def.kind === 'search' || it.def.kind === 'inspect' || it.def.kind === 'plant')) { // D141: "E · SEARCH" / "SEARCHING 60%" over the spot (D148: "E · EXAMINE"; D165: "E · PLANT CHARGE")
@@ -257,7 +259,13 @@ export class HUD {
       el.ctx.classList.toggle('takedown', key === 'takedown' || key === 'capture');
       el.ctx.classList.toggle('note', key.startsWith('note:'));
       el.ctx.classList.toggle('found', key === 'note:found' || key.startsWith('note:text:'));
-      if (key === 'takedown') { el.ctxKey.textContent = 'F'; el.ctxText.textContent = T('hud.takedown'); }
+      if (el.ctxIcon) el.ctxIcon.hidden = !key.startsWith('gun:'); // D167: the offered gun's icon
+      if (key.startsWith('gun:')) {
+        const [, how, id] = key.split(':');
+        el.ctxKey.textContent = 'E';
+        el.ctxText.textContent = T(how === 'swap' ? 'hud.gunSwap' : 'hud.gunTake', { name: weaponTitle(id, T) });
+        if (el.ctxIcon) el.ctxIcon.src = gunIcon(id);
+      } else if (key === 'takedown') { el.ctxKey.textContent = 'F'; el.ctxText.textContent = T('hud.takedown'); }
       else if (key === 'capture') { el.ctxKey.textContent = 'F'; el.ctxText.textContent = T('hud.capture'); } // D148
       else if (key === 'inspect') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.inspect'); }
       else if (key === 'plant') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.plant'); } // D165
@@ -450,17 +458,16 @@ export class HUD {
     if (blood !== c.hp) { c.hp = blood; if (el.blood) { el.blood.style.opacity = String(blood / 100); el.blood.classList.toggle('on', blood > 0); } }
     if (w.weaponId !== c.weaponId) {
       c.weaponId = w.weaponId;
-      el.weaponName.textContent = T(w.stats.nameKey);
+      el.weaponName.textContent = weaponTitle(w.weaponId, T); // (D167: a variant's own name)
       el.gun.src = gunIcon(w.weaponId);
     }
     if (w.ammo !== c.ammo) { c.ammo = w.ammo; el.ammo.textContent = String(w.ammo); }
     // D87: a gun with counted rounds shows the reserve after the slash (else the magazine size, as before)
     const mag = Number.isFinite(w.reserve) ? w.reserve : w.stats.magazineSize;
     if (mag !== c.mag) { c.mag = mag; el.mag.textContent = String(mag); }
-    // D85: the first slot is the mode's pistol; D88: three slots (pistol, SMG, M4A1) — the M4A1 slot only once seen
-    // D148: a fourth slot — the sniper rifle, once carried
-    const slotIds = [run.slotWeapon(0) || HERO_WEAPONS[0], HERO_WEAPONS[1], HERO_WEAPONS[2], HERO_WEAPONS[3], HERO_WEAPONS[4]].filter((id, i) => i < 2 || run.inventory.includes(id)); // (D165: 5 the shotgun)
-    const slotN = (id) => Math.max(0, HERO_WEAPONS.indexOf(id)) + 1; // (the key of its slot: 1 the pistols … 4 the sniper rifle)
+    // D167 (user): two slots — 1 the pistol, 2 the other gun (an empty one shown dim)
+    const slotIds = [run.slotWeapon(0) || 'pistol', run.slotWeapon(1) || 'smg'];
+    const slotN = (id) => slotOf(id) + 1; // (its key: 1 / 2)
     const slots = slotIds.map((id) => (run.inventory.includes(id) ? (id === w.weaponId ? `[${slotN(id)}]` : String(slotN(id))) : '')).join(' ') + `|${this._tutSlot || 0}`;
     if (slots !== c.slots) {
       c.slots = slots;

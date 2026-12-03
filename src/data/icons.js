@@ -1,10 +1,22 @@
 // UI icons from the user's art (D52, assets/ui/guns — 128 px WebP made from the 512 px PNG sources).
 const DIR = 'assets/ui/guns/';
+import { WEAPONS } from './weapons.js';
+
 const GUN_FILES = { pistol: 'pistol', pistol_sd: 'pistol', smg: 'smg', rifle: 'rifle', sniper: 'rifle' }; // D88: rifle — the M4A1 (D148: the sniper rifle shows it too)
+/**
+ * D167 (user: about 20 guns, each its own icon): the guns whose own icon is in (assets/ui/guns/<id>.webp — the user's
+ * sheet cut by tools/split-gun-icons.py); the rest show their class's (a pistol / an SMG / a rifle) until then.
+ */
+const OWN_ICONS = new Set([]);
+const CLASS_FILES = { pistol: 'pistol', smg: 'smg', rifle: 'rifle', shotgun: 'rifle', sniper: 'rifle' };
 const GRENADE_FILES = { frag: 'frag_grenade' };
 
 /** Weapon icon (HUD weapon block, shop weapon cards). */
-export const gunIcon = (weaponId) => `${DIR}${GUN_FILES[weaponId] || 'pistol'}.webp`;
+export const gunIcon = (weaponId) => {
+  if (OWN_ICONS.has(weaponId)) return `${DIR}${weaponId}.webp`;
+  const W = WEAPONS[weaponId];
+  return `${DIR}${GUN_FILES[weaponId] || (W && CLASS_FILES[W.cls]) || 'pistol'}.webp`;
+};
 /** Grenade icon (shop grenade cards; the HUD slots use the same files from CSS). */
 export const grenadeIcon = (type) => `${DIR}${GRENADE_FILES[type] || 'frag_grenade'}.webp`;
 

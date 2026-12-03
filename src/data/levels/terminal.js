@@ -115,7 +115,7 @@ export const TERMINAL = {
   playerSpawn: { x: 380, y: 2560, angle: -PI / 2 }, // on the road, at the yard's vehicle gate
   menuModes: ['mission'],
   modes: { mission: {} },
-  loadout: { weapons: ['pistol_sd', 'smg', 'rifle'], grenades: { frag: 2 } },
+  loadout: { weapons: ['pistol_sd', 'rifle'], grenades: { frag: 2 } }, // (D167: two slots — the SMG left behind; the tower's sniper rifle swaps for the M4A1)
   enemyTypes: ['cleaner', 'assaulter', 'shield', 'sniper', 'dispatcher'],
   // D151 (the user's sounds; STORY_DESIGN_D133: the dawn rain): the rain (muffled in the office), his boat started
   sounds: ['rainLoop', 'boat'],

@@ -13,7 +13,7 @@ import { AutoAim } from '../systems/AutoAim.js';
 import { SeededRandom } from './SeededRandom.js';
 import { LevelWorld, DOOR } from './LevelWorld.js';
 import { Particles } from '../render/Particles.js';
-import { WEAPONS, getWeapon, HERO_WEAPONS, AMMO_DROPS } from '../data/weapons.js';
+import { WEAPONS, getWeapon, slotOf, weaponDrop } from '../data/weapons.js';
 import { StealthDirector } from '../systems/StealthDirector.js';
 import { SurvivalDirector } from '../systems/SurvivalDirector.js';
 import { TutorialDirector } from '../systems/TutorialDirector.js';
@@ -32,7 +32,6 @@ const IDLE_INPUT = {
 /** D150: through a stairs door the hero walks on his own (into the door, then out of the other one) — no controls. */
 const TRANSIT_INPUT = { ...IDLE_INPUT, mx: 0, my: 0, getMove(o) { o.x = this.mx; o.y = this.my; return o; } };
 /** D88: slot of a hero gun (0 pistols, 1 SMG, 2 M4A1). */
-const slotOf = (id) => (WEAPONS[id] && WEAPONS[id].gun === 'pistol' ? 0 : Math.max(0, HERO_WEAPONS.indexOf(id)));
 
 export class MissionRun {
   /**
@@ -73,9 +72,12 @@ export class MissionRun {
     // D85: a mode may start with another loadout (stealth: the silenced pistol)
     this.modeId = level.modeId || 'mission';
     const L = level.loadout || { weapons: ['pistol'], grenades: {} };
-    this.inventory = [...L.weapons];
+    // D167 (user): two slots — a pistol and one other gun (a loadout listing more keeps the first of each slot)
+    this.inventory = [];
+    for (const id of L.weapons) if (WEAPONS[id] && !this.inventory.some((w) => slotOf(w) === slotOf(id))) this.inventory.push(id);
+    this.inventory.sort((a, b) => slotOf(a) - slotOf(b));
     this.weaponStates = {};
-    for (const id of L.weapons) this.weaponStates[id] = new WeaponState(WEAPONS[id]);
+    for (const id of this.inventory) this.weaponStates[id] = new WeaponState(WEAPONS[id]);
     this.weapon = this.weaponStates[this.inventory[0]];
     this.weaponStats = this.weapon.stats;
     this.bodyFade = level.bodyFade ?? BODY_FADE;
@@ -188,28 +190,54 @@ export class MissionRun {
     return true;
   }
 
-  /** D88: the weapon of slot n (0: the pistol the mode gives, 1: SMG, 2: M4A1) if carried — keys 1 / 2 / 3. */
-  slotWeapon(n) {
-    const id = n === 0 ? this.inventory.find((w) => WEAPONS[w] && WEAPONS[w].gun === 'pistol') : HERO_WEAPONS[n];
-    return id && this.inventory.includes(id) ? id : null;
-  }
+  /** D88 / D167: the gun of slot n (0 — the pistol, 1 — the other gun) if carried — keys 1 / 2. */
+  slotWeapon(n) { return this.inventory.find((w) => slotOf(w) === n) || null; }
 
-  /** D88: a gun is added (a crate, the training ground's chests); carried already — its reserve is topped up instead. */
-  giveWeapon(id, equip = true) {
+  /** D167: the gun in the slot a gun of this id would take, or null (the slot is free). */
+  slotHolder(id) { return this.inventory.find((w) => slotOf(w) === slotOf(id)) || null; }
+
+  /**
+   * D88 / D167 (user: two slots, guns swapped): a gun is taken. The same gun carried — its rounds only (the reserve
+   * topped up); its slot free — it goes there; its slot holding another gun — that one is let go. `from` — the taken
+   * gun's own rounds ({ ammo, reserve }: a drop, a gun left in a crate), else a new gun's. → the gun let go
+   * ({ id, ammo, reserve } — the caller leaves it where the new one lay) or null.
+   */
+  giveWeapon(id, equip = true, from = null) {
     const W = WEAPONS[id];
-    if (!W) return false;
+    if (!W || W.hostile) return null;
     if (this.inventory.includes(id)) {
       const w = this.weaponStates[id];
-      w.reserve = Math.min(W.reserveMax ?? Infinity, w.reserve + (W.reserve || W.magazineSize));
-      this.events.emit('ammoPickup', W.ammo, W.reserve || W.magazineSize, id);
-      return true;
+      const n = from ? (from.reserve | 0) : (W.reserve || W.magazineSize);
+      const take = Math.max(0, Math.min(n, (W.reserveMax ?? Infinity) - w.reserve));
+      w.reserve += take;
+      if (take > 0) this.events.emit('ammoPickup', W.ammo, take, id);
+      return null;
+    }
+    const old = this.slotHolder(id);
+    let out = null;
+    if (old) {
+      const s = this.weaponStates[old];
+      out = { id: old, ammo: s.ammo, reserve: s.reserve };
+      this.inventory = this.inventory.filter((w) => w !== old);
+      delete this.weaponStates[old];
     }
     this.inventory.push(id);
-    this.inventory.sort((a, b) => slotOf(a) - slotOf(b)); // slot order: pistol, SMG, M4A1
-    this.weaponStates[id] = new WeaponState(W);
-    if (equip) this.switchWeapon(id);
-    return true;
+    this.inventory.sort((a, b) => slotOf(a) - slotOf(b)); // slot order: the pistol, the other gun
+    const st = new WeaponState(W);
+    if (from) { st.ammo = Math.max(0, Math.min(W.magazineSize, from.ammo | 0)); st.reserve = Math.max(0, from.reserve | 0); }
+    this.weaponStates[id] = st;
+    if (old && this.weapon && this.weapon.weaponId === old) { // (the one in the hands let go: the new one is taken up)
+      this.weapon = st;
+      this.weaponStats = st.stats;
+      st.nextShotAt = this.lastTime + 0.25;
+      this.events.emit('weaponSwitch', id);
+    } else if (equip) this.switchWeapon(id);
+    if (old) this.events.emit('weaponSwap', old, id);
+    return out;
   }
+
+  /** D167: a gun of this pickup would swap the one in its slot (another gun there) — then only by E, never by itself. */
+  swapsGun(id) { const W = WEAPONS[id]; if (!W || W.hostile) return false; const h = this.slotHolder(id); return !!h && h !== id; }
 
   /**
    * D88: rounds of a class (from a body / a box) into the carried gun that takes them — the one in the hands first —
@@ -344,6 +372,7 @@ export class MissionRun {
   /** Opens the crate in reach (E / the touch button): its item goes to the hero once. */
   interact(time = this.lastTime) {
     const pk = this.interactTarget;
+    if (pk && pk.def.kind === 'weapon') return this._takeGun(pk.e); // D167: a dead man's gun
     if (pk && pk.def.kind === 'door') return this.useStairs(pk.def.stairs, time); // D150: a stairs door (E / the button)
     if (!pk || pk.openedAt >= 0 || this.over || !this.player.alive || pk.def.kind !== 'crate') return false;
     pk.openedAt = time;
@@ -351,7 +380,16 @@ export class MissionRun {
     let item = pk.item;
     if (WEAPONS[item] && !WEAPONS[item].hostile) { // (D148: any gun of the hero — the stash's silenced pistol, the sniper rifle)
       if (this.inventory.includes(item)) item = 'ammo-' + item; // D88: carried already → its reserve is topped up
-      this.giveWeapon(pk.item);
+      const old = this.giveWeapon(pk.item, true, pk.held || null);
+      // D167: swapped — the gun let go stays in the crate (taken back the same way); a training chest refills its own
+      if (old && !(d.refill > 0)) {
+        this.events.emit('crateOpened', item, count, d.id);
+        if (d.gives) this.give(d.gives, time); // (a story stash: its fact all the same)
+        pk.item = old.id; pk.held = old; pk.openedAt = -1; pk.taken = false;
+        this.interactTarget = null;
+        return true;
+      }
+      pk.held = null;
     } else if (item === 'grenades') {
       this.grenades.add('frag', count);
     } else if (item === 'ammo' && d.for) {
@@ -367,6 +405,17 @@ export class MissionRun {
     // D112 (user): a crate picked up is gone at once (not on the training ground: its chests stay and refill)
     if (!this.level.manualCrates) pk.taken = true;
     this.interactTarget = null;
+    return true;
+  }
+
+  /** D167: the gun on a dead man taken — the hero's own one of that slot (if any) left on him instead. */
+  _takeGun(e) {
+    if (!e || !e.drop || this.over || !this.player.alive) return false;
+    const d = e.drop, old = this.giveWeapon(d.id, true, d);
+    e.drop = old;
+    this.events.emit('gunTaken', d.id, old ? old.id : null);
+    this.interactTarget = null;
+    this._gunTarget = null;
     return true;
   }
 
@@ -407,21 +456,37 @@ export class MissionRun {
       } else if (d <= INTERACT.pickupRadius + p.radius) this._pickup(pk, time);
     }
     this.interactTarget = best;
-    if (!best && this.mode && this.mode.personTarget) this.interactTarget = this.mode.personTarget(); // D159: tie up / interrogate
     // D110 (user): crates (weapons, rounds, grenades, medkits) open by themselves once he is in reach — not on the training
     // ground (its lessons teach E / the button; level.manualCrates)
-    if (best && best.def.kind === 'crate' && !this.level.manualCrates && !this.over) this.interact(time);
+    if (best && best.def.kind === 'crate' && !this.level.manualCrates && !this.over && !this.swapsGun(best.item)) this.interact(time); // (D167: a swap — by E)
     // D85: what a dead enemy carried (the supervisor's key card) is taken by walking over his body; D88: his rounds too
+    // D167 (user): his gun — standing on him: the same gun as the hero's gives its rounds by itself, another one is
+    // offered (E: taken, swapped — the hero's own one left on the body, to be swapped back while he lies there)
+    let gunAt = null, gunD = Infinity;
     for (const e of this.enemies) {
-      if (e.alive || (!e.carries && !(e.ammoDrop > 0))) continue;
-      if (Math.hypot(p.x - e.x, p.y - e.y) > INTERACT.pickupRadius + p.radius + 6) continue;
-      if (e.ammoDrop > 0) e.ammoDrop -= this.giveAmmo(e.ammoType, e.ammoDrop); // what does not fit stays on him
-      if (!e.carries) continue;
+      if (e.alive || (!e.carries && !e.drop)) continue;
+      const dd = Math.hypot(p.x - e.x, p.y - e.y);
+      if (dd > INTERACT.pickupRadius + p.radius + 6) continue;
+      if (e.drop && this.inventory.includes(e.drop.id)) {
+        const W = WEAPONS[e.drop.id], w = this.weaponStates[e.drop.id];
+        const take = Math.max(0, Math.min(e.drop.reserve, (W.reserveMax ?? Infinity) - w.reserve));
+        if (take > 0) { w.reserve += take; e.drop.reserve -= take; this.events.emit('ammoPickup', W.ammo, take, e.drop.id); }
+        if (e.drop.reserve <= 0) e.drop = null; // (what does not fit stays on him)
+      } else if (e.drop && dd < gunD) { gunD = dd; gunAt = e; }
+      if (!e.carries || dd > INTERACT.pickupRadius + p.radius + 6) continue;
       if (e.carries === 'keycard') this.has.keycard = true;
       else if (e.carries in this.has) this.has[e.carries] = true; // D148: a story item (the liquidation order)
       this.events.emit('pickup', e.carries, `loot_${e.id}`);
       e.carries = null;
     }
+    // D167: the gun he stands on — the interaction when no pickup is in reach ("E · TAKE / SWAP", its icon)
+    if (gunAt) {
+      const G = this._gunPk || (this._gunPk = { def: { id: 'gun', kind: 'weapon', x: 0, y: 0 }, taken: false, openedAt: -1 });
+      G.def.x = gunAt.x; G.def.y = gunAt.y; G.e = gunAt; G.item = gunAt.drop.id;
+      this._gunTarget = G;
+    } else this._gunTarget = null;
+    if (!best && this._gunTarget && !this.over) this.interactTarget = this._gunTarget;
+    if (!this.interactTarget && this.mode && this.mode.personTarget) this.interactTarget = this.mode.personTarget(); // D159: tie up / interrogate
     // the hero with the key card unlocks a key-card door from close by
     if (this.has.keycard) {
       for (const dr of this.doors) {
@@ -661,8 +726,9 @@ export class MissionRun {
     e.reported = true;
     this.stats.kills += 1;
     // D88: the rounds he leaves (by the class of his gun), rolled once with the run's seeded RNG
-    const type = e.gun && e.gun.stats.drops, R = type && AMMO_DROPS[type];
-    if (R && !e.noDrop) { e.ammoType = type; e.ammoDrop = R[0] + Math.floor(this.rng.next() * (R[1] - R[0] + 1)); }
+    // D167 (user: the guns drop as in shooters): his gun (one of its pool, rolled once with the run's seeded RNG) with
+    // part of a magazine and a few rounds (data/weapons.js weaponDrop)
+    if (!e.noDrop && e.gun) e.drop = weaponDrop(e.gun.stats.id, this.rng);
     this.particles.burst(e.x, e.y, 10, 120, 0.4, 2.6, '#7a1414');
   }
 
@@ -695,7 +761,7 @@ export class MissionRun {
     if (input.consumePressed('switchWeapon')) this.switchWeapon();
     if (input.consumePressed('switchWeaponPrev')) this.switchWeapon(null, -1);
     // D88: 1 / 2 / 3 — the pistol / SMG / M4A1 slots (a slot not carried does nothing); D148: 4 the sniper; D165: 5 the shotgun
-    for (let n = 0; n < 5; n++) if (input.consumePressed(`weapon${n + 1}`)) { const id = this.slotWeapon(n); if (id) this.switchWeapon(id); }
+    for (let n = 0; n < 5; n++) if (input.consumePressed(`weapon${n + 1}`)) { const id = this.slotWeapon(Math.min(n, 1)); if (id) this.switchWeapon(id); } // (D167: 1 — the pistol, 2 (and up) — the other gun)
     if (input.consumePressed('interact')) this.interact(time);
 
     // D93 (user): the mobile version no longer fires by itself — the aim locks onto the nearest target in reach (aim
@@ -733,7 +799,10 @@ export class MissionRun {
 
     for (let i = this.enemies.length - 1; i >= 0; i--) { // bodies vanish after a long while (never during a fight)
       const e = this.enemies[i];
-      if (!e.alive && !e.noFade && !e.carries && time - e.deathAt > this.bodyFade) this.enemies.splice(i, 1); // (D148: Moro stays; D160: a body with a story item on it stays until it is taken)
+      if (!e.alive && !e.noFade && !e.carries && time - e.deathAt > this.bodyFade) {
+        this.enemies.splice(i, 1); // (D148: Moro stays; D160: a body with a story item on it stays until it is taken)
+        if (this._gunTarget && this._gunTarget.e === e) { this._gunTarget = null; if (this.interactTarget && this.interactTarget.e === e) this.interactTarget = null; } // (D167: his gun goes with him)
+      }
     }
     this.particles.update(dt);
   }

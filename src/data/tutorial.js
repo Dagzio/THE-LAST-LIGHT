@@ -22,14 +22,17 @@ export const TUTORIAL = {
   fallTime: 2.7,         // D126: s a death clip plays (the longest, 2.63) — a briefing waiting for a fall waits this long
   targetsDown: 1.0,      // D143: s after the last target of a range lesson is hit (its fall + a moment lying) — then the briefing
   steps: [
-    { id: 'arm', touchKey: 'tut.tobj.arm', textKey: 'tut.obj.arm', keys: ['E'], dialogue: 'tut.start', target: [395, 1330], need: 2, opens: 'gA',
-      hl: [{ pickup: 'chest_smg', unless: 'smg' }, { pickup: 'chest_rifle', unless: 'rifle' }], ui: { interact: 'E' } },
+    // D167 (user: two slots — a pistol and one other gun): the SMG first; the M4A1 later, swapped for it (the lesson of the swap)
+    { id: 'arm', touchKey: 'tut.tobj.arm', textKey: 'tut.obj.arm', keys: ['E'], dialogue: 'tut.start', target: [290, 1330], need: 1, opens: 'gA',
+      hl: [{ pickup: 'chest_smg', unless: 'smg' }], ui: { interact: 'E' } },
     { id: 'hits', weapon: 'pistol', touchKey: 'tut.tobj.pistol', textKey: 'tut.obj.pistol', keys: ['1', 'key.lmb'], dialogue: 'tut.range', target: [325, 760], need: 3,
       hl: [{ targets: true }], ui: { weapon: '1', fire: 'key.lmb' } }, // D108: the TAP-to-fire hint only here (its first lesson)
     { id: 'hits', weapon: 'smg', touchKey: 'tut.tobj.smg', textKey: 'tut.obj.smg', keys: ['2'], dialogue: 'tut.switch', target: [475, 770], need: 6, // D126 (user): 6 shots for the SMG / rifle
       hl: [{ targets: true }], ui: { weapon: '2' } },
-    { id: 'hits', weapon: 'rifle', touchKey: 'tut.tobj.rifle', textKey: 'tut.obj.rifle', keys: ['3'], dialogue: 'tut.rifle', target: [535, 760], need: 6, // D143 (user)
-      hl: [{ targets: true }], ui: { weapon: '3' } },
+    { id: 'swap', weapon: 'rifle', touchKey: 'tut.tobj.swap', textKey: 'tut.obj.swap', keys: ['E'], dialogue: 'tut.rifle', target: [500, 1320], talkAt: [475, 770], // D167
+      hl: [{ pickup: 'chest_rifle', unless: 'rifle' }], ui: { interact: 'E' } },
+    { id: 'hits', weapon: 'rifle', touchKey: 'tut.tobj.rifle', textKey: 'tut.obj.rifle', keys: ['2'], target: [535, 760], need: 6, // D143 (user; D167: slot 2)
+      hl: [{ targets: true }], ui: { weapon: '2' } },
     { id: 'reload', touchKey: 'tut.tobj.reload', textKey: 'tut.obj.reload', keys: ['R'], dialogue: 'tut.reload', ui: { reload: 'R' } },
     { id: 'ammo', touchKey: 'tut.tobj.ammo', textKey: 'tut.obj.ammo', keys: ['E'], target: [560, 990], opens: 'gB', hl: [{ pickup: 'ammo_table' }], ui: { interact: 'E' } },
     { id: 'coverLow', touchKey: 'tut.tobj.coverLow', textKey: 'tut.obj.coverLow', keys: ['Q'], dialogue: 'tut.cover', target: [280, 460], hl: [{ prop: [280, 440] }], ui: { cover: 'Q' } },
@@ -58,6 +61,6 @@ export const TUTORIAL = {
   // D116 (user): where a failed lesson starts again (systems/TutorialDirector.js applyCheckpoint): its step, the hero's
   // spot [x, y, facing], the guns he carries by then, the enemies of the yards behind him (gone), pickups already taken
   checkpoints: {
-    stealth: { step: 'takedown', at: [850, 340, 0], weapons: ['smg', 'rifle'], clear: ['cover1', 'cover2'], taken: [] },
+    stealth: { step: 'takedown', at: [850, 340, 0], weapons: ['rifle'], clear: ['cover1', 'cover2'], taken: [] }, // (D167: the pistol + the M4A1 swapped in)
   },
 };

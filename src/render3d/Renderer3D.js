@@ -1256,10 +1256,7 @@ export class Renderer3D {
         const age = time - e.deathAt, s = Math.min(1, Math.max(0, (age - 0.8) / 2.5)) * 34;
         if (s > 0.5) { P.set(ex + Math.cos(e.faceAngle) * 16, 0.5, ey + Math.sin(e.faceAngle) * 16); S.set(s, s, 1); M.compose(P, FLAT_X, S); this.pools.setMatrixAt(pools++, M); }
       }
-      if (!e.alive && e.ammoDrop > 0 && mags < MAX_POOLS && vis && time - e.deathAt > 0.8) { // D88
-        P.set(ex, 22 + Math.sin(time * 3 + e.id) * 2.5, ey); Q.setFromAxisAngle(UP, time * 2 + e.id); S.set(1, 1, 1);
-        M.compose(P, Q, S); this.ammoMarks.setMatrixAt(mags++, M);
-      }
+      // (D167, user: no magazine over the bodies — standing on one, the HUD offers his gun: its button and icon)
       if (!vis) continue;
       const g = e.gun, ai = e.ai;
       const sp = e.alive ? Math.hypot(e.vx, e.vy) : 0;
