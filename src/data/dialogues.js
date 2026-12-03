@@ -10,10 +10,13 @@ export const SPEAKERS = {
   // D148: Director Vance (the user's NEW/dialogue/Wance.png); D151: the port's dispatcher (NEW/dialogue/Dispatcher.png)
   vance: { nameKey: 'dlg.name.vance', portrait: 'assets/ui/dialogue/vance.webp', side: 'left' },
   dispatcher: { nameKey: 'dlg.name.dispatcher', portrait: 'assets/ui/dialogue/dispatcher.webp', side: 'left' },
+  // D170: Corvin (the user's NEW/dialogue/Corvin.png)
+  corvin: { nameKey: 'dlg.name.corvin', portrait: 'assets/ui/dialogue/corvin.webp', side: 'left' },
 };
 
 const H = (key) => ['handler', key], K = (key) => ['hero', key];
 const V = (key) => ['vance', key], D = (key) => ['dispatcher', key]; // D148
+const C = (key) => ['corvin', key]; // D170
 
 /** id → lines [speaker, locale key]. */
 export const DIALOGUES = {
@@ -53,6 +56,13 @@ export const DIALOGUES = {
   'fac.photo': [K('dlg.ffp.1'), H('dlg.ffp.2'), H('dlg.ffp.3')],    // the photo taken — the key moment; the charges
   'fac.escape': [H('dlg.ffe.1')],                                   // the charges set — 45 s
   'fac.out': [H('dlg.ffo.1'), K('dlg.ffo.2')],                      // out through the checkpoint
+  // ---- D170: Eastern Europe level 5 — Corvin's mansion
+  'man.start': [H('dlg.ms.1'), K('dlg.ms.2'), H('dlg.ms.3')],
+  'man.vault': [H('dlg.mv.1')],                                              // in the house: the strong room
+  'man.talk': [K('dlg.mt.1'), C('dlg.mt.2'), K('dlg.mt.3'), C('dlg.mt.4')],  // [ДОПРОС]
+  'man.token': [K('dlg.mk.1'), H('dlg.mk.2'), H('dlg.mk.3')],                // the lights back: the token (the key moment)
+  'man.garage': [K('dlg.mg.1'), H('dlg.mg.2')],                              // the phone and the ledger found
+  'man.out': [H('dlg.mo.1'), K('dlg.mo.2')],                                 // out through the driveway's gate
   // ---- office · stealth
   'stealth.start': [H('dlg.ss.1'), K('dlg.ss.2'), H('dlg.ss.3'), H('dlg.ss.4'), K('dlg.ss.5')],
   'stealth.keycard': [K('dlg.sk.1'), H('dlg.sk.2')],
@@ -99,6 +109,7 @@ export const LEVEL_DIALOGUES = {
   flat: { mission: { start: 'flat.start', stash: 'flat.stash', order: 'flat.order' } },
   terminal: { mission: { start: 'term.start', gangway: 'term.board' } },
   factory: { mission: { start: 'fac.start' } }, // D169
+  mansion: { mission: { start: 'man.start' } }, // D170
 };
 
 /** Letters per second of the typed text (fast — the user asked for a quick typewriter). */

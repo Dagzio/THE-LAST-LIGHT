@@ -64,6 +64,15 @@ const PROP_LIGHTS = {
   // D169: Corvin's plant — the caged lamps on its walls, the gate's red beacons, the server crates' LEDs, the screens
   ee_lamp: [['lamp', 16, 0, 1.4, 1.2]], ee_beacon: [['red', 10, 0, 0.8, 0.8]], ee_servers: [['rack', 22, 0, 1.2, 1.0]],
   ee_laptop: [['screen', 4, 0, 0.8, 0.8]], ee_desk_lamp: [['desk', 0, 0, 1, 1]],
+  // D170: Corvin's mansion — its sconces and lanterns, lamps, the chandelier, the fire, the monitors, the garage's lights
+  em_interior_sconce_on: [['wall', 14, 0, 1.3, 0.9]], em_wall_lantern_on: [['lamp', 14, 0, 1.2, 1.1]],
+  em_pier_lantern_on: [['lamp', 0, 0, 1, 1]], em_garden_lamp_on: [['lamp', 0, 0, 1.3, 1.3]],
+  em_shaded_lamp_on: [['desk', 0, 0, 1.2, 1.2]], em_brass_desk_lamp_on: [['desk', 0, 0, 1.1, 1.1]],
+  em_study_floor_lamp_on: [['lamp', 0, 0, 1.1, 1.1]], em_chandelier_on: [['ceiling', 0, 0, 1.4, 1.4]],
+  em_billiard_light_on: [['ceiling', 0, 0, 1.3, 0.8]], em_candelabrum_lit: [['desk', 0, 0, 0.9, 0.9]],
+  em_fireplace_lit: [['lamp', 22, 0, 1.6, 1.2]], em_cctv_desk_on: [['screen', 12, 0, 2.2, 1.0]],
+  em_garage_pendant_on: [['lamp', 0, 0, 1, 1]], em_garage_strip_on: [['cool', 14, 0, 1.4, 0.8]],
+  em_window_mansion_glass_warm: [['led', 10, 0, 1.2, 0.8]],
 };
 
 /**

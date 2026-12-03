@@ -1,0 +1,212 @@
+// D170 — Eastern Europe, level 5 "Corvin's mansion" (LEVELS_EE_D163.md, STORY_DESIGN_D133.md §6). Laid out from the
+// user's references and the catalogue's own placement of them (props: mansion.props.js, tools/build-mansion-layout.py):
+//   L05-1 — the mansion in the pine wood at night in a blizzard: the formal garden (hedges, the frozen fountain, statues,
+//   the greenhouse, the iron railing and its gate — the start), the terrace with its balustrade, the house: the dining
+//   room, the conservatory, the marble hall with its grand stair, the strong room behind it (Corvin's panic room), the
+//   security office, the kitchen, the billiard room;
+//   L05-2 — behind the house (turned so that its door is the house's back door): Corvin's study, the garage under it with
+//   the four cars and the workbench (the shotgun), the driveway and its gate (the way out).
+// Section 1: [стелс] get into the house (the blizzard: the guards outside see ×0.8, hear ×0.5) → [ШТУРМ КОМНАТЫ] the
+// strong room's door blown, the slow motion, three bodyguards — Corvin must live → [ЗАХВАТ] → [ДОПРОС].
+// Section 2: [СЦЕНА] the lights out 5 s — Corvin dead, the token on his chest → [ОБЫСК] his phone and ledger in the study
+// → [БОЙ] out through the garage (shotgunners), the driveway's gate.
+import { MANSION_PROPS, MANSION_SOLIDS } from './mansion.props.js';
+
+const W = (x0, y0, x1, y1, style, gaps = [], extra = {}) => ({ x0, y0, x1, y1, style, gaps, ...extra });
+const PI = Math.PI;
+
+/** The study and the garage (L05-2, turned 180°) → world. */
+const S2 = (px, py) => [Math.round(496 - (px - 812) * 1.3), Math.round(40 + (890 - py) * 1.3)];
+
+/** The garden as a grid of rooms round its hedges (rule 14: rooms and openings, no navmesh — as the terminal's yard). */
+function gridZones(prefix, rect, nx, ny, blocks, floor, light, clear = 24) {
+  const [x0, y0, x1, y1] = rect, cw = (x1 - x0) / nx, ch = (y1 - y0) / ny;
+  const zones = [], openings = [];
+  const id = (i, j) => `${prefix}${i}_${j}`;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    zones.push({ id: id(i, j), rect: [Math.round(x0 + i * cw), Math.round(y0 + j * ch), Math.round(x0 + (i + 1) * cw), Math.round(y0 + (j + 1) * ch)], floor, light, wallLights: false });
+  }
+  const gap = (px, py) => { let d = Infinity; for (const [a, b, c, e] of blocks) { const dx = Math.max(a - px, 0, px - c), dy = Math.max(b - py, 0, py - e); d = Math.min(d, Math.hypot(dx, dy)); } return d; };
+  const best = (pts) => { let m = null, md = clear; for (const p of pts) { const d = gap(p[0], p[1]); if (d > md) { md = d; m = p; } } return m; };
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const zx0 = x0 + i * cw, zy0 = y0 + j * ch;
+    if (i + 1 < nx) { const x = Math.round(zx0 + cw), p = best(Array.from({ length: 15 }, (_, k) => [x, Math.round(zy0 + ch * (k + 0.5) / 15)])); if (p) openings.push({ x: p[0], y: p[1], zones: [id(i, j), id(i + 1, j)] }); }
+    if (j + 1 < ny) { const y = Math.round(zy0 + ch), p = best(Array.from({ length: 15 }, (_, k) => [Math.round(zx0 + cw * (k + 0.5) / 15), y])); if (p) openings.push({ x: p[0], y: p[1], zones: [id(i, j), id(i, j + 1)] }); }
+  }
+  return { zones, openings, id };
+}
+const GARDEN = gridZones('g', [0, 1838, 2170, 2422], 5, 3, MANSION_SOLIDS, 'snow', 'dark');
+
+// the gravel paths (render: slabs a hair over the snow) — the gate to the terrace, round the fountain, along the sides,
+// the east path round the house to the driveway, the driveway
+const PATHS = [
+  [960, 1838, 1128, 2422], [328, 2040, 1560, 2120], [328, 1838, 448, 2422], [1128, 2352, 2096, 2412],
+  [1984, 60, 2096, 2412], [396, 60, 596, 271], [150, 180, 830, 271], [960, 2422, 1128, 2500],
+];
+// the grand stair in the hall (render: its treads rising north; walled off — it leads to the floor above, never reached)
+const STAIR = [900, 1380, 1110, 1600];
+const TREADS = Array.from({ length: 8 }, (_, k) => ({ rect: [STAIR[0], STAIR[3] - 27.5 * (k + 1), STAIR[2], STAIR[3] - 27.5 * k], h: 8 * (k + 1), wall: 'em_marble', roof: 'flat', top: 'em_marble', lip: false }));
+const HOUSE_ROOMS = ['dining', 'conservatory', 'hall_w', 'hall_c', 'hall_e', 'security', 'kitchen', 'billiard'];
+
+export const MANSION = {
+  id: 'mansion',
+  nameKey: 'level.mansion.name',
+  descKey: 'level.mansion.desc',
+  location: 'europe',
+  requires: 'factory',
+  preview: 'assets/ui/previews/mansion.webp',
+  width: 2170,
+  height: 2500,
+  wallHeight: 96,
+  wallThickness: 20,
+  outdoor: true,
+  buildingRect: [152, 1116, 1920, 1730], // (the house)
+  playerSpawn: { x: 1044, y: 2470, angle: -PI / 2 }, // at the garden's gate
+  menuModes: ['mission'],
+  modes: { mission: {} },
+  loadout: { weapons: ['pistol_sd', 'smg'], grenades: { frag: 2 } },
+  enemyTypes: ['mercenary', 'bodyguard', 'enforcer', 'shotgunner', 'corvin'],
+  sounds: [],
+  ambience: { snow: 'blizzard' },
+  blizzard: { sight: 0.8, noise: 0.5 },
+  indoor: { zones: [...HOUSE_ROOMS, 'vault', 'study', 'garage'] },
+  outside: 'snow',
+  lighting: { hemi: 0.55, key: 0.62, exposure: 0.85, sky: 0x8ea4cc, ground: 0x1c2029, sun: 0xb8c8e6, background: 0x04060a },
+  blocks: [
+    ...PATHS.map((r) => ({ rect: r, h: 0.3, wall: 'masonry', roof: 'flat', top: 'em_gravel', lip: false })),
+    ...TREADS,
+  ],
+
+  zones: [
+    // --- the house
+    { id: 'dining', rect: [232, 1116, 784, 1392], floor: 'em_oak', light: 'warm', wallLights: false },
+    { id: 'conservatory', rect: [152, 1392, 784, 1730], floor: 'em_flagstone', light: 'dim', wallLights: false },
+    { id: 'hall_w', rect: [784, 1116, 1032, 1730], floor: 'em_marble', light: 'warm', wallLights: false },
+    { id: 'vault', rect: [1032, 1116, 1256, 1356], floor: 'em_inlay', light: 'dim', wallLights: false },
+    { id: 'hall_c', rect: [1032, 1356, 1256, 1730], floor: 'em_marble', light: 'warm', wallLights: false },
+    { id: 'hall_e', rect: [1256, 1116, 1336, 1730], floor: 'em_marble', light: 'warm', wallLights: false },
+    { id: 'security', rect: [1336, 1116, 1576, 1408], floor: 'em_carpet', light: 'dim', wallLights: false },
+    { id: 'kitchen', rect: [1576, 1116, 1920, 1408], floor: 'em_kitchen', light: 'warm', wallLights: false },
+    { id: 'billiard', rect: [1336, 1408, 1920, 1730], floor: 'em_oak', light: 'dim', wallLights: false },
+    // --- the study and the garage behind it, the driveway, the wood round them
+    { id: 'study', rect: [122, 696, 876, 1116], floor: 'em_oak', light: 'dark', wallLights: false },
+    { id: 'garage', rect: [122, 271, 876, 696], floor: 'em_epoxy', light: 'dim', wallLights: false },
+    { id: 'out_n', rect: [0, 0, 2170, 60], floor: 'snow', light: 'dark', wallLights: false },
+    { id: 'drive', rect: [0, 60, 2170, 271], floor: 'snow', light: 'dark', wallLights: false },
+    { id: 'wood_w', rect: [0, 271, 122, 1116], floor: 'snow', light: 'dark', wallLights: false },
+    { id: 'wood_e', rect: [876, 271, 2170, 1116], floor: 'snow', light: 'dark', wallLights: false },
+    // --- round the house: its sides, the terrace, the garden (its grid), the road at the gate
+    { id: 'side_w1', rect: [0, 1116, 232, 1392], floor: 'snow', light: 'dark', wallLights: false },
+    { id: 'side_w2', rect: [0, 1392, 152, 1730], floor: 'snow', light: 'dark', wallLights: false },
+    { id: 'side_e', rect: [1920, 1116, 2170, 1730], floor: 'snow', light: 'dark', wallLights: false },
+    { id: 'terrace', rect: [0, 1730, 2170, 1838], floor: 'em_terrace', light: 'dark', wallLights: false },
+    ...GARDEN.zones,
+    { id: 'road', rect: [0, 2422, 2170, 2500], floor: 'snow', light: 'dark', wallLights: false },
+  ],
+
+  walls: [
+    // the house's outer walls (ashlar; the conservatory glass): the back door to the study, the front door, the
+    // conservatory's door to the terrace, the kitchen's to the east side
+    W(122, 1116, 1920, 1116, 'ashlar', [[812, 876]]), W(232, 1116, 232, 1392, 'ashlar'),
+    W(152, 1392, 784, 1392, 'glass', [[442, 506]]), W(152, 1392, 152, 1730, 'glass'), W(152, 1730, 784, 1730, 'glass', [[410, 476]]),
+    W(784, 1730, 1920, 1730, 'ashlar', [[1040, 1110]]), W(1920, 1116, 1920, 1730, 'ashlar', [[1170, 1234]]),
+    // inside (dark panelling): the dining room's and the conservatory's doors to the hall; the strong room (its armoured
+    // door: doors[]); the security office, the kitchen, the billiard room
+    W(784, 1116, 784, 1730, 'panelling', [[1282, 1346], [1568, 1632]]),
+    W(1032, 1116, 1032, 1356, 'panelling'), W(1256, 1116, 1256, 1356, 'panelling'), W(1032, 1356, 1256, 1356, 'panelling', [[1134, 1198]]),
+    W(1336, 1116, 1336, 1730, 'panelling', [[1323, 1387], [1468, 1532]]), W(1336, 1408, 1920, 1408, 'panelling', [[1744, 1808]]),
+    W(1576, 1116, 1576, 1408, 'panelling', [[1251, 1315]]),
+    // the grand stair walled off (it leads up to the floor above)
+    W(STAIR[0], STAIR[1], STAIR[2], STAIR[1], 'edge'), W(STAIR[0], STAIR[1], STAIR[0], STAIR[3], 'edge'),
+    W(STAIR[2], STAIR[1], STAIR[2], STAIR[3], 'edge'), W(STAIR[0], STAIR[3], STAIR[2], STAIR[3], 'edge'),
+    // the study (its door to the garage's stair) and the garage (its two roller doors open to the driveway)
+    W(122, 696, 122, 1116, 'ashlar'), W(876, 696, 876, 1116, 'ashlar'), W(122, 696, 876, 696, 'panelling', [[790, 850]]),
+    W(122, 271, 122, 696, 'garage_wall'), W(876, 271, 876, 696, 'garage_wall'), W(122, 271, 876, 271, 'garage_wall', [[200, 420], [560, 780]]),
+    // the terrace's balustrade (its steps down to the garden), the garden's railing and its gate, the driveway's
+    W(158, 1838, 1902, 1838, 'balustrade', [[328, 456], [896, 1192], [1736, 1840]]),
+    W(0, 2422, 2170, 2422, 'ironfence', [[968, 1120]]), W(0, 60, 2170, 60, 'balustrade', [[420, 572]]),
+  ],
+  doors: [
+    // the strong room's armoured door — blown by the charge (objective 'vault')
+    { id: 'vault_door', x: 1166, y: 1356, axis: 'x', width: 64, kind: 'secure', lock: 'vault', zones: ['hall_c', 'vault'] },
+  ],
+  openings: [
+    ...GARDEN.openings,
+    // the house
+    { x: 784, y: 1314, zones: ['dining', 'hall_w'] }, { x: 784, y: 1600, zones: ['conservatory', 'hall_w'] },
+    { x: 474, y: 1392, zones: ['dining', 'conservatory'] }, { x: 443, y: 1730, zones: ['conservatory', 'terrace'] },
+    { x: 1032, y: 1660, zones: ['hall_w', 'hall_c'] }, { x: 1256, y: 1500, zones: ['hall_c', 'hall_e'] }, { x: 1075, y: 1730, zones: ['hall_c', 'terrace'] },
+    { x: 1336, y: 1355, zones: ['hall_e', 'security'] }, { x: 1336, y: 1500, zones: ['hall_e', 'billiard'] },
+    { x: 1576, y: 1283, zones: ['security', 'kitchen'] }, { x: 1776, y: 1408, zones: ['kitchen', 'billiard'] }, { x: 1920, y: 1202, zones: ['kitchen', 'side_e'] },
+    // behind it: the back door, the study's stair down to the garage, its doors, the driveway, the wood
+    { x: 844, y: 1116, zones: ['hall_w', 'study'] }, { x: 820, y: 696, zones: ['study', 'garage'] },
+    { x: 310, y: 271, zones: ['garage', 'drive'] }, { x: 670, y: 271, zones: ['garage', 'drive'] }, { x: 496, y: 60, zones: ['drive', 'out_n'] },
+    { x: 60, y: 271, zones: ['drive', 'wood_w'] }, { x: 1500, y: 271, zones: ['drive', 'wood_e'] },
+    { x: 60, y: 1116, zones: ['wood_w', 'side_w1'] }, { x: 2040, y: 1116, zones: ['wood_e', 'side_e'] },
+    // round the house
+    { x: 76, y: 1392, zones: ['side_w1', 'side_w2'] }, { x: 76, y: 1730, zones: ['side_w2', 'terrace'] }, { x: 2040, y: 1730, zones: ['side_e', 'terrace'] },
+    // the terrace's steps and its ends to the garden
+    ...[[80, 0], [392, 0], [1044, 2], [1788, 4], [2100, 4]].map(([x, i]) => ({ x, y: 1838, zones: ['terrace', GARDEN.id(i, 0)] })),
+    { x: 1044, y: 2422, zones: [GARDEN.id(2, 2), 'road'] },
+  ],
+
+  props: [
+    ...MANSION_PROPS,
+  ],
+
+  decals: [{ t: 'scuff', x: 1075, y: 1760, w: 120 }, { t: 'dirt', x: 496, y: 230, w: 160 }, { t: 'scuff', x: 670, y: 300, w: 140 }],
+  lights: [{ x: 1075, y: 1690, kind: 'ceiling', sx: 1.3, sz: 1 }, { x: 260, y: 1050, kind: 'lamp', sx: 1.5, sz: 1.2 }],
+
+  enemies: [
+    // --- the garden (5): the paths, the terrace
+    { type: 'mercenary', x: 1044, y: 1955, angle: PI / 2, patrol: [[1044, 1955, 3, PI / 2], [1045, 1955, 3, PI / 2 + 0.6], [1044, 1956, 3, PI / 2 - 0.6]] }, // (the terrace steps' sentry: the main path watched — the way round by the hedges)
+    { type: 'mercenary', x: 388, y: 2350, angle: -PI / 2, patrol: [[388, 2350, 2, 0], [388, 1900, 2, 0]] },
+    { type: 'mercenary', x: 2040, y: 1900, angle: PI / 2, patrol: [[2040, 1900, 2, PI], [2040, 2380, 2, PI], [1500, 2382, 2, -PI / 2]] },
+    { type: 'mercenary', x: 600, y: 2080, angle: 0, patrol: [[600, 2080, 2, PI / 2], [1500, 2080, 2, PI / 2]] },
+    { type: 'mercenary', x: 300, y: 1785, angle: 0, patrol: [[300, 1785, 3, PI / 2], [1850, 1785, 3, PI / 2]] },
+    // --- the house (8): six bodyguards, two enforcers
+    { type: 'bodyguard', x: 1180, y: 1660, angle: -PI / 2 },
+    { type: 'bodyguard', x: 850, y: 1450, angle: 0, patrol: [[850, 1450, 2.5, 0], [850, 1680, 2, -PI / 2]] },
+    { type: 'bodyguard', x: 700, y: 1240, angle: PI / 2, patrol: [[700, 1240, 2.5, PI], [400, 1350, 2.5, 0]] },
+    { type: 'bodyguard', x: 690, y: 1600, angle: PI, patrol: [[690, 1600, 3, PI], [300, 1500, 3, 0]] },
+    { type: 'bodyguard', x: 1500, y: 1330, angle: -PI * 0.75 },
+    { type: 'bodyguard', x: 1800, y: 1520, angle: PI, patrol: [[1800, 1520, 3, PI], [1520, 1690, 3, 0]] },
+    { type: 'enforcer', x: 1520, y: 1620, angle: -PI / 2 },
+    { type: 'enforcer', x: 1720, y: 1250, angle: PI / 2, patrol: [[1720, 1250, 3, PI], [1860, 1350, 3, -PI / 2]] },
+    // --- the strong room: three bodyguards; Corvin (to be taken alive — never killed by the hero's rounds / grenades)
+    { type: 'bodyguard', x: 1090, y: 1300, angle: PI / 2, tag: 'guard' }, { type: 'bodyguard', x: 1200, y: 1300, angle: PI / 2, tag: 'guard' },
+    { type: 'bodyguard', x: 1140, y: 1180, angle: PI / 2, tag: 'guard' },
+    { type: 'corvin', x: 1100, y: 1170, angle: PI / 2, tag: 'corvin', protect: true, capture: true, harmless: true },
+  ],
+
+  pickups: [
+    { id: 'vault_charge', kind: 'plant', task: 'vault', x: 1166, y: 1382, h: 52, ch: 34, dormant: true },
+    // the study's spots (the phone and the ledger among them, by the run's seed): the desk, the wall safe, the globe bar,
+    // a bookcase, the drinks table
+    ...[[844, 340], [870, 100], [749, 205], [607, 100], [1058, 290]].map(([px, py], i) => { const [x, y] = S2(px, py); return { id: `study${i}`, kind: 'search', task: 'ledger', x, y }; }),
+    // the shotgun on the garage's workbench
+    { id: 'shotgun_case', kind: 'crate', item: 'shotgun', ...(([x, y]) => ({ x, y: y - 40 }))(S2(915, 453)) }, // (in front of it — the garage side)
+    { id: 'ammo_house', kind: 'crate', item: 'ammo', count: 2, x: 1890, y: 1690 },
+    { id: 'ammo_garage', kind: 'crate', item: 'ammo', count: 2, x: 150, y: 660 },
+    { id: 'grenades_garden', kind: 'crate', item: 'grenades', count: 2, x: 1630, y: 2390 },
+  ],
+
+  objectives: [
+    { id: 'house', type: 'reach', room: HOUSE_ROOMS, textKey: 'obj.ee.house', target: [1075, 1730], done: 'inHouse' },
+    { id: 'vault', type: 'breach', door: 'vault_door', gives: 'vault', textKey: 'obj.ee.breach', done: 'breached', startDialogue: 'man.vault' },
+    { id: 'capture', type: 'capture', tag: 'corvin', textKey: 'obj.ee.capture', done: 'captured' },
+    { id: 'talk', type: 'interrogate', tag: 'corvin', textKey: 'obj.ee.talk', dialogue: 'man.talk', done: 'talked' },
+    { id: 'dark', type: 'blackout', duration: 5, kill: 'corvin', textKey: 'obj.ee.dark', done: 'lightsBack' },
+    { id: 'ledger', type: 'search', items: 2, gives: 'ledger', room: 'study', textKey: 'obj.ee.search', target: [844, 1116], done: 'ledger', startDialogue: 'man.token' },
+    {
+      id: 'garage', type: 'clear', tag: 'garage', textKey: 'obj.ee.garage', done: 'garageClear', startDialogue: 'man.garage',
+      spawn: [
+        { type: 'shotgunner', x: 300, y: 330, angle: PI / 2, tag: 'garage', hunt: true }, { type: 'shotgunner', x: 700, y: 330, angle: PI / 2, tag: 'garage', hunt: true },
+        { type: 'shotgunner', x: 496, y: 150, angle: PI / 2, tag: 'garage', hunt: true, delay: 4 },
+        { type: 'mercenary', x: 1200, y: 160, angle: PI, tag: 'garage', hunt: true, delay: 6 }, { type: 'mercenary', x: 60, y: 600, angle: 0, tag: 'garage', hunt: true, delay: 8 },
+      ],
+    },
+    { id: 'exit', textKey: 'obj.ee.exit', target: 'exit', startDialogue: 'man.out' },
+  ],
+  exit: { rect: [420, 0, 572, 60], x: 496, y: 30 },
+};

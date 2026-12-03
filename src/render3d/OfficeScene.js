@@ -54,6 +54,13 @@ const FLOORS = {
   apron: ['europe/concrete_apron_slabs.webp', 120], snow_soil: ['europe/ground_soil_snowy.webp', 120],
   ee_grating: ['europe/steel_grating.webp', 36], chequer: ['europe/steel_chequer_plate.webp', 36],
   snow_roof: ['europe/roof_flat_snowy.webp', 120],
+  // D170: level 5 — Corvin's mansion: its marble hall, herringbone oak, kitchen tiles, the garage's epoxy, the garden's
+  // gravel and the terrace's slabs, the conservatory's flagstones, the strong room's dark inlay, the frozen fountain
+  em_marble: ['europe/marble_white_tiles.webp', 72], em_oak: ['europe/oak_herringbone.webp', 60],
+  em_carpet: ['europe/carpet_runner.webp', 36], em_kitchen: ['europe/ceramic_kitchen_floor.webp', 72],
+  em_epoxy: ['europe/epoxy_garage_floor.webp', 120], em_gravel: ['europe/gravel_path_snowy.webp', 120],
+  em_terrace: ['europe/stone_terrace_slabs.webp', 90], em_flagstone: ['europe/stone_conservatory_flagstone.webp', 72],
+  em_pavers: ['europe/stone_greenhouse_pavers.webp', 60], em_inlay: ['europe/marble_dark_inlay.webp', 36],
 };
 const WALLS = {
   ext: ['concrete_blue', 130], int: ['plaster_cool', 110], warm: ['plaster_warm', 110], acoustic: ['acoustic', 80],
@@ -73,6 +80,10 @@ const WALLS = {
   factory_brick: ['europe/brick_factory_red_brown.webp', 60], corrugated: ['europe/steel_corrugated.webp', 60],
   concrete_fence: ['europe/concrete_fence_panel.webp', 90], masonry: ['europe/masonry_rough_foundation.webp', 60],
   snow_roof: ['europe/roof_flat_snowy.webp', 120],
+  // D170: the mansion — its ashlar front, the dark panelling inside, the garage's concrete, the grand stair's marble
+  ashlar: ['europe/limestone_facade_ashlar.webp', 90], panelling: ['europe/wood_dark_panelling.webp', 60],
+  wallpaper: ['europe/wallpaper_classic.webp', 36], garage_wall: ['europe/concrete_garage_wall.webp', 90],
+  em_marble: ['europe/marble_white_tiles.webp', 72],
 };
 /** D145: a texture of a story location — made on demand (its level only), not with the start-up set. */
 const isLocationTex = (file) => file.startsWith('marseille/') || file.startsWith('europe/'); // (D169: Eastern Europe)
@@ -81,7 +92,7 @@ const SPRITE_WALLS = { fence: 'mesh_fence', rail: 'guard_rail', banister: 'mf_ba
 /** D148: low walls — the roofs' parapets, the quay's edge, the ship's bulwark — stand this tall; the rest H. */
 const WALL_H = { parapet: 30, bulwark: 34 };
 /** D148: an edge that is never drawn — a roof's drop, the water's edge (it only stops walkers: core/LevelWorld.js). */
-const HIDDEN_WALLS = new Set(['edge', 'cfence']); // (D169: cfence — the plant's concrete fence: a solid wall drawn by its panels, data/props ee_fence)
+const HIDDEN_WALLS = new Set(['edge', 'cfence', 'balustrade', 'ironfence']); // (D170: the mansion's terrace balustrade / garden railing — drawn by their props) // (D169: cfence — the plant's concrete fence: a solid wall drawn by its panels, data/props ee_fence)
 
 /** D148: the ground height of a point in a zone (a raised platform: `elev`; a stair: `steps` rising along its axis). */
 export function zoneElev(z, x, y) {
