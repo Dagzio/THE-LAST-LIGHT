@@ -19,6 +19,9 @@ class Projectile {
     this.stats = null;       // explicit stats (else weaponId → the run's stats)
     this.hostile = false;    // KILL LIST: an enemy round (hits the hero only)
     this.spawnedAt = 0;
+    // D168: a shot between two heights (at / from the crane sniper): from (overX0, overY0) at overH0 to (overX1,
+    // overY1) at overH1 — it passes over the props below that line; overH1 0: an ordinary shot
+    this.overX0 = 0; this.overY0 = 0; this.overH0 = 0; this.overX1 = 0; this.overY1 = 0; this.overH1 = 0;
   }
 
   hasHit(id) {
@@ -68,6 +71,7 @@ export class ProjectilePool {
     p.travelled = 0;
     p.stats = null;
     p.hostile = false;
+    p.overH1 = 0;
     return p;
   }
 }

@@ -1626,7 +1626,7 @@ body.paused .act-grenade.armed, body.paused .grenade-neon.armed { animation-play
 /* D165: an objective against the clock — its last seconds in red */
 .hud-objective.urgent #hudObjText { color: #ff5a4a; }
 /* D167: the gun offered on a body / in a crate — its icon in the prompt */
-.ctx-gun { height: 26px; width: auto; margin: 0 6px 0 2px; vertical-align: middle; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
+.ctx-gun { height: 30px; width: auto; margin: -4px 0 -4px 8px; vertical-align: middle; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
 .ctx-gun[hidden] { display: none; }
 @keyframes objPop { 0% { transform: scale(1.12); filter: brightness(1.7); } 100% { transform: none; filter: none; } }
 body.map-over .hud-objective { display: none; }

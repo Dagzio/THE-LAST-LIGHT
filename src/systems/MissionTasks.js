@@ -587,6 +587,7 @@ export class MissionTasks {
   objectiveTarget(out = {}) {
     const run = this.run, o = this.objective;
     if (!o) return null;
+    out.elev = 0; // D168: a target up high (the crane sniper) — the marker over his drawn body
     if (o.type === 'search' && o.room && run.levelWorld.zoneAt(run.player.x, run.player.y) === o.room) return null;
     // D148: the scene — the nearest spot left; a clear — its `via` supply first (the tower's rifle), then the nearest
     // one left; a capture — the man himself until he is down
@@ -603,7 +604,7 @@ export class MissionTasks {
       const via = o.via && run.pickups.find((pk) => pk.def.id === o.via);
       if (via && !via.taken && via.openedAt < 0) { out.x = via.def.x; out.y = via.def.y; return out; }
       const r = nearest(this._tagged(o.tag), (e) => [e.x, e.y]);
-      if (r) return r;
+      if (r) { const e = this._tagged(o.tag).find((q) => q.x === r.x && q.y === r.y); out.elev = (e && e.elev) || 0; return r; }
     }
     if (o.type === 'capture' || o.type === 'interrogate') { // (D159: the tied man to be questioned too)
       const t = run.enemies.find((e) => e.capture && e.tag === o.tag && e.alive && (o.type === 'capture' ? !e.captured : e.captured));

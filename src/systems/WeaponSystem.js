@@ -4,7 +4,7 @@
 // One trigger pull = one round from the magazine; pelletsPerShot projectiles per pull (shotgun).
 // All timers are game-clock timestamps: they freeze with the simulation.
 import { PROJECTILES } from '../data/balance.js';
-import { muzzleOf, barrelOffsetAngle } from '../data/player.js';
+import { muzzleOf, barrelOffsetAngle, AIM_HEIGHT } from '../data/player.js';
 
 const MIN_CONVERGE = 40; // world units: an aim point closer than this to the muzzle keeps the plain aim direction
 
@@ -121,6 +121,8 @@ export class WeaponSystem {
       p.hitsLeft = Math.min(PROJECTILES.maxHitsCap, 1 + (s.penetrationCount | 0));
       p.weaponId = s.id;
       p.spawnedAt = time;
+      // D168: aimed at a man up high (the crane sniper) — the round climbs to his chest over the low props on the way
+      if (player.hasAim && player.aimElev > 0) { p.overX0 = mx; p.overY0 = my; p.overH0 = AIM_HEIGHT; p.overX1 = player.aimX; p.overY1 = player.aimY; p.overH1 = player.aimElev + AIM_HEIGHT; }
     }
     this.events.emit('shot', mx, my, base, w.weaponId);
   }

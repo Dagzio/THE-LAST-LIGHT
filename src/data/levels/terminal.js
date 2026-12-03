@@ -170,7 +170,7 @@ export const TERMINAL = {
     { id: 'pier_n', rect: [1440, 600, 1580, 840], floor: 'quay', light: 'dark', wallLights: false },
     { id: 'pier_gw', rect: [1440, 507, 2196, 600], floor: 'quay', light: 'dark', wallLights: false },
     { id: 'pier_ge', rect: [2256, 507, 3213, 600], floor: 'quay', light: 'dark', wallLights: false },
-    { id: 'tower', rect: [1440, 840, 1580, 960], floor: 'grating', light: 'dark', wallLights: false, elev: 70, side: 'bulwark', zoom: 1.7, zoomTouch: 2.1, look: [700, 420] },
+    { id: 'tower', rect: [1440, 840, 1580, 960], floor: 'grating', light: 'dark', wallLights: false, elev: 70, side: 'bulwark', zoom: 2.0, zoomTouch: 2.45, look: [700, 440, 248] }, // (D168: [x, y, height] — his body up on the crane's walkway, not the water under it; pulled back: he and the hero both on the screen)
     { id: 'tower_steps', rect: [1440, 960, 1580, 1080], floor: 'grating', light: 'dark', wallLights: false, steps: { axis: 'y', from: 70, to: 0, n: 6 } },
     { id: 'pier_s', rect: [1440, 1080, 1580, 1330], floor: 'quay', light: 'dark', wallLights: false },
     { id: 'pier_e', rect: [1580, 600, 3213, 1330], floor: 'quay', light: 'dark', wallLights: false },
@@ -327,7 +327,7 @@ export const TERMINAL = {
 
     // ===================== the pier (L03-2) =====================
     // the gantry crane at the water (its cab over the water: the sniper), its rails, its lifting gear
-    { type: 'mt_crane', x: 760, y: 560 }, { type: 'mt_crane_cab', x: 661, y: 440, elev: 228, rot: FACE_S }, // (D151: the sniper on its walkway)
+    { type: 'mt_crane', x: 760, y: 560 }, { type: 'mt_crane_cab', x: 625, y: 440, elev: 228, rot: FACE_S }, // (D151: the sniper on its walkway; D168: the cab on its own platform west of it — he stands in the open)
     { type: 'mt_spreader', x: 820, y: 360, elev: 150 }, { type: 'mt_hoist', x: 820, y: 360, elev: 200 },
     ...[560, 650, 740, 830, 920, 1010, 1100, 1190, 1280].map((y) => ({ type: 'mt_rails', x: 760, y })),
     ...[1170, 1260].map((y) => ({ type: 'mt_rails', x: 1905, y })), { type: 'mt_safety_post', x: 1860, y: 1210 }, { type: 'mt_safety_post', x: 1950, y: 1210 },
@@ -396,8 +396,9 @@ export const TERMINAL = {
     // the dispatcher at his screens (unarmed, busy — his back to the room; alarmed: he runs for his boat)
     { type: 'dispatcher', x: 2350, y: 2145, angle: -PI / 2, busy: true, harmless: true, capture: true, tag: 'dispatcher', flee: [2540, 1460], castFace: 0.62 }, // (D150: casting off he faces his boat)
     // the pier: the sniper in the crane's cab over the water (never reached), two of the cleaners
-    // (D161, user — the audit: he was shot from under the crane with any gun): his cab's glass is armoured — only the
-    // sniper rifle (the watch platform's) gets through; out of a grenade's reach
+    // (D161, user — the audit: he was shot from under the crane with any gun): only the sniper rifle (the watch
+    // platform's; D168: or another of its class) reaches him; out of a grenade's reach. D168 (user: he could not be
+    // killed): on the open walkway beside his cab (seen whole), the aim on his drawn body hits him (core/Game.js)
     { type: 'sniper', x: 700, y: 440, angle: 0.4, elev: 228, tag: 'sniper', wakeOn: 'sniper', onlyBy: ['sniper'] },
     { type: 'cleaner', x: 2000, y: 760, angle: PI / 2, patrol: [[2000, 760, 2, PI / 2], [2400, 1000, 2, PI]] },
     { type: 'assaulter', x: 2480, y: 1250, angle: PI, patrol: [[2480, 1250, 3, PI], [1900, 1250, 2, 0]] },

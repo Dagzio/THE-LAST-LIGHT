@@ -44,11 +44,12 @@ export class LevelWorld {
       const parts = propParts(p);
       if (parts) { // D97: a curved prop — its boxes, one cover group (moving along it never "ends" at a box joint)
         const group = {};
-        for (const [x0, y0, x1, y1] of parts) { s = this.world.addBox(x0, y0, x1, y1, 'prop', blocks); s.group = group; if (t.cover) s.cover = t.cover; }
+        for (const [x0, y0, x1, y1] of parts) { s = this.world.addBox(x0, y0, x1, y1, 'prop', blocks); s.group = group; s.h = (t.h || 0) + (p.elev || 0); if (t.cover) s.cover = t.cover; }
         continue;
       }
       if (t.shape === 'circle') s = this.world.add(p.x, p.y, t.r, 'prop', blocks);
       else { const [x0, y0, x1, y1] = propBox(p); s = this.world.addBox(x0, y0, x1, y1, 'prop', blocks); }
+      s.h = (t.h || 0) + (p.elev || 0); // D168: its top (a shot at a man up high passes over a lower one)
       if (t.cover) s.cover = t.cover;
     }
     // doors

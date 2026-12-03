@@ -289,7 +289,7 @@ export const PROP_MODELS = {
   mt_truck: { view: 'box_truck', atlas: 'marseille_l03', box: true },
   mt_boat: { view: 'motorboat', atlas: 'marseille_l03' },
   mt_mast: { view: 'floodlight_mast', atlas: 'marseille_l03', sprite: {'lean': 0} },
-  mt_crane: { view: 'gantry_crane', atlas: 'marseille_l03' },
+  // (D168: mt_crane — a real model now, render3d/officeProps.js: its view box drew the lattice's pictures on its faces)
   mt_bollard: { view: 'quay_bollard', atlas: 'marseille_l03' },
   mt_fender: { view: 'quay_fender', atlas: 'marseille_l03' },
   mt_quay_ladder: { view: 'quay_ladder', atlas: 'marseille_l03' },

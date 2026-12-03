@@ -63,6 +63,7 @@ const MAX_POOLS = 40;
 const MAX_HL = 12; // D90: highlighted objects of a lesson at once
 const CAM_LEAD = 0.18; // D107: the phone camera's lead ahead of the moving hero (part of the view)
 const TILT = (CAMERA.tilt * Math.PI) / 180;
+const HT_A = { x: 0, y: 0 }, HT_B = { x: 0, y: 0 }; // (D168: highTargetAt)
 const SHOT_FLASH = 0.05;
 // D151: the pose state of a render-only person (level.actors): standing still, no gun work (`busy` set per actor)
 const ACTOR_ST = { speed: 0, moveRel: 0, shotAge: Infinity, throwAge: Infinity, aim: false, reload: -1, hitAge: Infinity, deadAge: -1, busy: false, unarmed: true }; // (D161: their own arms)
@@ -740,11 +741,11 @@ export class Renderer3D {
     this.objMarker.visible = !!t && !run.over;
     this.objRing.visible = !!t && !run.over && !st;
     if (t) {
-      this.objMarker.position.set(t.x, (st ? st.door.elev + 74 : 70) + Math.sin(time * 3.2) * 4, t.y);
+      this.objMarker.position.set(t.x, (st ? st.door.elev + 74 : (t.elev || 0) + 70) + Math.sin(time * 3.2) * 4, t.y); // (D168: over the crane sniper himself)
       this.objMarker.quaternion.copy(FACE_CAM);
       // D126 (user: the office's last ring flickered in the stairs): at 2.6 — over flat floor props (the stairs' steps
       // rise 1 → 2 units; at 1.0 it fought the first step and hid under the others)
-      if (!st) this._flat(this.objRing, t.x, t.y, 26 + (time * 18) % 14, 2.6, 0.65 - ((time * 18) % 14) / 30); // (D150: not under a door)
+      if (!st) this._flat(this.objRing, t.x, t.y, 26 + (time * 18) % 14, 2.6 + (t.elev || 0), 0.65 - ((time * 18) % 14) / 30); // (D150: not under a door)
     }
   }
 
@@ -1068,6 +1069,23 @@ export class Renderer3D {
     return out;
   }
 
+  /**
+   * D168: the enemy up high (`elev`: the crane sniper) whose drawn body is under the cursor (client px) — the aim goes to
+   * him; null when none (a man on the ground is aimed at through the gun-height plane as before).
+   */
+  highTargetAt(run, clientX, clientY) {
+    const x = clientX - this.viewLeft, y = clientY - this.viewTop;
+    let best = null, bd = Infinity;
+    for (const e of run.enemies) {
+      if (!e.alive || !(e.elev > 0)) continue;
+      this.projectToScreen(e.x, e.y, e.elev, HT_A);
+      this.projectToScreen(e.x, e.y, e.elev + 70, HT_B);
+      const r = Math.max(34, Math.abs(HT_A.y - HT_B.y) * 0.8), d = Math.hypot(x - (HT_A.x + HT_B.x) / 2, y - (HT_A.y + HT_B.y) / 2);
+      if (d < r && d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+
   /** World point (x, y on the ground, height h) → CSS px of the canvas. */
   projectToScreen(x, y, h, out = {}) {
     V.set(x, h, y).project(this.camera);
@@ -1102,7 +1120,7 @@ export class Renderer3D {
     const look = lz && lz.look ? (lo && lo.look) || lz.look : null;
     this.lookK = (this.lookK || 0) + ((look ? 1 : 0) - (this.lookK || 0)) * Math.min(1, frameDt * 2);
     if (look) this.lookAt = look;
-    if (this.lookK > 0.001 && this.lookAt) { fx += (this.lookAt[0] - fx) * 0.5 * this.lookK; fy += (this.lookAt[1] - fy) * 0.5 * this.lookK; }
+    if (this.lookK > 0.001 && this.lookAt) { fx += (this.lookAt[0] - fx) * 0.5 * this.lookK; fy += (this.lookAt[1] - (this.lookAt[2] || 0) * Math.tan(TILT) - fy) * 0.5 * this.lookK; } // (D168: [x, y, h] — a point up high)
     // D107 (user, the phone): the camera leads ahead of the moving hero (~18 % of the view towards where he walks, eased),
     // centred on him again when he stands; a level zone may frame higher on a phone (the top hint covered the targets)
     if (!paused && run.autoFire) {
@@ -1364,14 +1382,16 @@ export class Renderer3D {
     if (lock) {
       const L = lock, lx = L.prevX !== undefined ? this._lx(L) : L.x, ly = L.prevY !== undefined ? this._ly(L) : L.y;
       this.reticle.visible = true;
-      this.reticle.position.set(lx, AIM_HEIGHT, ly); // D110: on his chest — where the rounds fly (not at his feet)
+      this.reticle.position.set(lx, AIM_HEIGHT + (L.elev || 0), ly); // D110: on his chest — where the rounds fly (not at his feet; D168: up on the crane too)
       this.reticle.material.color.setHex(time - run.weapon.lastShotAt < 0.25 ? 0xff5a3c : 0xffe9c2);
       const s = 1.15 + 0.08 * Math.sin(time * 6); this.reticle.scale.set(s, 1, s);
     } else { this.reticle.visible = p.alive && p.hasAim && !run.autoFire; this.reticle.scale.set(1, 1, 1); this.reticle.material.color.setHex(0xffe9c2); }
     if (this.reticle.visible && !lock) {
       const a = this.aimClient && this.aimClient();
       // D110: the reticle on the gun-height plane (the aim point's plane) — right under the cursor, on the rounds' line
-      if (a && a.active) { this.screenToGround(a.clientX, a.clientY, AIM_PT, AIM_HEIGHT); this.reticle.position.set(AIM_PT.x, AIM_HEIGHT, AIM_PT.y); }
+      const hi = a && a.active ? this.highTargetAt(run, a.clientX, a.clientY) : null; // D168: on a man up high — on his chest
+      if (hi) this.reticle.position.set(this._lx(hi), hi.elev + AIM_HEIGHT, this._ly(hi));
+      else if (a && a.active) { this.screenToGround(a.clientX, a.clientY, AIM_PT, AIM_HEIGHT); this.reticle.position.set(AIM_PT.x, AIM_HEIGHT, AIM_PT.y); }
       else this.reticle.position.set(p.aimX, AIM_HEIGHT, p.aimY);
     }
 
@@ -1380,7 +1400,12 @@ export class Renderer3D {
     for (const pr0 of run.projectiles.items) {
       if (!pr0.active || b >= MAX_BULLETS) continue;
       Q.setFromAxisAngle(UP, -pr0.angle);
-      P.set(pr0.x, 41, pr0.y); S.setScalar(1);
+      let th = 41;
+      if (pr0.overH1 > 0) { // D168: a shot at / from a man up high climbs along its line
+        const dx = pr0.overX1 - pr0.overX0, dy = pr0.overY1 - pr0.overY0, k = Math.min(1, Math.max(0, ((pr0.x - pr0.overX0) * dx + (pr0.y - pr0.overY0) * dy) / Math.max(1e-6, dx * dx + dy * dy)));
+        th = pr0.overH0 + (pr0.overH1 - pr0.overH0) * k;
+      }
+      P.set(pr0.x, th, pr0.y); S.setScalar(1);
       M.compose(P, Q, S);
       this.bullets.setColorAt(b, pr0.hostile ? ENEMY_TRACER : HERO_TRACER);
       this.bullets.setMatrixAt(b++, M);

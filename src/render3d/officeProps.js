@@ -393,6 +393,50 @@ const BUILD = {
     b.box('metalDark', 6, 1.6, 8, 0, 180, 40);
     b.box('lampShade', 7, 0.8, 17, 0, 175.6, 53);                // its lens
   },
+  // D168 (user: the crane "looks bad, has gaps" — its view box drew the five pictures of a lattice on five faces, the
+  // braces hanging in the air): a real model, as the user's art draws it — four legs on wheeled bogies, X-bracing on
+  // every face, two top girders running out over the water (the trolley over the spreader), walkways with railings on
+  // them (the sniper's at 228, west; his cab on its own platform beside it), the machinery house on the south end.
+  // Local: x across (legs ±70), z along (legs ±162, north −z), y up. Every joint meets — no gaps.
+  mt_crane(b) {
+    const C = 'wall_crane', X = 70, Z = 162, Y0 = 16, YT = 204, DECK = 228, ZN = -262, ZS = 178, t = { tile: 60 };
+    const xy = (x0, y0, x1, y1, z, s = 6) => b.box(C, s, Math.hypot(x1 - x0, y1 - y0), s, x0, y0, z, { rz: -Math.atan2(x1 - x0, y1 - y0), tile: 60 }); // a brace in a front face
+    const zy = (z0, y0, z1, y1, x, s = 6) => b.box(C, s, Math.hypot(z1 - z0, y1 - y0), s, x, y0, z0, { rx: Math.atan2(z1 - z0, y1 - y0), tile: 60 }); // …in a side face
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        b.box('metalDark', 24, 14, 54, sx * X, 0, sz * Z);                                  // the bogie
+        for (const w of [-17, 17]) b.box('black', 26, 11, 11, sx * X, 0, sz * Z + w);         // its wheels
+        b.box(C, 14, YT - Y0, 14, sx * X, Y0, sz * Z, t);                                     // the leg
+      }
+      b.box(C, 10, 10, 2 * Z, sx * X, Y0, 0, t);                                              // the sill on the rail
+      b.box(C, 9, 9, 2 * Z, sx * X, 92, 0, t);                                                // the side's mid beam
+      zy(-Z, Y0 + 4, Z, 92, sx * X); zy(Z, Y0 + 4, -Z, 92, sx * X);                           // the side's X (low)
+      zy(-Z, 92, Z, YT, sx * X); zy(Z, 92, -Z, YT, sx * X);                                   // …(high)
+      b.box(C, 16, DECK - 2 - YT, ZS - ZN, sx * X, YT, (ZN + ZS) / 2, t);                    // the top girder, out over the water
+      // the walkway on it and its outer railing
+      b.box('floor_grating', 30, 2, ZS - ZN, sx * (X - 1), DECK - 2, (ZN + ZS) / 2, { tile: 22 });
+      b.box('metalDark', 2, 2, ZS - ZN, sx * (X + 14), DECK + 18, (ZN + ZS) / 2);
+      b.box('metalDark', 1.6, 1.6, ZS - ZN, sx * (X + 14), DECK + 9, (ZN + ZS) / 2);
+      for (let z = ZN + 4; z <= ZS; z += 44) b.box('metalDark', 2, 19, 2, sx * (X + 14), DECK, z);
+    }
+    for (const sz of [-1, 1]) { // the front / back portal: beams and X-bracing between them
+      for (const y of [Y0, 92, 150, YT - 8]) b.box(C, 2 * X, 9, 9, 0, y, sz * Z, t);
+      for (const [y0, y1] of [[Y0 + 9, 92], [92, 150], [150, YT - 8]]) { xy(-X, y0, X, y1, sz * Z); xy(X, y0, -X, y1, sz * Z); }
+    }
+    for (const z of [ZN + 6, -Z, Z, ZS - 6]) b.box(C, 2 * X + 16, 18, 12, 0, YT + 2, z, t);  // the top cross girders
+    // the machinery house on the south end (blue panels, as drawn), its deck
+    b.box('floor_grating', 2 * X - 16, 2, 118, 0, DECK - 2, 112, { tile: 22 });
+    b.box('craneHouse', 2 * X - 22, 40, 104, 0, DECK, 112);
+    b.box('metal', 2 * X - 16, 3, 110, 0, DECK + 40, 112);
+    for (const x of [-30, 0, 30]) b.box('metalDark', 16, 1.4, 104.6, x, DECK + 12, 112);         // its louvres
+    // the trolley over the spreader and the hoist ropes (the spreader / hoist are their own props: 820, 360)
+    b.box(C, 2 * X + 20, 14, 40, 0, DECK, -200, t);
+    b.box('metalDark', 30, 10, 30, 60, DECK - 10, -200);
+    for (const [x, z] of [[54, -206], [66, -206], [54, -194], [66, -194]]) b.box('black', 1.4, DECK - 152, 1.4, x, 152, z);
+    // the sniper's cab platform (west, outside the railing): its deck and the brackets under it
+    b.box('metalDark', 104, 4, 100, -135, DECK - 4, -120);
+    for (const z of [-160, -80]) xy(-X, YT - 30, -175, DECK - 4, z, 5);
+  },
   wall_light(b) { b.box('metalDark', 42, 4, 3, 0, 66, -1.5); b.box('lightstrip', 38, 1.6, 0.6, 0, 66.6, 0.2); },
   alarm_light(b) { b.box('black', 7, 7, 2.4, 0, 58, -1.2); b.box('alarm', 5, 5, 1, 0, 59, 0.4); },
   planter(b) {

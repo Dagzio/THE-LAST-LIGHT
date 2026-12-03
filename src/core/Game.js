@@ -40,11 +40,11 @@ export class Game {
       // D108: the whole body (feet and head) well inside; `keep` (the locked target) — just inside the screen
       const r3 = this.renderer3d, pt = { x: 0, y: 0 }, A = AUTO_AIM;
       const inside = (ix, iy) => pt.x >= ix && pt.x <= r3.viewW - ix && pt.y >= iy && pt.y <= r3.viewH - iy;
-      this.inView = (x, y, keep = false) => {
+      this.inView = (x, y, keep = false, elev = 0) => { // (D168: elev — a man up high, his drawn body)
         const W = r3.viewW, H = r3.viewH, ix = (keep ? A.keepInset : A.viewInsetX) * W, iy = (keep ? A.keepInset : A.viewInsetY) * H;
-        r3.projectToScreen(x, y, 0, pt);
+        r3.projectToScreen(x, y, elev, pt);
         if (!inside(ix, iy)) return false;
-        r3.projectToScreen(x, y, A.bodyHeight, pt);
+        r3.projectToScreen(x, y, elev + A.bodyHeight, pt);
         return inside(ix, iy);
       };
       // D82: enemies open fire only from the screen (the whole body inside, a little margin)
@@ -295,7 +295,15 @@ export class Game {
     if (checkpoint && this.run.mode && this.run.mode.applyCheckpoint) this.run.mode.applyCheckpoint(checkpoint); // D116
     this.run.particles.setQualityFactor(QUALITY_PRESETS[this.quality].particles);
     this.renderer3d.loadMap(resolved, this.run.player.x, this.run.player.y); // warm-up: no step until shaders are ready
-    this.input.pointerMapper = (cx, cy, out, h = 0) => this.renderer3d.screenToGround(cx, cy, out, h);
+    // D168 (user: the crane sniper could not be hit — up 228, his ground point at the gun's height lies far off his drawn
+    // body on the screen): the cursor on a man up high aims at him (`elev`: the shot climbs to him); grenades (h 0) do not
+    this.input.pointerMapper = (cx, cy, out, h = 0) => {
+      this.renderer3d.screenToGround(cx, cy, out, h);
+      out.elev = 0;
+      const e = h > 0 && this.run ? this.renderer3d.highTargetAt(this.run, cx, cy) : null;
+      if (e) { out.x = e.x; out.y = e.y; out.elev = e.elev; }
+      return out;
+    };
     this.input.releaseAll();
     this.loop.resetTiming();
     document.body.dataset.mode = resolved.modeId; // D88: the training ground → 'tutorial'

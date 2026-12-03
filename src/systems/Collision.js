@@ -12,6 +12,26 @@ const key = (cx, cy) => (cx + OFFSET) * 4096 + (cy + OFFSET);
 // those anyway through BULLET / SIGHT)
 export const BLOCK = Object.freeze({ MOVE: 1, BULLET: 2, SIGHT: 4, LOW: 8, ALL: 7 });
 
+/**
+ * D168 (user: the crane sniper could not be killed): a shot / a look between two heights (a man up high — the crane
+ * sniper 228 up — and one on the ground) passes over the props lower than the line where it crosses them (a container
+ * on the quay); walls and doors still stop it. A segmentHit / clear filter; `set` aims it at a line (no allocation).
+ */
+export function overFilter() {
+  const L = { x0: 0, y0: 0, h0: 0, dx: 0, dy: 0, dh: 0, l2: 1 };
+  const fn = (s) => {
+    if (s.kind !== 'prop' || !(s.h > 0)) return true;
+    let t = ((s.x - L.x0) * L.dx + (s.y - L.y0) * L.dy) / L.l2;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    return s.h >= L.h0 + L.dh * t;
+  };
+  fn.set = (x0, y0, h0, x1, y1, h1) => {
+    L.x0 = x0; L.y0 = y0; L.h0 = h0; L.dx = x1 - x0; L.dy = y1 - y0; L.dh = h1 - h0; L.l2 = Math.max(1e-6, L.dx * L.dx + L.dy * L.dy);
+    return fn;
+  };
+  return fn;
+}
+
 export class CollisionWorld {
   constructor() {
     this.shapes = [];

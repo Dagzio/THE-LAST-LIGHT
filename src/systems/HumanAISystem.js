@@ -9,8 +9,8 @@
 // Movement slides along walls and furniture; the room route comes from LevelWorld (rule 14: no A* / navmesh).
 // Everything runs on the game clock; randomness comes from the run's seeded RNG.
 import { AI_TUNING as T } from '../data/humans.js';
-import { muzzleOf } from '../data/player.js';
-import { BLOCK } from './Collision.js';
+import { muzzleOf, AIM_HEIGHT } from '../data/player.js';
+import { BLOCK, overFilter } from './Collision.js';
 import { STEALTH } from '../data/stealth.js';
 import { TASKS } from '../data/tasks.js';
 
@@ -36,6 +36,7 @@ export class HumanAISystem {
     this.pool = pool;
     this.level = level;
     this.world = level.world;
+    this._over = overFilter(); // D168: a man up high sees / shoots over the low props
     /** D82: (x, y) → true when that ground point is on the screen (set by Game; null in tests = everywhere) */
     this.inView = null;
     /** D85 stealth: the STEALTH rules (null = the mission's perception), the light at a point, the global SEARCH */
@@ -344,7 +345,7 @@ export class HumanAISystem {
     e.vx = 0; e.vy = 0;
     const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy);
     const sees = e.active && p.alive && d <= e.type.view.range
-      && this.world.clear(e.x, e.y, p.x, p.y, null, p.lowProfile ? BLOCK.SIGHT | BLOCK.LOW : BLOCK.SIGHT);
+      && this.world.clear(e.x, e.y, p.x, p.y, e.elev > 0 ? this._over.set(e.x, e.y, e.elev + AIM_HEIGHT, p.x, p.y, AIM_HEIGHT) : null, p.lowProfile ? BLOCK.SIGHT | BLOCK.LOW : BLOCK.SIGHT); // (D168: from up high — over the low props)
     ai.sees = sees;
     if (sees) {
       if (!ai.aware) this.events.emit('spotted', e);
@@ -363,6 +364,7 @@ export class HumanAISystem {
     b.x = b.prevX = e.x + Math.cos(a) * 20; b.y = b.prevY = e.y + Math.sin(a) * 20;
     b.vx = Math.cos(a) * s.projectileSpeed; b.vy = Math.sin(a) * s.projectileSpeed;
     b.angle = a; b.maxDistance = s.range * 1.1; b.hitsLeft = 1; b.weaponId = s.id; b.stats = s; b.hostile = true; b.spawnedAt = time;
+    if (e.elev > 0) { b.overX0 = e.x; b.overY0 = e.y; b.overH0 = e.elev + AIM_HEIGHT; b.overX1 = p.x; b.overY1 = p.y; b.overH1 = AIM_HEIGHT; } // D168: down from his walkway
     g.ammo -= 1; g.lastShotAt = time;
     if (g.ammo <= 0) this._reload(e, time);
     this.events.emit('enemyShot', b.x, b.y, a, s.id, e);

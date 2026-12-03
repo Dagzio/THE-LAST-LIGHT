@@ -22,13 +22,13 @@ export class AutoAim {
   _valid(e, o, reach) {
     if (!e || !e.alive || e.bulletProof) return false; // D89: never at a target rounds cannot fell (training ground)
     if (e.captured || e.capture || e.protect) return false; // (D165: nor one to be kept alive) // D148: never at the man to be taken alive (the dispatcher)
-    if (e.onlyBy && !e.onlyBy.includes(this.weaponId)) return false; // D161: not at a target this gun cannot hurt
+    if (e.onlyBy && !e.onlyBy.includes(this.weaponId) && !e.onlyBy.includes(this.weaponCls)) return false; // (D168: or its class) // D161: not at a target this gun cannot hurt
     if (this.ok && !this.ok(e)) return false;
     const d = Math.hypot(e.x - o.x, e.y - o.y) - (e.radius || 0);
     if (!(d <= reach)) return false;
     // D75: never at an enemy still off the screen (D108: a new lock — the whole body well inside; the locked one is kept
     // while it is still on the screen)
-    if (this.inView && !this.inView(e.x, e.y, e === this.target)) return false;
+    if (this.inView && !this.inView(e.x, e.y, e === this.target, e.elev || 0)) return false; // (D168: one up high — his drawn body)
     // D117: …and no glass between (seen through, it stops the rounds)
     return !this.cfg.lineOfSight || !this.world || (this.world.clear(o.x, o.y, e.x, e.y) && this.world.segmentHit(o.x, o.y, e.x, e.y, 0, isGlass) === Infinity);
   }
@@ -62,7 +62,7 @@ export class AutoAim {
     if (!best) return null;
     const dx = best.x - p.x, dy = best.y - p.y;
     if (dx * dx + dy * dy > 4) p.aimAngle = Math.atan2(dy, dx);
-    p.aimX = best.x; p.aimY = best.y; p.hasAim = true;
+    p.aimX = best.x; p.aimY = best.y; p.hasAim = true; p.aimElev = best.elev || 0; // (D168)
     return best;
   }
 }

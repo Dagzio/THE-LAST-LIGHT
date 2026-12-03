@@ -263,7 +263,7 @@ export class HUD {
       if (key.startsWith('gun:')) {
         const [, how, id] = key.split(':');
         el.ctxKey.textContent = 'E';
-        el.ctxText.textContent = T(how === 'swap' ? 'hud.gunSwap' : 'hud.gunTake', { name: weaponTitle(id, T) });
+        el.ctxText.textContent = T(how === 'swap' ? 'hud.gunSwap' : 'hud.gunTake'); // D168 (user): only the gun's icon, no name
         if (el.ctxIcon) el.ctxIcon.src = gunIcon(id);
       } else if (key === 'takedown') { el.ctxKey.textContent = 'F'; el.ctxText.textContent = T('hud.takedown'); }
       else if (key === 'capture') { el.ctxKey.textContent = 'F'; el.ctxText.textContent = T('hud.capture'); } // D148

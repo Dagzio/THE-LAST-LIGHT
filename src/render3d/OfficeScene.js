@@ -61,6 +61,7 @@ const WALLS = {
   brick: ['marseille/weathered_red_brick.webp', 72], parapet: ['marseille/dressed_limestone.webp', 90],
   bulwark: ['marseille/painted_industrial_steel.webp', 60],
   tiles: ['marseille/terracotta_barrel_roof_tile.webp', 60], // D149: the neighbours' gable roofs
+  crane: ['marseille/crane_steel.webp', 60], // D168: the gantry crane's painted steel (tools/build-crane-steel.py)
 };
 /** D145: a texture of a story location — made on demand (its level only), not with the start-up set. */
 const isLocationTex = (file) => file.startsWith('marseille/');
@@ -89,6 +90,7 @@ const COLORS = {
   cardboard: 0xb08559, tape: 0xd4c39a, red: 0xae2a22, binder: 0x2c4b76, baseboard: 0x26282c,
   yellow: 0x9c7420, cable: 0x2a5aa8, // D83 cable trays
   outside: 0x0c0f14, // D148: the dark surroundings join the vc mesh (one draw call less)
+  craneHouse: 0x6f8fa3, // D168: the crane's machinery house (blue-grey panels, as the user's art)
 };
 // D148: unlit plain colours (lamp shades, light strips, alarm lamps) — one vertex-coloured unlit mesh
 const UNLIT = { lampShade: 0xffd9a0, alarm: 0xff3a2a, lightstrip: 0xffdcaa };

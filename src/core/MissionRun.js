@@ -771,7 +771,7 @@ export class MissionRun {
     const aimAt = (this.mode && this.mode.aimTargets) || this.enemies;
     // D107 (user): in cover the aim still locks — in high cover only a target he can really fire at from there
     const coverOk = p.cover && p.cover.kind === 'high' ? this._coverOk || (this._coverOk = (e) => this.controller.canFireAt(this.player, e.x, e.y)) : null;
-    this.autoAim.weaponId = this.weapon.weaponId; // (D161: a target only some guns hurt)
+    this.autoAim.weaponId = this.weapon.weaponId; this.autoAim.weaponCls = this.weapon.stats.cls; // (D161: a target only some guns hurt)
     if (this.autoFire && !this.grenadeArmed && p.alive) this.autoAim.update(p, aimAt, this.weapon.stats.range, this._peekFrom(p), coverOk);
     else this.autoAim.reset();
     const trigger = fire && !this.holdFire && !this.grenadeArmed && !p.dodging && !p.takedown; // D82: no shots mid-roll

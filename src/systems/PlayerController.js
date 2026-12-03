@@ -47,6 +47,7 @@ export class PlayerController {
     // fly at that height, so on the screen they now go right under the cursor (cut at the ground they flew above it)
     const a = input.getAimWorld ? input.getAimWorld(aim, AIM_HEIGHT) : null;
     player.hasAim = !!a;
+    player.aimElev = a && a.elev > 0 ? a.elev : 0; // D168: the cursor on a man up high
     if (a) {
       const dx = a.x - player.x, dy = a.y - player.y;
       if (dx * dx + dy * dy > 4) player.aimAngle = Math.atan2(dy, dx);

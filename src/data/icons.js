@@ -7,7 +7,7 @@ const GUN_FILES = { pistol: 'pistol', pistol_sd: 'pistol', smg: 'smg', rifle: 'r
  * D167 (user: about 20 guns, each its own icon): the guns whose own icon is in (assets/ui/guns/<id>.webp — the user's
  * sheet cut by tools/split-gun-icons.py); the rest show their class's (a pistol / an SMG / a rifle) until then.
  */
-const OWN_ICONS = new Set([]);
+const OWN_ICONS = new Set(['pistol_sd', 'pistol_heavy', 'pistol_auto', 'pistol_compact', 'smg_fast', 'smg_heavy', 'smg_pdw', 'rifle_ak', 'rifle_battle', 'rifle_carbine', 'lmg', 'shotgun', 'shotgun_auto', 'shotgun_double', 'sniper', 'sniper_dmr', 'sniper_heavy']);
 const CLASS_FILES = { pistol: 'pistol', smg: 'smg', rifle: 'rifle', shotgun: 'rifle', sniper: 'rifle' };
 const GRENADE_FILES = { frag: 'frag_grenade' };
 
@@ -22,6 +22,6 @@ export const grenadeIcon = (type) => `${DIR}${GRENADE_FILES[type] || 'frag_grena
 
 /** Warms the image cache at start, so the first weapon swap shows the art at once. */
 export function preloadIcons() {
-  for (const id of Object.keys(GUN_FILES)) new Image().src = gunIcon(id);
+  for (const id of Object.keys(WEAPONS)) if (!WEAPONS[id].hostile) new Image().src = gunIcon(id); // D168: all 20 (the gun prompt shows them)
   for (const t of Object.keys(GRENADE_FILES)) new Image().src = grenadeIcon(t);
 }

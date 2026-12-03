@@ -4,7 +4,7 @@
 // and fly through him while he rolls (dodge invulnerability). Walls / closed doors / tall furniture stop every round.
 import { computeDamage, hitDirectionMult, NEUTRAL_MODIFIERS } from './DamageCalculator.js';
 import { PLAYER } from '../data/player.js';
-import { BLOCK } from './Collision.js';
+import { BLOCK, overFilter } from './Collision.js';
 
 export class ProjectileSystem {
   /**
@@ -19,6 +19,7 @@ export class ProjectileSystem {
     this.events = events;
     this.getWeaponStats = getWeaponStats;
     this.modifiers = NEUTRAL_MODIFIERS;
+    this._over = overFilter(); // D168
     /** @type {import('./Collision.js').CollisionWorld|null} */
     this.world = null;
     /** @type {import('../entities/Player.js').Player|null} target of hostile rounds */
@@ -42,7 +43,8 @@ export class ProjectileSystem {
   }
 
   _wall(p, mask = BLOCK.BULLET) {
-    return this.world ? this.world.segmentHit(p.prevX, p.prevY, p.x, p.y, p.radius, null, mask) : Infinity;
+    const f = p.overH1 > 0 ? this._over.set(p.overX0, p.overY0, p.overH0, p.overX1, p.overY1, p.overH1) : null; // D168: over the low props
+    return this.world ? this.world.segmentHit(p.prevX, p.prevY, p.x, p.y, p.radius, f, mask) : Infinity;
   }
 
   _blocked(p, t) {
@@ -99,7 +101,7 @@ export class ProjectileSystem {
       }
       const stats = p.stats || this.getWeaponStats(p.weaponId);
       // D161: behind armoured glass (the sniper's cab) — only the weapons listed get through; the others stop on it
-      if (hit.onlyBy && !hit.onlyBy.includes(stats.id)) {
+      if (hit.onlyBy && !hit.onlyBy.includes(stats.id) && !hit.onlyBy.includes(stats.cls)) { // (D168: its class too — the DMR, the AM-50)
         this.events.emit('outOfReach', hit, time);
         this._blocked(p, hitT);
         return;
