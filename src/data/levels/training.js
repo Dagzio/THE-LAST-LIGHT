@@ -114,7 +114,7 @@ export const TRAINING = {
     { type: 'weapon_chest_open', x: 290, y: 1320, rot: 0 }, { type: 'weapon_chest_open', x: 500, y: 1320, rot: 0 },
     ...canopy(250, 1555), // D89: over the cases, not over the SMG chest (it hid the chest)
     { type: 'workbench', x: 600, y: 1480, rot: 1 }, { type: 'ammo_box', x: 600, y: 1460, rot: 1, elev: 24 }, { type: 'ammo_box', x: 600, y: 1500, rot: 1, elev: 24 },
-    { type: 'equipment_case', x: 238, y: 1572 }, { type: 'crate_wood', x: 600, y: 1610 }, { type: 'barrel', x: 190, y: 1450 }, { type: 'barrel', x: 190, y: 1480 },
+    { type: 'equipment_case', x: 345, y: 1600 }, { type: 'crate_wood', x: 600, y: 1610 }, { type: 'barrel', x: 160, y: 1450 }, { type: 'barrel', x: 160, y: 1480 }, // (D172, the audit: the case was hidden under the canopy, a drum half under it)
     { type: 'signal_green', x: 460, y: 1215 },
     // --- B range: targets along the north line, a sandbag backstop, the ammo table
     { type: 'sandbags', x: 270, y: 712 }, { type: 'sandbags', x: 530, y: 712 },

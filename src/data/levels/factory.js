@@ -68,6 +68,9 @@ function gridZones(prefix, rect, nx, ny, blocks, floor, light, clear = 26) {
 const YARD = gridZones('y', [0, 1130, 3500, 2520], 7, 4, WAGONS.map(footprint), 'snow', 'dark');
 const HALL = gridZones('h', [902, 90, 2642, 1110], 4, 3, HALL_BLOCKS, 'factory', 'dim');
 const HALL_ROOMS = HALL.zones.map((z) => z.id);
+// D172 (the audit: the hall too dark — crates, drums, the men in dark clothes lost on its floor): lit as a working
+// shop (warm lamps) but its west strip under the walkway — the photo's way — left dim (the light counts for the stealth)
+for (const z of HALL.zones) if (!z.id.startsWith('h0_')) z.light = 'warm';
 
 /** The fence's panels along y 2690 (the cast concrete, the barbed wire on top), the breach and the checkpoint apart. */
 function fencePanels() {
@@ -206,7 +209,7 @@ export const FACTORY = {
     ...fencePanels(),
     ...[[155, 817, 11], [147, 840, 31], [158, 858, 67], [168, 855, 142], [178, 863, 111], [195, 858, 31], [204, 849, 114], [218, 833, 59], [221, 822, 224], [235, 840, 158], [229, 852, 112]]
       .map(([x, y, r]) => at(Y1, 'ee_rubble', x, y, { yaw: r * PI / 180 })),
-    { type: 'ee_barrier', x: 2690, y: 2690, rot: FACE_S }, { type: 'ee_beacon', x: 2598, y: 2684, rot: FACE_S, elev: -30 },
+    { type: 'ee_barrier', x: 2690, y: 2690, rot: FACE_S }, { type: 'ee_beacon', x: 2598, y: 2702.7, rot: FACE_S, elev: -30 } /* (D172, the audit: it faced into the fence — on its outer face) */,
     // the guard booth (brick, on the fence): the desk under the lamp — the phone, the papers, a mug — the chair, the
     // locker, the shelf, the cabinet; its window, its lamp
     { type: 'ee_desk', x: 3170, y: 2541.5, rot: FACE_S }, { type: 'ee_desk_lamp', x: 3140, y: 2536, elev: 22.8 }, { type: 'ee_phone', x: 3192, y: 2538, elev: 22.8 },
@@ -300,7 +303,7 @@ export const FACTORY = {
     { id: 'charge0', kind: 'plant', task: 'charges', x: 2468, y: 384, h: 60, ch: 0, dormant: true },
     { id: 'charge1', kind: 'plant', task: 'charges', x: 2468, y: 828, h: 60, ch: 0, dormant: true },
     { id: 'charge2', kind: 'plant', task: 'charges', x: 2208, y: 699, h: 34, ch: 0, dormant: true },
-    { id: 'ammo_yard', kind: 'crate', item: 'ammo', count: 2, x: 2940, y: 2280 },
+    { id: 'ammo_yard', kind: 'crate', item: 'ammo', count: 2, x: 2940, y: 2245 }, // (D172, the audit: it stood inside the pipe stack — north of it)
     { id: 'ammo_hall', kind: 'crate', item: 'ammo', count: 2, x: 1120, y: 1060 },
     { id: 'grenades_booth', kind: 'crate', item: 'grenades', count: 2, x: 3060, y: 2600 },
   ],

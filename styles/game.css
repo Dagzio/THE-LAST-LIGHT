@@ -797,7 +797,7 @@ body.victory .result-panel .rs-flash { animation: rsFlash 1s ease-out 0.15s both
 .result-panel .journal { z-index: 1; }
 .fail-title {
   position: relative;
-  font: 900 min(calc(118px * var(--fs)), 13vw) / 0.95 Impact, Haettenschweiler, 'Arial Narrow Bold', 'Bahnschrift', 'Franklin Gothic Medium', sans-serif;
+  font: 900 min(calc(118px * var(--fs)), 13vw) / 1.12 Impact, Haettenschweiler, 'Arial Narrow Bold', 'Bahnschrift', 'Franklin Gothic Medium', sans-serif;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #d4161c;
@@ -845,7 +845,7 @@ body.defeat .result-panel.failed.fail-late { animation-delay: 1.05s; }
 .journal .result-btns { margin-top: calc(16px * var(--fs)); padding-top: calc(12px * var(--fs)); border-top: 1px solid color-mix(in srgb, var(--acc) 30%, transparent); gap: calc(12px * var(--fs)); position: relative; z-index: 3; }
 .journal .result-btns > button { min-width: 0; }
 /* D117: three in a row inside the tablet — long labels (de / it / pt…) go to a second line instead of out of the button */
-.journal .tab-btn { white-space: normal; overflow-wrap: anywhere; line-height: 1.1; letter-spacing: 0.06em; font-size: calc(16px * var(--fs)); padding-inline: calc(8px * var(--fs)); }
+.journal .tab-btn { white-space: nowrap; overflow: hidden; line-height: 1.1; letter-spacing: 0.06em; font-size: calc(16px * var(--fs)); padding-inline: calc(8px * var(--fs)); } /* D172 (the audit, H5: a label on one line — de / pt / it went to two): one line, the font shrunk to fit (ResultsView._fitButtons) */
 .tab-btn {
   --btn: #9aa6ad;
   min-height: 48px;
@@ -887,7 +887,7 @@ body.defeat .result-panel.failed.fail-late { animation-delay: 1.05s; }
   .fail-rule { margin: 8px 0 7px; }
   .fail-btns { margin-top: 14px; }
   .fail-btns .tab-btn { min-width: 160px; }
-  .tab-btn { min-height: 44px; font-size: 14px; padding: 8px 12px; }
+  .tab-btn { min-height: 44px; font-size: 16px; padding: 8px 12px; } /* D172 (H5 05: button labels ≥ 16 px on phones) */
   .journal .result-btns { margin-top: 7px; padding-top: 7px; gap: 8px; }
 }
 
@@ -946,7 +946,7 @@ body.defeat .result-panel.failed.fail-late { animation-delay: 1.05s; }
 
 /* Map select: cleared badge + state line (Phase 7) */
 .map-card { position: relative; }
-.map-card-badge { position: absolute; top: 10px; right: 10px; padding: 3px 8px; font: 800 calc(14px * var(--fs)) / 1.2 var(--font-display); letter-spacing: 0.1em; color: #1a1206; background: #ffd27a; }
+.map-card-badge { position: absolute; top: 10px; right: 10px; padding: 3px 8px; font: 800 max(12px, calc(14px * var(--fs))) / 1.2 var(--font-display); letter-spacing: 0.1em; color: #1a1206; background: #ffd27a; }
 .map-state.cleared { color: #ffd27a; }
 .result-btns .brush-btn { font-size: calc(32px * var(--fs)); }
 .result-btns .flat-btn { font-size: calc(26px * var(--fs)); min-height: 52px; }
@@ -1132,6 +1132,8 @@ body.touch .kiosk-key { display: none; }
 /* Touch: no key hint. D75 (user decision): a tap on the SHOP label opens the shop, like the crate label (in reach) */
 body.touch .kiosk-prompt { padding-left: 10px; }
 body.map-over .kiosk-prompt { display: none; }
+/* D172 (the audit: on touch the world label is a button 23–27 px tall): a thumb's size (H5 ≥ 44 px), 14 px text */
+body.touch .kiosk-prompt { min-height: 44px; padding: 0 14px; font-size: max(14px, calc(16px * var(--fs))); }
 
 .toast {
   position: fixed;
@@ -1712,7 +1714,7 @@ body.map-over .ctx-prompt { display: none; }
 body[data-mode="mission"] .sneak-neon { display: flex; }
 .sneak-neon.active { box-shadow: 0 0 0 2px #9fe3a0, 0 0 16px rgba(159, 227, 160, 0.75); }
 /* (the keyboard's "C · SNEAK" tag: dim — there to be used; lit while sneaking; on touch the button above instead) */
-.hud-sneak { display: none; align-items: center; gap: 6px; margin-left: 10px; font: 800 calc(12px * var(--fs)) / 1 var(--font-display); letter-spacing: 0.14em; color: rgba(184, 240, 176, 0.42); transition: color 0.15s ease; }
+.hud-sneak { display: none; align-items: center; gap: 6px; margin-left: 10px; font: 800 calc(12px * var(--fs)) / 1 var(--font-display); letter-spacing: 0.14em; color: rgba(184, 240, 176, 0.66); transition: color 0.15s ease; } /* D172 (the audit: 0.42 hard to read on the dark map) */
 body[data-mode="mission"] .hud-sneak { display: inline-flex; }
 body.touch .hud-sneak { display: none; }
 .hud-sneak.on { color: #c4f5bc; text-shadow: 0 0 8px rgba(159, 227, 160, 0.7); }
@@ -1818,9 +1820,17 @@ body.dlg-open #screen-game .hud-player, body.dlg-open #screen-game .touch-contro
 /* ===== D91 (user: the mobile version — nothing overlaps, everything readable and playable). H5 05-MOBILE-POLISH:
    nothing under 12 px, buttons ≥ 40–44 px tall. ===== */
 .hud-obj-kicker { font-size: max(12px, calc(12px * var(--fs))); }
-body.touch .hud-lv { font-size: 12px; }
+body.touch .hud-lv { font-size: 14px; } /* D172: 12 → 14 (H5 05: ≥ 14 on touch) */
+body.touch .hud-obj-kicker { font-size: 14px; } /* D172 */
+/* D172 (H5 05: ≥ 14 px on touch) — the result's rows and buttons, the loading screen's lines */
+body.touch .jl-label { font-size: 13px; letter-spacing: 0.02em; -webkit-line-clamp: 3; }
+.jl-label { overflow-wrap: normal; hyphens: manual; } /* D172: a word never broken (de TREFFSICHERHEIT) — the label's font shrinks instead (ResultsView._fitButtons) */
+body.touch #jKicker { font-size: 14px; }
+@media (max-height: 500px) { .journal .tab-btn { font-size: 16px; } }
+body.touch .ll-mode, body.touch .ll-text { font-size: 14px; }
 /* the banners (HIT / DOOR OPEN …) stand above the hero, never on him; smaller on phones */
 body.touch .wave-banner { top: 21%; }
+body.banner-on .obj-arrow { visibility: hidden; } /* D172: the banner's moment — no arrow under it */
 @media (max-height: 500px) { .wave-banner .stamp { font-size: max(22px, calc(34px * var(--fs))); } }
 /* the weapon slots: on touch each one is a button of its own (tap = that weapon), big enough for a thumb */
 body.touch .hud-weapon { grid-template-areas: "gun ammo" "reload reload" "slots slots"; min-height: 44px; }
@@ -1843,7 +1853,7 @@ body.touch .hud-slots .slot { min-width: 36px; height: 32px; line-height: 30px; 
 .mode-tabs.compact .mode-tab { flex: 1 1 auto; }
 /* D91: never under 12 px — the world prompts, the key caps, the mode tabs */
 .kiosk-prompt { font-size: max(12px, calc(16px * var(--fs))); }
-.act-key-wide { font-size: 12px; }
+.act-key-wide { font-size: 12px; white-space: nowrap; } /* D172: the translated key name (LEERTASTE…) on one line */
 .mode-tab { font-size: max(12px, calc(17px * var(--fs))); }
 /* D91: the dialogue covers the scene's arrow (no arrow over it); its buttons stay clear of the portraits; thumb size */
 body.dlg-open .obj-arrow { display: none; }
@@ -1851,6 +1861,16 @@ body.dlg-open .obj-arrow { display: none; }
 .dlg-btn { min-height: 40px; }
 @media (max-height: 500px) { .dlg-btn { min-height: 40px; } .dlg-text { bottom: calc(13.5% + 44px); } }
 @media (max-height: 500px) { .dlg-text { bottom: calc(13.5% + 42px); line-height: 1.2; } }
+/* D172 (the audit: on an iPhone SE the panel left the line 25 px — two lines were cut off; the buttons were 40 px):
+   H5 — buttons 44 px, text 14 px. On low screens the buttons go up into the frame picture's empty strip above the panel
+   (SKIP over the name plate's left, NEXT at the right — the sides never swap), the whole panel is the line's */
+body.touch .dlg-btn { min-height: 44px; }
+@media (max-height: 500px) {
+  .dlg-btns { top: 0; bottom: auto; left: 6%; right: 6%; height: 44px; } /* (≥ 30 px off the screen's edges) */
+  .dlg-btn { min-height: 44px; font-size: 14px; padding: 0 14px; }
+  .dlg-text { top: 48%; bottom: 10%; font-size: 14px; line-height: 1.22; }
+  .dlg-name { font-size: 14px; }
+}
 /* D92: the second pointer (a supply the level shows: the office's SMG crate) — smaller, blue */
 .obj-arrow.alt { width: 34px; height: 34px; box-shadow: 0 0 0 2px #7fd6ff, 0 2px 8px rgba(0, 0, 0, 0.7), 0 0 12px rgba(127, 214, 255, 0.5); }
 .obj-arrow.alt svg { stroke: #9fe2ff; }
@@ -1887,6 +1907,9 @@ body.touch-firing .touch-fire-zone.tut-focus { background: rgba(255, 90, 60, 0.3
 .result-panel.failed .rs-rays { display: none; }
 .rs-corners, .rs-blood, .rs-drip { display: none; }
 .result-panel.failed .rs-corners, .result-panel.failed .rs-blood, .result-panel.failed .rs-drip { display: block; }
+/* D172 (the audit: the red corners on the victory too — `.rs-fx i { display: block }` outweighed the rule above) */
+.rs-fx .rs-corners, .rs-fx .rs-blood, .rs-fx .rs-drip { display: none; }
+.result-panel.failed .rs-fx .rs-corners, .result-panel.failed .rs-fx .rs-blood, .result-panel.failed .rs-fx .rs-drip { display: block; }
 .rs-corners {
   background:
     radial-gradient(ellipse 55% 60% at 0% 0%, rgba(150, 0, 8, 0.495), rgba(90, 0, 4, 0.225) 45%, transparent 75%),

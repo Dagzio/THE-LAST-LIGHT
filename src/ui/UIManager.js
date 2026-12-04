@@ -429,6 +429,15 @@ export class UIManager {
   _fitMapInfo() {
     const info = document.querySelector('#screen-mapSelect .map-info'), desc = document.getElementById('mapDesc');
     if (!info || !desc || !info.offsetParent) return;
+    // D172 (the audit: fr COMMENCER ran 15 px from the screen's edge): the START label within its column and ≥ 30 px
+    // off the edge (H5) — its font shrinks
+    const cta = document.querySelector('#screen-mapSelect .brush-cta');
+    if (cta) {
+      cta.style.fontSize = '';
+      let fs = parseFloat(getComputedStyle(cta).fontSize);
+      const edge = window.innerWidth - 30;
+      while (fs > 18 && (cta.scrollWidth > cta.clientWidth + 1 || cta.getBoundingClientRect().right > edge)) { fs -= 1; cta.style.fontSize = `${fs}px`; }
+    }
     const facts = [...info.querySelectorAll('.map-info-facts li')];
     desc.style.fontSize = ''; desc.style.display = ''; desc.style.webkitLineClamp = ''; desc.style.webkitBoxOrient = ''; desc.style.overflow = '';
     for (const li of facts) li.style.fontSize = '';

@@ -10,6 +10,10 @@ import { slotOf, weaponTitle } from '../data/weapons.js';
 import { PLAYER } from '../data/player.js';
 import { coversHud, invalidateHudBlockers } from './hudBlockers.js';
 
+// D172 (the audit: "E · OPEN" drawn under "E · START" at a server / an alarm panel): the interactables whose context
+// label (_stealthHud) names them — the crate label stays off for them (D141 search, D150 door, D159 person, D165 photo
+// / charge, D167 gun; D143 the computer / the alarm panel, the terminal, D148 a scene's spot)
+const OWN_LABEL = new Set(['search', 'door', 'person', 'photo', 'plant', 'weapon', 'activate', 'terminal', 'inspect']);
 const BANNER_CLASS = 'show';
 const CALL_SECONDS = 7;     // s a phone-call card stays (game clock: a pause freezes it)
 const PT = { x: 0, y: 0 };
@@ -155,11 +159,25 @@ export class HUD {
     this.banner = { key, params };
     this.el.bannerText.textContent = T(key, params);
     el.classList.remove(BANNER_CLASS);
+    // D172 (the audit: the banner lay over the objective's plate, its arrow, the level's name): just under the plate,
+    // narrow enough to keep off the side blocks (its font shrinks to fit), the scene's arrow hidden while it shows
+    const top = document.querySelector('#screen-game .hud-objective'), r = top && top.getBoundingClientRect();
+    el.style.top = r && r.height ? `${Math.round(Math.max(r.bottom + 10, window.innerHeight * (this.game.touchMode ? 0.2 : 0.28)))}px` : '';
+    const st = el.querySelector('.stamp');
+    if (st) {
+      st.style.fontSize = '';
+      el.classList.add(BANNER_CLASS); // (laid out to be measured)
+      const max = window.innerWidth * 0.62; // (the corner buttons and the HUD's side blocks stay clear)
+      let fs = parseFloat(getComputedStyle(st).fontSize);
+      while (fs > 16 && st.getBoundingClientRect().width > max) { fs -= 1; st.style.fontSize = `${fs}px`; }
+      el.classList.remove(BANNER_CLASS);
+    }
     void el.offsetWidth; // restart the CSS animation
     el.classList.add(BANNER_CLASS);
+    document.body.classList.add('banner-on');
   }
 
-  _hideBanner() { this.banner = null; this.el.banner.classList.remove(BANNER_CLASS); }
+  _hideBanner() { this.banner = null; this.el.banner.classList.remove(BANNER_CLASS); document.body.classList.remove('banner-on'); }
 
   _fillCall(c) {
     this.el.callKicker.textContent = T(c.kicker);
@@ -197,9 +215,10 @@ export class HUD {
   }
 
   /** "E · OPEN" above the crate in reach (a button: tap opens it). */
+  /** The crate's label ("E · OPEN"); the kinds with a label of their own (the context label) never show it too. */
   _crateLabel(run, running) {
     const c = this.cache, el = this.el.crate, r3 = this.game.renderer3d, it = run.interactTarget;
-    let on = running && !!it && !!r3 && it.def.kind !== 'search' && it.def.kind !== 'door' && it.def.kind !== 'person' && it.def.kind !== 'photo' && it.def.kind !== 'plant' && it.def.kind !== 'weapon' && !(it.def.kind === 'crate' && run.swapsGun && run.swapsGun(it.item)); // (D165: the photo / a charge — their own label; D167: a gun) // (D159: a person has his own label)// (D141: a search spot has its own label — _stealthHud; D150: a door too)
+    let on = running && !!it && !!r3 && !OWN_LABEL.has(it.def.kind) && !(it.def.kind === 'crate' && run.swapsGun && run.swapsGun(it.item)); // (D165: the photo / a charge — their own label; D167: a gun) // (D159: a person has his own label)// (D141: a search spot has its own label — _stealthHud; D150: a door too)
     if (on) {
       r3.projectToScreen(it.def.x, it.def.y, 40, PT);
       on = !this._underHud(el, PT.x, PT.y, -1);
@@ -424,12 +443,18 @@ export class HUD {
           let b = 0;
           for (const q of document.querySelectorAll('#hudObjective, #screen-game .corner .ring-btn, #stealthHud, #waveBanner.show .stamp')) { const r = q.getBoundingClientRect(); if (r.height > 1) b = Math.max(b, r.bottom); }
           this._band = b;
+          // D172 (the audit: on a small phone the arrow lay on the stick / the weapon block): the bottom HUD's boxes
+          this._blocks = [...document.querySelectorAll('#touchStick, #hudWeapon, #hudActions, #screen-game .touch-controls .neon-btn')]
+            .map((q) => q.getBoundingClientRect()).filter((r) => r.width > 1 && r.height > 1);
         }
         ang = Math.atan2(PT.y - HERO_PT.y, PT.x - HERO_PT.x);
         const s = Math.sin(ang), up = s < 0;
         const rx = Math.min(W * 0.28, 230) * k;
         const ry = Math.max(40, Math.min(H * 0.3, up ? HERO_PT.y - (this._band || 0) - 28 : H - 28 - HERO_PT.y)) * k;
         x = HERO_PT.x + Math.cos(ang) * rx; y = HERO_PT.y + s * ry;
+        // (D172: drawn over a HUD block — pulled in towards the hero until clear)
+        const hit = (px, py) => (this._blocks || []).some((r) => px > r.left - 24 && px < r.right + 24 && py > r.top - 24 && py < r.bottom + 24);
+        for (let f = 0.85; f >= 0.35 && hit(x, y); f -= 0.1) { x = HERO_PT.x + Math.cos(ang) * rx * f; y = HERO_PT.y + s * ry * f; }
         on = true;
       }
     }

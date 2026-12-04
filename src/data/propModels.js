@@ -293,7 +293,7 @@ export const PROP_MODELS = {
   mt_bollard: { view: 'quay_bollard', atlas: 'marseille_l03' },
   mt_fender: { view: 'quay_fender', atlas: 'marseille_l03' },
   mt_quay_ladder: { view: 'quay_ladder', atlas: 'marseille_l03' },
-  mt_hawser: { view: 'coiled_hawser', atlas: 'marseille_l03' },
+  mt_hawser: { view: 'coiled_hawser', atlas: 'marseille_l03', flatTop: true }, // (D172, the audit: a dark line over it — its back face)
   mt_pile: { view: 'jetty_pile', atlas: 'marseille_l03' },
   mt_jetty_lantern: { view: 'jetty_lantern', atlas: 'marseille_l03' },
   mt_fence_lantern: { view: 'fence_lantern', atlas: 'marseille_l03', wall: true, at: 60 },
@@ -455,9 +455,9 @@ export const PROP_MODELS = {
   ee_boxcar: { view: 'boxcar_closed', atlas: 'europe_l04', box: true },
   ee_boxcar_open: { view: 'boxcar_open', atlas: 'europe_l04', box: true },
   ee_boxcar_burnt: { view: 'boxcar_burnt', atlas: 'europe_l04', box: true },
-  ee_pipe_wagon: { view: 'flat_wagon_pipes', atlas: 'europe_l04', box: true },
-  ee_shunter: { view: 'diesel_shunter', atlas: 'europe_l04', box: true },
-  ee_gondola: { view: 'gondola', atlas: 'europe_l04', box: true },
+  ee_pipe_wagon: { view: 'flat_wagon_pipes', atlas: 'europe_l04', box: true, lift: 1.6 }, // (D172: lit up — the dark picture read at night)
+  ee_shunter: { view: 'diesel_shunter', atlas: 'europe_l04', box: true, lift: 1.6 }, // (D172: lit up — the dark picture read at night)
+  ee_gondola: { view: 'gondola', atlas: 'europe_l04', box: true, lift: 1.6 }, // (D172: lit up — the dark picture read at night)
   ee_boxcar_roof: { view: 'boxcar_roof', atlas: 'europe_l04', box: true },
   ee_shunter_roof: { view: 'diesel_cab_roof', atlas: 'europe_l04', box: true },
   ee_buffer: { view: 'rail_buffer', atlas: 'europe_l04' },
@@ -471,7 +471,7 @@ export const PROP_MODELS = {
   ee_fence_broken: { view: 'fence_broken', atlas: 'europe_l04' },
   ee_rubble: { view: 'concrete_rubble', atlas: 'europe_l04' },
   ee_block: { view: 'concrete_block', atlas: 'europe_l04', box: true },
-  ee_pipes: { view: 'steel_pipe_stack', atlas: 'europe_l04' },
+  ee_pipes: { view: 'steel_pipe_stack', atlas: 'europe_l04', lift: 1.5 }, // (D172: the dark wagons / pipes read at night)
   ee_sleepers: { view: 'sleeper_stack', atlas: 'europe_l04', box: true },
   ee_brazier: { view: 'brazier_on', atlas: 'europe_l04' },
   ee_drum_dark: { view: 'oil_drum_dark', atlas: 'europe_l04' },

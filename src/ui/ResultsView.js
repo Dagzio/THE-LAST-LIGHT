@@ -53,6 +53,7 @@ export class ResultsView {
     // a stealth lesson failed on the training ground restarts the lesson only (its checkpoint)
     const failed = !s.won && s.modeId !== 'survival';
     el.panel.classList.toggle('failed', failed);
+    if (!failed) el.panel.classList.remove('fail-in', 'fail-late'); // D172: a won run after a retry — no defeat's classes left
     if (failed) {
       el.failTitle.textContent = T('fail.title');
       el.failTitle.dataset.text = el.failTitle.textContent;
@@ -142,6 +143,7 @@ export class ResultsView {
     el.retry.textContent = T(s.won ? 'victory.again' : 'defeat.retry');
     el.cont.hidden = !s.won || congrats;
 
+    requestAnimationFrame(() => this._fitButtons()); // D172
     if (!animate || failed) { this._showAll(); return; } // (a defeat shows no tablet: nothing to count up)
     el.journal.classList.remove('stamped');
     for (const it of this.items) it.li.classList.remove('in');
@@ -162,6 +164,23 @@ export class ResultsView {
       this.raf = requestAnimationFrame(tick);
     };
     this.raf = requestAnimationFrame(tick);
+  }
+
+  /** D172 (the audit, H5: a button's label on one line): each result button's font shrinks until its label fits. */
+  _fitButtons() {
+    for (const b of this.el.panel.querySelectorAll('.tab-btn')) {
+      b.style.fontSize = '';
+      if (!b.offsetWidth) continue;
+      let fs = parseFloat(getComputedStyle(b).fontSize);
+      while (fs > 11 && b.scrollWidth > b.clientWidth + 1) { fs -= 0.5; b.style.fontSize = `${fs}px`; }
+    }
+    // (the rows' names: a long word in a narrow column — the font shrinks until it fits whole)
+    for (const l of this.el.panel.querySelectorAll('.jl-label')) {
+      l.style.fontSize = '';
+      if (!l.offsetWidth) continue;
+      let fs = parseFloat(getComputedStyle(l).fontSize);
+      while (fs > 10 && l.scrollWidth > l.clientWidth + 1) { fs -= 0.5; l.style.fontSize = `${fs}px`; }
+    }
   }
 
   _showAll() {

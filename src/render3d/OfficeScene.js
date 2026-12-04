@@ -121,7 +121,9 @@ const texCache = new Map();
 /** Loads (once) a repeating sRGB texture of the office set. */
 // D88: 'training/x.webp' — a training-ground texture (assets/textures/training), repeated mirrored (atlas README)
 const texUrl = (name) => (name.includes('/') ? `assets/textures/${name}` : `${TEX_DIR}${name}.png`);
-const texWrap = (name) => (name.startsWith('training/') ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping); // (D145: Marseille's are seamless)
+// (D172: the training ground's natural grounds made seamless too — tools/build-training-assets.py; its regular ones mirrored)
+const TRAINING_MIRRORED = new Set(['training/concrete_pavers.webp', 'training/rubber_tiles.webp', 'training/blue_mat.webp', 'training/smooth_concrete.webp']);
+const texWrap = (name) => (TRAINING_MIRRORED.has(name) ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping); // (D145: Marseille's are seamless)
 
 function officeTexture(name, aniso) {
   let t = texCache.get(name);
@@ -255,6 +257,10 @@ function textureArray(files, aniso) {
   const fill = (i, img) => {
     if (!liveArrays.has(tex)) return; // the level is gone already
     g.setTransform(1, 0, 0, -1, 0, S); // bottom-up rows, like an image texture's flipY
+    // D172 (the audit: a thin line across the ground every tile): a same-size copy unsmoothed — the flipped, smoothed
+    // draw blended the layer's edge rows with the canvas' empty border (a dark seam where the tiles meet)
+    g.imageSmoothingEnabled = img.width !== S || img.height !== S;
+    g.clearRect(0, 0, S, S);
     g.drawImage(img, 0, 0, S, S);
     data.set(g.getImageData(0, 0, S, S).data, i * bytes);
     tex.addLayerUpdate(i);
@@ -641,7 +647,7 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
       pb.place(d.axis === 'x' ? d.x + s * (hw + 1) : d.x, d.axis === 'x' ? d.y : d.y + s * (hw + 1), d.axis === 'x' ? 0 : 1);
       pb.box('metalDark', 3, H - 4, T + 2, 0, 0, 0);
     }
-    if (d.kind === 'gate') continue; // D92 (user): the yard gates have no header beam over the passage (a black plank)
+    if (d.kind === 'gate' || d.kind === 'glass') continue; // D92 (user): the yard gates have no header beam over the passage (a black plank); D172 (the audit: over the parking booth's glass door it read as a black table) — nor a glass door
     pb.place(d.x, d.y, d.axis === 'x' ? 0 : 1);
     pb.box('metalDark', d.width + 6, 6, T + 2, 0, H - 8, 0);
   }

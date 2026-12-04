@@ -42,6 +42,14 @@
 [data-lang="ja"] { --font-display: var(--font-ja); --font-body: var(--font-ja); }
 /* Arabic: RTL for text only, layout is never mirrored (H5 §8). */
 [data-lang="ar"] [data-i18n], [data-lang="ar"] .rtl-text { direction: rtl; unicode-bidi: plaintext; letter-spacing: normal !important; }
+/* D172 (the audit: Arabic texts set by the code ran left to right — the full stop on the wrong side, «» broken): the
+   texts JS writes (textContent) are RTL as well */
+[data-lang="ar"] :is(#confirmText, #mapName, #mapDesc, #mapWaves, #mapState, .map-info-facts li, .map-card-name, #hudObjText,
+  #hudObjKicker, #waveBannerText, #ctxText, #cratePrompt, #dlgText, #dlgName, #jSub, #jKicker, #resultTitle, .jl-label,
+  #failReason, #toast, #llName, #llText, #qualityName, .kiosk-prompt span, .map-card-badge, .hud-lv, #failTitle, #failRetry,
+  #llMode, .tab-btn, .dlg-btn, #jStamp, #hudWeaponName) {
+  direction: rtl; unicode-bidi: plaintext; letter-spacing: normal !important;
+}
 
 *, *::before, *::after {
   box-sizing: border-box;

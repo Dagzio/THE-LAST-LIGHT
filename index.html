@@ -60,7 +60,8 @@
   <section class="screen" id="screen-mapSelect">
     <div class="corner corner-tl">
       <button class="ring-btn" data-action="backToMenu" data-i18n-aria="aria.back">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg>
+        <!-- D172 (the audit: the same arrow as the carousel's ◀): a house — back to the main menu -->
+        <svg class="ico" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h4.5v-6h4v6h4.5V9.5"/></svg>
       </button>
     </div>
     <div class="map-layout">
@@ -220,7 +221,7 @@
         <button class="act-btn act-dash" data-hold-action="dash" data-nosfx data-i18n-aria="aria.dash">
           <svg class="flare-ring dash-ring" viewBox="0 0 48 48"><circle class="flare-track" cx="24" cy="24" r="21"/><circle class="dash-fill" cx="24" cy="24" r="21" pathLength="100"/></svg>
           <svg class="ico" viewBox="0 0 24 24"><path d="M5 5l7 7-7 7"/><path d="M12 5l7 7-7 7"/></svg>
-          <kbd class="act-key act-key-wide">SPACE</kbd>
+          <kbd class="act-key act-key-wide" data-i18n="key.space">SPACE</kbd>
         </button>
         <button class="act-btn act-grenade" id="hudGrenade" data-action="armGrenade" data-nosfx data-i18n-aria="aria.grenade">
           <i class="gico gico-frag" id="hudGrenadeIco"></i><b class="grenade-count" id="hudGrenadeCount">0</b>

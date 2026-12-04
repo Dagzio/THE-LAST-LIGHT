@@ -402,7 +402,9 @@ export function buildPropViews(props, lights = null, atlas = 'office') {
     if (p.drawn === false || hasModel(p) || p.target || p.when || p.unless || p.hideInside) continue; // D96: drawn from its 3D model; D128: range targets apart; D151: shown by a fact — apart
     const m = PROP_MODELS[p.type];
     if (!m || (m.atlas || 'office') !== atlas) continue;
+    const n0 = parts.length;
     propFaces(p, parts);
+    if (m.lift) for (let k = n0; k < parts.length; k++) parts[k].userData.lift = m.lift; // D172
   }
   return bakeViews(parts, lights);
 }
@@ -466,8 +468,9 @@ function bakeViews(parts, lights, ox = 0, oz = 0) {
     pos.set(P, o * 3);
     nor.set(g.attributes.normal.array, o * 3);
     uv.set(g.attributes.uv.array, o * 2);
+    const lift = g.userData.lift || 1; // D172 (the audit: dark atlas pictures — the wagons — read as holes at night): its own ambient ×
     for (let i = 0; i < c; i++) {
-      let r = VIEW_AMBIENT, gg = VIEW_AMBIENT, b = VIEW_AMBIENT;
+      let r = VIEW_AMBIENT * lift, gg = VIEW_AMBIENT * lift, b = VIEW_AMBIENT * lift;
       if (lights) { lightAt(lights, P[i * 3] + ox, P[i * 3 + 2] + oz, LT); r += LT[0] * VIEW_GAIN; gg += LT[1] * VIEW_GAIN; b += LT[2] * VIEW_GAIN; }
       col[(o + i) * 3] = Math.min(VIEW_MAX, r); col[(o + i) * 3 + 1] = Math.min(VIEW_MAX, gg); col[(o + i) * 3 + 2] = Math.min(VIEW_MAX, b);
     }

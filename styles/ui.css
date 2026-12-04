@@ -190,6 +190,7 @@
   align-items: center;
   justify-content: center;
   gap: calc(28px * var(--fs));
+  max-width: 1900px; margin: 0 auto; /* D172 (the audit: on 2560 × 1080 the card and the panel ~650 px apart) */
 }
 /* Carousel (D45 → D46): desktop — arrows 30 px off the card's sides, card twice as large (600 px); phones — the arrows
    go under the card next to the dots (with side arrows a 640 px phone would leave a ~100 px card). The card is sized
@@ -326,6 +327,7 @@
 }
 .brush-cta { flex: none; font-size: calc(54px * var(--fs)); }
 .map-side .brush-cta { align-self: center; } /* D132 (user): START centred under the level's info panel */
+.map-side .brush-cta { max-width: 100%; white-space: nowrap; } /* D172 (the audit: fr COMMENCER 15 px off the edge): within its column — its font shrinks to fit (UIManager._fitMapInfo) */
 
 /* ===================== Popups (H5 §4) ===================== */
 .popup {
@@ -342,14 +344,17 @@
 
 /* Popup spacing grid (D45 polish): 8 / 16 / 24 / 32 px. --row = tab row height, --close = close button (H5: one
    size for every close button); the close button sits centred in the tab row with equal margins. */
-:root { --row: 64px; --close: 52px; --pad: 32px; }
-@media (max-height: 500px) { :root { --row: 52px; --close: 48px; --pad: 24px; } }
-@media (max-height: 359px) { :root { --row: 50px; --close: 48px; --pad: 16px; } }
+:root { --row: 64px; --close: 52px; --pad: 36px; --pad-v: 36px; }
+@media (max-height: 500px) { :root { --row: 52px; --close: 48px; --pad: 36px; --pad-v: 24px; } }
+@media (max-height: 359px) { :root { --row: 50px; --close: 48px; --pad: 36px; --pad-v: 16px; } }
+/* D172 (the audit, H5 01 §4: a popup's inner padding ≥ 35 px, ≥ 30 px from the screen's edge): 36 px; on a phone held
+   landscape the height is the limit — the sides keep 36 px, top / bottom (--pad-v) give way below 500 px, so the
+   tallest page still fits without a scroll (H5 05 §1) */
 
 /* Settings: dark panel with tabs, like Underlords — sized to its tallest page (no big empty area) */
 .settings-panel {
   width: min(960px, 100%);
-  height: min(calc(var(--row) + 260px * var(--fs) + 2 * var(--pad)), 100%);
+  height: min(calc(var(--row) + 260px * var(--fs) + 2 * var(--pad-v)), 100%);
   display: flex;
   flex-direction: column;
 }
@@ -381,7 +386,7 @@
   white-space: nowrap;
 }
 .ring-close { width: var(--close); height: var(--close); align-self: center; margin: 0 calc((var(--row) - var(--close)) / 2) 0 8px; }
-.tab-body { flex: 1; min-height: 0; padding: var(--pad); overflow: hidden; }
+.tab-body { flex: 1; min-height: 0; padding: var(--pad-v) var(--pad); overflow: hidden; }
 .tab-page { display: none; flex-direction: column; align-items: flex-start; gap: 16px; }
 .tab-page.active { display: flex; }
 .section-title {
@@ -485,7 +490,7 @@
 
 /* ---------- Phone steps: compact paddings, rows instead of columns ---------- */
 @media (max-height: 500px) {
-  #popup-settings { padding-top: 10px; padding-bottom: 10px; } /* landscape: the 30 px safe margin is on the sides */
+  #popup-settings { padding-top: max(30px, var(--safe-t)); padding-bottom: max(30px, var(--safe-b)); } /* D172 (H5: ≥ 30 px from the edge; was 10) */
   .build-label { display: none; } /* tabs need the whole row on phones */
   .tab { padding: 0 0.55em; }
   .tab-page { gap: 12px; }
@@ -528,3 +533,6 @@
 }
 /* D93 (user): TAP TO PLAY is never two lines on a phone — one line, its font shrunk to the screen when needed */
 .tap-prompt { white-space: nowrap; max-width: calc(100vw - 2 * (var(--safe-l, 0px) + 16px)); font-size: min(calc(30px * var(--fs)), 5.2vw); letter-spacing: min(0.18em, 0.9vw); }
+
+/* D172: the shortest phones (≤ 380 px tall) — the settings' popup 16 px off the top / bottom (its pages would not fit) */
+@media (max-height: 380px) { #popup-settings { padding-top: max(16px, var(--safe-t)); padding-bottom: max(16px, var(--safe-b)); } }

@@ -130,10 +130,10 @@ export const OFFICE = {
     { type: 'steel_bin', x: 960, y: 1590 }, { type: 'steel_bin', x: 1440, y: 1590 },
     { type: 'security_camera', x: 900, y: 1141.5, rot: 0 }, { type: 'security_camera', x: 1500, y: 1141.5, rot: 0 },
     // --- corridor
-    { type: 'elevator', x: 1500, y: 1118.5, rot: 2 }, { type: 'extinguisher', x: 700, y: 1121, rot: 2 },
+    { type: 'elevator', x: 1500, y: 1118.5, rot: 2 }, { type: 'extinguisher', x: 700, y: 1116.5, rot: 2 }, // (D172, the audit: 4 units in the wall)
     { type: 'plant', x: 281, y: 981 }, { type: 'plant', x: 2119, y: 981 }, { type: 'plant', x: 2119, y: 1099 },
     { type: 'plant', x: 900, y: 1099 },
-    { type: 'wall_clock', x: 1590, y: 1121, rot: 2 }, { type: 'notice_board', x: 820, y: 1121, rot: 2 },
+    { type: 'wall_clock', x: 1590, y: 1118.5, rot: 2 }, { type: 'notice_board', x: 820, y: 1118.5, rot: 2 }, // (D172: off the wall's face)
     { type: 'water_cooler', x: 1400, y: 1112 }, { type: 'fire_hose', x: 700, y: 961.5, rot: 0 }, { type: 'electrical', x: 1750, y: 961.5, rot: 0 },
     { type: 'recycling_bin', x: 2128, y: 1040 },
     // --- break room

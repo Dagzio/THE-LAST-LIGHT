@@ -487,3 +487,14 @@ export const FLAT = {
 };
 FLAT.props.push(...FLAT.zones.filter((z) => z.flight).map(flightOf)); // D151: the flights' pictures over their stairs
 FLAT.props.push(...blockWindows()); // D157: the neighbouring houses' windows
+
+// D172 (the audit): the room-scaled placement left four things touching a wall's slab (1 unit) — nudged off it; the
+// study's chair north of its desk faced away from it (FACE_N) — turned to the desk
+for (const [type, x, y, dx, dy] of [['mf_basket_small', 230, 1377.75, 0, -1], ['mf_kitchen', 150, 1431.75, 0, 1], ['mf_case', 302.5, 1649.25, 0, -1], ['mf_plant', 609, 1644.25, 1, 0]]) {
+  const p = FLAT.props.find((q) => q.type === type && Math.abs(q.x - x) < 0.01 && Math.abs(q.y - y) < 0.01);
+  if (p) { p.x += dx; p.y += dy; }
+}
+{
+  const ch = FLAT.props.find((q) => q.type === 'mf_chair_curved' && Math.abs(q.x - 356.25) < 0.01 && Math.abs(q.y - 1498.5) < 0.01);
+  if (ch) ch.rot = 0;
+}

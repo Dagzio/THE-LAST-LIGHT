@@ -380,7 +380,7 @@ export const TERMINAL = {
   lights: [
     { x: 407, y: 1560, kind: 'flood', sx: 1, sz: 1 }, { x: 2311, y: 1560, kind: 'flood', sx: 1, sz: 1 },
     { x: 1030, y: 1400, kind: 'dim', sx: 1.4, sz: 1 }, { x: 1510, y: 900, kind: 'dim', sx: 0.8, sz: 0.8 }, { x: 2226, y: 560, kind: 'lamp', sx: 1.2, sz: 1.2 },
-    { x: 2700, y: 540, kind: 'lamp', sx: 1.5, sz: 1 }, { x: 2470, y: 1460, kind: 'lamp', sx: 1.2, sz: 1 },
+    { x: 2700, y: 540, kind: 'lamp', sx: 1.5, sz: 1 }, // (D172, the audit: the jetty blown white — its two lanterns light it, no third pool)
     { x: 2366, y: 2112, kind: 'screen', sx: 0.8, sz: 0.6 }, { x: 2265, y: 2412, kind: 'lamp', sx: 1, sz: 0.8 },
   ],
 
