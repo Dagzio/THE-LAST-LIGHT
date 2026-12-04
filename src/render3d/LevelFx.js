@@ -212,7 +212,8 @@ export class LevelFx {
           DIR.set(hero.x, 41 + elevAt(hero.x, hero.y), hero.y).sub(P);
           const len = DIR.length();
           DIR.normalize();
-          Q.setFromUnitVectors(X_AXIS, DIR); S.set(len, 1 + ai.aim * 1.6, 1 + ai.aim * 1.6);
+          const th = this.scoped ? 0.3 : 1; // (D174: through the scope it comes straight at the eye — a thin line, not a wedge)
+          Q.setFromUnitVectors(X_AXIS, DIR); S.set(len, (1 + ai.aim * 1.6) * th, (1 + ai.aim * 1.6) * th);
           M.compose(P, Q, S); this.lasers.setMatrixAt(lasers++, M);
         }
         // the glint: always there once he is awake (where he is), brighter and faster as he aims

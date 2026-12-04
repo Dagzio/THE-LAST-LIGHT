@@ -63,6 +63,8 @@ const MAX_BARS = 32;
 const MAX_POOLS = 40;
 const MAX_HL = 12; // D90: highlighted objects of a lesson at once
 const CAM_LEAD = 0.18; // D107: the phone camera's lead ahead of the moving hero (part of the view)
+const SCOPE_FOG = [700, 3400]; // D174: the scope's fog — from / to (units): the far dark, never the map's edge
+const SCOPE_GAIN = 1.45;       // D174: the scope's picture brighter than the night's top-down view
 const TRACER_X = new THREE.Vector3(1, 0, 0), TRACER_DIR = new THREE.Vector3(); // D173: a helicopter round's line
 // D173: the sniper rifle's lean — × the aim's offset (the mouse / the locked target), at most `max` of the view; a phone
 // with nothing locked — `touch` of the view the way he faces; eased at `rate` 1/s
@@ -264,7 +266,7 @@ export class Renderer3D {
     const L = this.fx.heroLaser || (this.fx.heroLaser = { on: false, x0: 0, y0: 0, h0: 0, x1: 0, y1: 0, h1: 0 });
     L.on = false;
     const s = w && w.stats;
-    if (!s || s.cls !== 'sniper' || !p.alive || p.dodging || p.takedown || w.reloading || run.grenadePreview.active) return;
+    if (!s || s.cls !== 'sniper' || !p.alive || p.dodging || p.takedown || w.reloading || run.grenadePreview.active || this._scopeFrom) return; // (D174: not through the scope — its cross)
     const mz = muzzleOf(s.gun), d0 = Math.hypot(p.aimX - p.x, p.aimY - p.y);
     const aim = p.aimAngle - (p.hasAim ? barrelOffsetAngle(mz, d0) : 0), c = Math.cos(aim), sn = Math.sin(aim);
     const mx = hx + c * mz.f - sn * mz.s, my = hy + sn * mz.f + c * mz.s;
@@ -285,6 +287,36 @@ export class Renderer3D {
     L.x0 = mx; L.y0 = my; L.h0 = g0 + mz.h;
     L.x1 = mx + vx * t; L.y1 = my + vy * t; L.h1 = hEnd === AIM_HEIGHT ? g0 + AIM_HEIGHT : hEnd;
     L.on = true;
+  }
+
+  /**
+   * D174 (user: the sniper rifle's first-person scope): its frame — from the hero's eye (his ground + `scope.eye`) along
+   * the scope's aim (yaw, pitch), its field (the zoom), the level's darkness as a fog far off (the map's edge never
+   * seen); the top-down helpers hidden for it: the hero himself, his X-ray, the reticle and his ring, the marker, the
+   * stealth sectors, the rain's streaks (drawn round the top-down view). Read-only (render never changes the game).
+   */
+  _renderScope(run) {
+    const S = this.scope, p = run.player, hx = this._lx(p), hy = this._ly(p), g = this._elevAt(run, hx, hy);
+    const cam = this.scopeCam || (this.scopeCam = new THREE.PerspectiveCamera(16, 1, 3, 7000));
+    cam.fov = S.fov; cam.aspect = Math.max(0.2, this.viewW / Math.max(1, this.viewH)); cam.updateProjectionMatrix();
+    const yaw = S.yawNow, pitch = S.pitchNow;
+    cam.position.set(hx + Math.cos(yaw) * 12, g + S.eye, hy + Math.sin(yaw) * 12);
+    cam.rotation.set(pitch, -yaw - Math.PI / 2, 0, 'YXZ');
+    const so = this.stealthOverlay;
+    const hide = [this.hero && this.hero.group, this.hero && this.hero.xray, this.reticle, this.heroRing, this.objMarker, this.rain && this.rain.mesh, this.fx && this.fx.dot,
+      so && so.cones, so && so.barBack, so && so.barFill, so && so.rings, this.hpBack, this.hpFill, this.iconAlert, this.iconCombat, this.hlArrows];
+    const was = hide.map((o) => !!(o && o.visible));
+    for (const o of hide) if (o) o.visible = false;
+    const fog = this.scene.fog;
+    if (!this.scopeFog) this.scopeFog = new THREE.Fog(0x000000, SCOPE_FOG[0], SCOPE_FOG[1]);
+    if (this.scene.background && this.scene.background.isColor) this.scopeFog.color.copy(this.scene.background);
+    this.scene.fog = this.scopeFog;
+    const ex = this.renderer.toneMappingExposure;
+    this.renderer.toneMappingExposure = ex * SCOPE_GAIN; // (a scope gathers light: the walls' faces, dim under the night's top light, read)
+    this.renderer.render(this.scene, cam);
+    this.renderer.toneMappingExposure = ex;
+    this.scene.fog = fog;
+    hide.forEach((o, i) => { if (o) o.visible = was[i]; });
   }
 
   /** A character template from a model file's bytes (its body texture arrives after: the promise). */
@@ -1207,8 +1239,9 @@ export class Renderer3D {
     this._heroAt = this._heroAt || { x: 0, y: 0 }; this._heroAt.x = p.x; this._heroAt.y = p.y;
     if (!paused || falling) this.rig.follow(fx + (this.leadX || 0), fy + (this.leadY || 0), frameDt, this.map.width, this.map.height);
     this._placeCamera(time);
+    this._scopeFrom = this.scope && this.scope.on ? { x: this._lx(p), y: this._ly(p) } : null; // D174 (what the scope sees is drawn)
     this._sync(run, time);
-    this.renderer.render(this.scene, this.camera);
+    if (this._scopeFrom) this._renderScope(run); else this.renderer.render(this.scene, this.camera);
     if (this.loadState && this.loadState.warmed && TEX.started === TEX.done) this.loadState.frames++; // D93
     this.pausedDrawn = paused && !falling;
     if (!paused) this._adapt(frameDt);
@@ -1247,6 +1280,14 @@ export class Renderer3D {
 
   /** Is a ground point inside the camera view (+ margin)? Characters off screen skip their animation update. */
   _onScreen(x, y, margin = 140) {
+    const F = this._scopeFrom;
+    if (F) { // D174: through the scope — near him, or within its field along its aim
+      const S = this.scope, dx = x - F.x, dy = y - F.y, d = Math.hypot(dx, dy);
+      if (d < 260) return true;
+      if (d > S.range + margin) return false;
+      const a = Math.atan2(dy, dx) - S.yawNow;
+      return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < S.halfH + margin / d + 0.04;
+    }
     const v = this.rig.view;
     return Math.abs(x - this.rig.x) < v.w / 2 + margin && Math.abs(y - this.rig.y) < v.h / 2 + margin + 60;
   }
@@ -1433,6 +1474,7 @@ export class Renderer3D {
     for (const im of [this.hpBack, this.hpFill, this.iconAlert, this.iconCombat, this.pools, this.blobs]) im.instanceMatrix.needsUpdate = true;
 
     // D148: the cleaners' torches, the searchlights, the crane sniper's laser
+    this.fx.scoped = !!this._scopeFrom; // (D174)
     const fxAt = this._fxAt || (this._fxAt = { x: 0, y: 0 });
     this.fx.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, (x, y) => this._onScreen(x, y, 120), (x, y) => this._elevAt(run, x, y), FACE_CAM, { x: hx, y: hy }, this.rig, this.camera); // (D151: the helicopter in the view's corner)
     if (this.rain) this.rain.sync(time, this.rig.x, this.rig.y, this.camera.projectionMatrix.elements[5] * this.renderer.domElement.height * 0.5); // D151 (D165: the flakes' px scale)

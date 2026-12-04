@@ -111,7 +111,8 @@ export class Game {
     if (this.renderer3d && this.renderer3d.busy()) return; // shaders compiling / context lost: the game waits
     this.clock.advance(dt);
     if (this.run) {
-      this.run.autoFire = !!this.touchMode;              // D74: the mobile version shoots by itself
+      this.run.autoFire = !!this.touchMode && !(this.scope && this.scope.on); // D74: the mobile version shoots by itself (D174: not through the scope — its cross aims)
+      this.run.tapFire = !!this.touchMode;                // D174: a quick tap still fires one shot (the scope's too)
       this.run.autoAim.inView = this.inView || null;      // D75: at enemies on the screen only
       this.run.ai.inView = this.inViewAI || null;         // D82: enemies fire only from the screen
       if (this.run.mode && 'inView' in this.run.mode) this.run.mode.inView = this.inViewAI || null; // D85: survival spawns off screen
@@ -298,6 +299,7 @@ export class Game {
     // D168 (user: the crane sniper could not be hit — up 228, his ground point at the gun's height lies far off his drawn
     // body on the screen): the cursor on a man up high aims at him (`elev`: the shot climbs to him); grenades (h 0) do not
     this.input.pointerMapper = (cx, cy, out, h = 0) => {
+      if (h > 0 && this.scope && this.scope.on) return this.scope.aimPoint(out); // D174: the scope's cross
       this.renderer3d.screenToGround(cx, cy, out, h);
       out.elev = 0;
       const e = h > 0 && this.run ? this.renderer3d.highTargetAt(this.run, cx, cy) : null;

@@ -46,7 +46,10 @@ export const DIALOGUES = {
   'term.start': [H('dlg.ts.1'), H('dlg.ts.2'), K('dlg.ts.3')],
   'term.alarm': [H('dlg.tal.1')],
   'term.alarmOff': [H('dlg.tal.2')],
-  'term.talk': [K('dlg.tt.1'), D('dlg.tt.2'), K('dlg.tt.3'), D('dlg.tt.4'), H('dlg.tt.5')], // [ДОПРОС]
+  // [ДОПРОС] D174 (user: a real interrogation): the denial, the pressure, the ship, the cargo, the men from Paris (Lyra:
+  // Eclipse), the radio call to the ship (the gangway the crew lowers next), the gate
+  'term.talk': [K('dlg.tt.1'), D('dlg.tt.2'), K('dlg.tt.3'), D('dlg.tt.4'), K('dlg.tt.5'), D('dlg.tt.6'), K('dlg.tt.7'), D('dlg.tt.8'),
+    H('dlg.tt.9'), K('dlg.tt.10'), D('dlg.tt.11'), H('dlg.tt.12')],
   'term.sniper': [H('dlg.tsn.1')],
   'term.cover': [H('dlg.tc.1')],
   'term.board': [H('dlg.tb.1'), K('dlg.tb.2'), H('dlg.tb.3')], // the gangway down — Lyra's line (the key moment)

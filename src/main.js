@@ -16,6 +16,7 @@ import { HUD } from './ui/HUD.js';
 import { DialogueView } from './ui/DialogueView.js';
 import { LoadingView } from './ui/LoadingView.js';
 import { TouchControls } from './ui/TouchControls.js';
+import { ScopeView } from './ui/ScopeView.js';
 import { preloadIcons } from './data/icons.js';
 import { openAirMap, openAirDistance } from './core/openAir.js';
 import { initDebugOverlay } from './ui/DebugOverlay.js';
@@ -185,6 +186,7 @@ export function startGame(boot) {
   new DialogueView(game); // D88 (before game.start: its keys come before the game's input)
   new LoadingView(game); // D93: the level's loading screen
   new TouchControls(game);
+new ScopeView(game); // D174: the sniper rifle's first-person scope
   preloadIcons();
   wireCombatSounds(game.events, game);
   const weaponAudio = new WeaponAudio(game.events);

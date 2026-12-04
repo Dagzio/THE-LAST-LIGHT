@@ -26,6 +26,10 @@ export class InputManager {
     // Touch grenade aiming (D41): drag offset from the button in WORLD units relative to the keeper;
     // `released` is set once on finger up (tap = no drag → straight ahead). Consumed by the map run.
     this.grenadeAim = { active: false, ox: 0, oy: 0, released: false, tap: false };
+    // D174: the sniper scope up (ui/ScopeView.js) — the hero stands (no move axis); its wheel is the zoom (wheelHook
+    // returns true when it took the notch)
+    this.moveLock = false;
+    this.wheelHook = null;
     this._attached = false;
   }
 
@@ -49,6 +53,7 @@ export class InputManager {
         const now = performance.now();
         if (now - (this._wheelAt || 0) < 160 || !e.deltaY) return;
         this._wheelAt = now;
+        if (this.wheelHook && this.wheelHook(e.deltaY)) return; // (D174: the scope's zoom)
         this.pressedQueue.add(e.deltaY > 0 ? 'switchWeapon' : 'switchWeaponPrev');
       }, { passive: false });
     }
@@ -139,6 +144,7 @@ export class InputManager {
 
   /** Combined movement vector, length ≤ 1 (diagonal normalized). */
   getMove(out = { x: 0, y: 0 }) {
+    if (this.moveLock) { out.x = 0; out.y = 0; return out; } // D174: in the scope he stands
     let x = (this.isDown('moveRight') ? 1 : 0) - (this.isDown('moveLeft') ? 1 : 0);
     let y = (this.isDown('moveDown') ? 1 : 0) - (this.isDown('moveUp') ? 1 : 0);
     for (const v of this.sourceAxes.values()) { x += v.x; y += v.y; }
@@ -151,6 +157,7 @@ export class InputManager {
 
   /** D85: true while an analog stick (touch) moves the hero — a partial tilt is a walk, a full one a run (stealth). */
   analogActive() {
+    if (this.moveLock) return false; // (D174: the stick looks through the scope)
     for (const v of this.sourceAxes.values()) if (v.x !== 0 || v.y !== 0) return true;
     return false;
   }

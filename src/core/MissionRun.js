@@ -100,6 +100,7 @@ export class MissionRun {
     this._gFire = false;
     this.holdFire = false;
     this.autoFire = false;
+    this.tapFire = false; // D174: a quick tap fires one shot (touch — the auto aim on or not)
     this.autoAim = new AutoAim();
     this.autoAim.world = this.world;
 
@@ -768,7 +769,7 @@ export class MissionRun {
 
     // D93 (user): the mobile version no longer fires by itself — the aim locks onto the nearest target in reach (aim
     // assist, `autoFire` = the touch flag), the trigger is the player's (a tap / hold on the screen, TouchControls)
-    const fire = input.isDown('fire') || (this.autoFire && !!input.peekPressed && input.peekPressed('fire')); // (a quick tap: one shot)
+    const fire = input.isDown('fire') || ((this.autoFire || this.tapFire) && !!input.peekPressed && input.peekPressed('fire')); // (a quick tap: one shot; D174: through the scope too)
     // D89: a mode may give other things to aim at (the training ground's range: the targets)
     const aimAt = (this.mode && this.mode.aimTargets) || this.enemies;
     // D107 (user): in cover the aim still locks — in high cover only a target he can really fire at from there

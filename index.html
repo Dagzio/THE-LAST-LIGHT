@@ -218,6 +218,11 @@
     <!-- Bottom-right: action bar + weapon block (tap = next weapon) + HP plate -->
     <div class="hud-player">
       <div class="hud-actions" id="hudActions">
+        <!-- D174: the sniper rifle's scope (with a sniper rifle in his hands): the right mouse button -->
+        <button class="act-btn act-scope" id="hudScope" data-nosfx data-i18n-aria="aria.scope">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.6"/><path d="M12 2.4v5.2M12 16.4v5.2M2.4 12h5.2M16.4 12h5.2"/><circle class="fill" cx="12" cy="12" r="1.3"/></svg>
+          <kbd class="act-key act-mouse"><svg viewBox="0 0 12 16"><rect x="1.2" y="1.2" width="9.6" height="13.6" rx="4.8"/><path d="M6 1.2v5.6M1.2 6.8h9.6"/><path class="fill" d="M6 1.4a4.6 4.6 0 0 1 4.6 4.6v0.8H6z"/></svg></kbd>
+        </button>
         <button class="act-btn act-dash" data-hold-action="dash" data-nosfx data-i18n-aria="aria.dash">
           <svg class="flare-ring dash-ring" viewBox="0 0 48 48"><circle class="flare-track" cx="24" cy="24" r="21"/><circle class="dash-fill" cx="24" cy="24" r="21" pathLength="100"/></svg>
           <svg class="ico" viewBox="0 0 24 24"><path d="M5 5l7 7-7 7"/><path d="M12 5l7 7-7 7"/></svg>
@@ -253,6 +258,10 @@
         <div class="touch-col touch-col-left">
           <button class="neon-btn neon-small grenade-neon" id="grenadeBtn" data-action="armGrenade" data-nosfx data-i18n-aria="aria.grenade">
             <i class="gico gico-frag" id="grenadeBtnIco"></i><b class="grenade-count" id="grenadeBtnCount">0</b>
+          </button>
+          <!-- D174: the sniper rifle's scope (shown with a sniper rifle in his hands) -->
+          <button class="neon-btn neon-small scope-neon" id="scopeBtn" data-nosfx data-i18n-aria="aria.scope">
+            <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.6"/><path d="M12 2.4v5.2M12 16.4v5.2M2.4 12h5.2M16.4 12h5.2"/><circle class="fill" cx="12" cy="12" r="1.3"/></svg>
           </button>
           <button class="neon-btn neon-small" data-touch-action="reload" data-nosfx data-i18n-aria="aria.reload">
             <svg class="ico" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M19 3.5V8h-4.5"/><path d="M11 9h2v6h-2z" class="fill"/></svg>

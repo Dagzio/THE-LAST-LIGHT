@@ -1942,3 +1942,38 @@ body.touch-firing .touch-fire-zone.tut-focus { background: rgba(255, 90, 60, 0.3
 .result-panel.fail-in .rs-drip.d3 { animation-delay: 1.7s; }
 @keyframes bloodRun { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
 @media (prefers-reduced-motion: reduce) { .result-panel.fail-in .rs-blood, .result-panel.fail-in .rs-drip, .rs-corners { animation: none !important; opacity: 1; clip-path: none; } }
+
+/* ===================== D174: the sniper rifle's first-person scope (ui/ScopeView.js) ===================== */
+.act-scope, .scope-neon { display: none; }
+body.can-scope:not(.touch) .act-scope { display: inline-flex; }
+body.touch.can-scope .scope-neon { display: flex; }
+body.scoped .act-scope, body.scoped .scope-neon { border-color: #ffd27a; box-shadow: 0 0 0 2px #ffd27a, 0 0 14px rgba(255, 210, 122, 0.6); }
+.act-mouse { padding: 2px 4px; line-height: 0; }
+.act-mouse svg { width: 12px; height: 16px; fill: none; stroke: #1a1206; stroke-width: 1.3; }
+.act-mouse svg .fill { fill: #1a1206; stroke: none; }
+.scope-overlay { position: absolute; inset: 0; pointer-events: none; display: none; --d: min(94vmin, 92vh); }
+body.scoped .scope-overlay { display: block; animation: scopeIn 0.16s ease-out; }
+@keyframes scopeIn { from { opacity: 0; } to { opacity: 1; } }
+.scope-lens {
+  position: absolute; left: 50%; top: 50%; width: var(--d); height: var(--d); transform: translate(-50%, -50%); border-radius: 50%;
+  box-shadow: 0 0 0 200vmax #000, inset 0 0 calc(var(--d) * 0.1) calc(var(--d) * 0.035) rgba(0, 0, 0, 0.9), inset 0 0 0 2px rgba(0, 0, 0, 0.95);
+  background: radial-gradient(circle at 38% 34%, rgba(180, 210, 255, 0.05), transparent 46%);
+}
+.scope-cross { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scope-cross .thick { stroke: rgba(4, 5, 7, 0.95); stroke-width: 2.6; fill: none; }
+.scope-cross .thin { stroke: rgba(4, 5, 7, 0.95); stroke-width: 0.55; fill: none; }
+.scope-cross .dots { stroke: rgba(4, 5, 7, 0.95); stroke-width: 1.7; stroke-linecap: round; fill: none; }
+.scope-cross .dot { fill: #ff3a2a; filter: drop-shadow(0 0 1.5px rgba(255, 60, 40, 0.9)); }
+.scope-read {
+  position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); white-space: nowrap;
+  font: 700 max(14px, calc(15px * var(--fs))) / 1 var(--font-display); letter-spacing: 0.08em; color: #ffe2a8;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+.scope-hint {
+  position: absolute; left: 50%; bottom: max(30px, env(safe-area-inset-bottom)); transform: translateX(-50%); white-space: nowrap;
+  font: 600 max(14px, calc(14px * var(--fs))) / 1 var(--font-display); letter-spacing: 0.06em; color: rgba(255, 255, 255, 0.72);
+}
+/* through the scope: the top-down HUD's world labels and pointers have no place; the weapon block, the objective stay */
+body.scoped .obj-arrow, body.scoped .kiosk-prompt, body.scoped .crate-prompt, body.scoped #ctxPrompt, body.scoped .hud-world,
+body.scoped .act-dash, body.scoped .act-grenade, body.scoped .hud-plate, body.scoped .touch-fire-zone,
+body.scoped .grenade-neon, body.scoped .sneak-neon, body.scoped .interact-neon, body.scoped .cover-neon, body.scoped .dash-neon { visibility: hidden; }
