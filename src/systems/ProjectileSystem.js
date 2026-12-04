@@ -4,7 +4,7 @@
 // and fly through him while he rolls (dodge invulnerability). Walls / closed doors / tall furniture stop every round.
 import { computeDamage, hitDirectionMult, NEUTRAL_MODIFIERS } from './DamageCalculator.js';
 import { PLAYER } from '../data/player.js';
-import { BLOCK, overFilter } from './Collision.js';
+import { BLOCK, overFilter, COVER_NEAR } from './Collision.js';
 
 export class ProjectileSystem {
   /**
@@ -42,8 +42,9 @@ export class ProjectileSystem {
     }
   }
 
-  _wall(p, mask = BLOCK.BULLET) {
-    const f = p.overH1 > 0 ? this._over.set(p.overX0, p.overY0, p.overH0, p.overX1, p.overY1, p.overH1) : null; // D168: over the low props
+  _wall(p, mask = BLOCK.BULLET, hero = null) {
+    // D168: over the low props; D173: a round down at the hero — not over the cover he hugs now (where he is)
+    const f = p.overH1 > 0 ? (hero ? this._over.set(p.overX0, p.overY0, p.overH0, hero.x, hero.y, p.overH1, COVER_NEAR.reach) : this._over.set(p.overX0, p.overY0, p.overH0, p.overX1, p.overY1, p.overH1)) : null;
     return this.world ? this.world.segmentHit(p.prevX, p.prevY, p.x, p.y, p.radius, f, mask) : Infinity;
   }
 
@@ -56,7 +57,7 @@ export class ProjectileSystem {
   /** An enemy round: the hero (unless rolling) or the first wall on this step's segment (D82: crouched behind low cover, the low objects stop it too). */
   _collideHero(p, time) {
     const h = this.player;
-    const wallT = this._wall(p, h && h.crouched ? BLOCK.BULLET | BLOCK.LOW : BLOCK.BULLET);
+    const wallT = this._wall(p, h && h.crouched ? BLOCK.BULLET | BLOCK.LOW : BLOCK.BULLET, h);
     if (h && h.alive && !h.isInvulnerable(time)) {
       const sx = p.prevX, sy = p.prevY, ex = p.x - sx, ey = p.y - sy;
       const l2 = ex * ex + ey * ey;

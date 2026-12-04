@@ -18,6 +18,7 @@ const BANNER_CLASS = 'show';
 const CALL_SECONDS = 7;     // s a phone-call card stays (game clock: a pause freezes it)
 const PT = { x: 0, y: 0 };
 const HERO_PT = { x: 0, y: 0 };
+const WAY_TILT = Math.cos((24 * Math.PI) / 180); // D173: the ground's depth on the screen (config/camera.js tilt)
 const OBJ = { x: 0, y: 0 };
 const OBJ2 = { x: 0, y: 0 };
 
@@ -264,7 +265,7 @@ export class HUD {
       key = `gun:${run.slotHolder(it.item) ? 'swap' : 'take'}:${it.item}`; x = it.def.x; y = it.def.y; h = 44;
     } else if (running && it && it.def.kind === 'photo') { // D165: "E · PHOTO" over the hero / "FOCUSING 40%" / "NO SHOT"
       const s = m.searching;
-      key = s && s.pk === it ? (s.blocked ? 'photo:no' : `photo:${Math.floor(s.progress * 100)}`) : 'photo'; x = run.player.x; y = run.player.y; h = 78;
+      key = s && s.pk === it ? (s.blocked ? `photo:no:${s.reason || 'hud.photoNoShot'}` : `photo:${Math.floor(s.progress * 100)}`) : 'photo'; // (D173: why not) x = run.player.x; y = run.player.y; h = 78;
     } else if (running && it && (it.def.kind === 'search' || it.def.kind === 'inspect' || it.def.kind === 'plant')) { // D141: "E · SEARCH" / "SEARCHING 60%" over the spot (D148: "E · EXAMINE"; D165: "E · PLANT CHARGE")
       const s = m.searching, ins = it.def.kind === 'inspect' ? 'inspect' : it.def.kind === 'plant' ? 'plant' : null;
       key = s && s.pk === it ? `${ins ? `${ins}ing` : 'searching'}:${Math.floor(s.progress * 100)}` : ins || 'search'; x = it.def.x; y = it.def.y; h = (it.def.h || 48) + 10;
@@ -290,7 +291,7 @@ export class HUD {
       else if (key === 'plant') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.plant'); } // D165
       else if (key.startsWith('planting:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.planting', { p: key.slice(9) }); }
       else if (key === 'photo') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.photo'); }
-      else if (key === 'photo:no') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.photoNoShot'); }
+      else if (key.startsWith('photo:no')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T(key.slice(9) || 'hud.photoNoShot'); }
       else if (key.startsWith('photo:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.photographing', { p: key.slice(6) }); }
       else if (key.startsWith('note:text:')) { el.ctxKey.textContent = ''; el.ctxText.textContent = T(key.slice(10)); }
       else if (key.startsWith('inspecting:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.inspecting', { p: key.slice(11) }); }
@@ -425,6 +426,24 @@ export class HUD {
     return Math.atan2(PT.y - HERO_PT.y, PT.x - HERO_PT.x);
   }
 
+  /**
+   * D173: where the arrow towards t points — t itself in the hero's room (or with no way through the rooms), else the
+   * first doorway of the rooms' route to it a little ahead of him (re-planned 4 times a second; presentation only).
+   */
+  _wayPoint(run, t, key) {
+    const c = this.cache.ways || (this.cache.ways = {}), st = c[key] || (c[key] = { at: 0, tx: NaN, ty: NaN, pt: { x: 0, y: 0 }, ok: false, route: [] });
+    const p = run.player, lw = run.levelWorld, now = performance.now();
+    if (!lw || !lw.route) return t;
+    if (now >= st.at || t.x !== st.tx || t.y !== st.ty) {
+      st.at = now + 250; st.tx = t.x; st.ty = t.y; st.ok = false;
+      if (lw.zoneAt(p.x, p.y) !== lw.zoneAt(t.x, t.y) && lw.route(p.x, p.y, t.x, t.y, st.route) && st.route.length > 1) {
+        const w = st.route.find((q) => Math.hypot(q.x - p.x, q.y - p.y) > 60) || st.route[st.route.length - 1];
+        st.pt.x = w.x; st.pt.y = w.y; st.ok = true;
+      }
+    }
+    return st.ok ? st.pt : t;
+  }
+
   /** One off-screen arrow round the hero towards t (null hides it); k scales its ellipse. → its angle, or null. */
   _arrow(run, el, t, key, k) {
     if (!el) return null;
@@ -434,7 +453,7 @@ export class HUD {
     if (t) {
       r3.projectToScreen(t.x, t.y, 30, PT);
       const W = r3.viewW, H = r3.viewH;
-      const inside = PT.x > 12 && PT.x < W - 12 && PT.y > 12 && PT.y < H - 12; // D91: on the screen at all → no arrow
+      const inside = !PT.behind && PT.x > 12 && PT.x < W - 12 && PT.y > 12 && PT.y < H - 12; // D91: on the screen at all → no arrow (D173: not behind the camera)
       if (!inside) {
         const p = run.player, now = performance.now();
         r3.projectToScreen(p.x, p.y, 30, HERO_PT);
@@ -447,7 +466,11 @@ export class HUD {
           this._blocks = [...document.querySelectorAll('#touchStick, #hudWeapon, #hudActions, #screen-game .touch-controls .neon-btn')]
             .map((q) => q.getBoundingClientRect()).filter((r) => r.width > 1 && r.height > 1);
         }
-        ang = Math.atan2(PT.y - HERO_PT.y, PT.x - HERO_PT.x);
+        // D173 (user: "where to run — the pointer points into the wall"; the audit: from the plant's hall it pointed north —
+        // the exit far south lay behind the camera and its projection flipped): the way on the map (the camera has no
+        // yaw), and towards the next doorway of the rooms' route when the target is beyond this room
+        const w = this._wayPoint(run, t, key);
+        ang = Math.atan2((w.y - p.y) * WAY_TILT, w.x - p.x);
         const s = Math.sin(ang), up = s < 0;
         const rx = Math.min(W * 0.28, 230) * k;
         const ry = Math.max(40, Math.min(H * 0.3, up ? HERO_PT.y - (this._band || 0) - 28 : H - 28 - HERO_PT.y)) * k;

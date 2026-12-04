@@ -10,7 +10,7 @@
 // Everything runs on the game clock; randomness comes from the run's seeded RNG.
 import { AI_TUNING as T } from '../data/humans.js';
 import { muzzleOf, AIM_HEIGHT } from '../data/player.js';
-import { BLOCK, overFilter } from './Collision.js';
+import { BLOCK, overFilter, COVER_NEAR } from './Collision.js';
 import { STEALTH } from '../data/stealth.js';
 import { TASKS } from '../data/tasks.js';
 
@@ -22,6 +22,9 @@ const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const NEXT = { x: 0, y: 0 };
 /** D117: a glass wall / door — seen through, stops rounds. */
 const isGlass = (s) => (s.kind === 'wall' || s.kind === 'door') && !(s.blocks & BLOCK.SIGHT);
+/** D173: a box of a standing thing (gone round by _detour); its check every `every` steps, corners `margin` past his body. */
+const isPropBox = (s) => s.kind === 'prop' && s.box;
+const DETOUR = { every: 6, margin: 10 };
 
 export class HumanAISystem {
   /**
@@ -65,6 +68,7 @@ export class HumanAISystem {
       if (ai.mode === 'grabbed' || e.dummy) { e.vx = 0; e.vy = 0; continue; } // D85: held in a takedown; D88: a dummy
       if (g.reloading && time >= g.reloadEndsAt) { g.reloading = false; g.ammo = g.stats.magazineSize; g.burstLeft = g.stats.burst || 1; }
       if (e.type.sniper) { this._sniper(e, player, dt, time); continue; } // D148
+      if (e.civilian) { this._civilian(e, enemies, player, dt, time); continue; } // D173
       if (time >= ai.thinkAt) {
         ai.thinkAt = time + T.thinkInterval * (0.85 + 0.3 * this.rng.next());
         if (this.stealth && ai.mode !== 'combat') this._perceiveStealth(e, player, time);
@@ -345,7 +349,7 @@ export class HumanAISystem {
     e.vx = 0; e.vy = 0;
     const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy);
     const sees = e.active && p.alive && d <= e.type.view.range
-      && this.world.clear(e.x, e.y, p.x, p.y, e.elev > 0 ? this._over.set(e.x, e.y, e.elev + AIM_HEIGHT, p.x, p.y, AIM_HEIGHT) : null, p.lowProfile ? BLOCK.SIGHT | BLOCK.LOW : BLOCK.SIGHT); // (D168: from up high — over the low props)
+      && this.world.clear(e.x, e.y, p.x, p.y, e.elev > 0 ? this._over.set(e.x, e.y, e.elev + AIM_HEIGHT, p.x, p.y, AIM_HEIGHT, COVER_NEAR.reach) : null, p.lowProfile ? BLOCK.SIGHT | BLOCK.LOW : BLOCK.SIGHT); // (D168: from up high — over the low props; D173: not over the cover he hugs)
     ai.sees = sees;
     if (sees) {
       if (!ai.aware) this.events.emit('spotted', e);
@@ -370,6 +374,43 @@ export class HumanAISystem {
     this.events.emit('enemyShot', b.x, b.y, a, s.id, e);
   }
 
+  /**
+   * D173: a civilian (Mirek) — never sees nor fights: at his work (his patrol, busy at its stops); trouble within
+   * `civilian.near` (a guard fighting, a shot heard: `ai.heardAt`, the alarm: `this.alarmOn()`) — he runs to his hiding
+   * place and waits there until it has been quiet `calm` s, then goes back to his work; once the fact `after.fact` is
+   * true he keeps to his post there (`after.post`: [x, y, face]).
+   */
+  _civilian(e, enemies, p, dt, time) {
+    const C = e.civilian, ai = e.ai, near = C.near || 650;
+    let trouble = (this.alarmOn && this.alarmOn()) || time - (ai.heardAt ?? -Infinity) < 1.5;
+    for (let i = 0; i < enemies.length && !trouble; i++) {
+      const o = enemies[i];
+      if (o !== e && o.alive && (o.ai.mode === 'combat' || o.ai.mode === 'assault') && Math.hypot(o.x - e.x, o.y - e.y) < near) trouble = true;
+    }
+    if (trouble) ai.calmAt = time + (C.calm || 12);
+    const after = C.after && this.has && this.has[C.after.fact] === true ? C.after.post : null;
+    let goal = null, face = NaN;
+    if (time < (ai.calmAt ?? -Infinity)) { goal = C.hide; face = C.hideFace; ai.mode = 'hide'; }
+    else if (after) { goal = after; face = after[2]; ai.mode = 'post'; }
+    else if (ai.mode !== 'patrol' && ai.mode !== 'return') { ai.mode = ai.patrol ? 'return' : 'idle'; ai.routeGoalX = NaN; } // (no alert / search of his own)
+    if (goal) {
+      const S = e.type.speed;
+      let mx = 0, my = 0, speed = 0, f = Number.isFinite(face) ? face : e.faceAngle;
+      if (this._next(e, goal[0], goal[1], NEXT)) {
+        const dx = NEXT.x - e.x, dy = NEXT.y - e.y, d = Math.hypot(dx, dy) || 1;
+        mx = dx / d; my = dy / d; speed = ai.mode === 'hide' ? S.combat : S.patrol; f = Math.atan2(dy, dx);
+      }
+      const x0 = e.x, y0 = e.y;
+      if (speed > 0) this.world.move(e, mx * speed * dt, my * speed * dt, (e.id & 1) ? 1 : -1, null, BLOCK.MOVE);
+      e.vx = dt > 0 ? (e.x - x0) / dt : 0; e.vy = dt > 0 ? (e.y - y0) / dt : 0;
+      const da = angDiff(f, e.faceAngle), mt = 6 * dt;
+      e.faceAngle += Math.abs(da) <= mt ? da : Math.sign(da) * mt;
+      return;
+    }
+    if (ai.mode === 'idle') { e.vx = 0; e.vy = 0; return; }
+    this._behave(e, p, dt, time); // (his work: the patrol; back to it by 'return')
+  }
+
   /** D165: the blizzard's sight factor for a target there (1 under a roof / no blizzard). */
   _sightMult(p) { const W = this.weather; return W && W.open(p.x, p.y) ? W.sight : 1; }
 
@@ -380,6 +421,7 @@ export class HumanAISystem {
       if (!e.alive || e.ai.mode === 'combat') continue;
       const d = Math.hypot(e.x - x, e.y - y);
       if (d > noise) continue;
+      if (e.civilian) { e.ai.heardAt = time; continue; } // D173: a civilian only takes fright
       if (d > noise * 0.5 && !this.world.clear(e.x, e.y, x, y)) continue; // half as far through walls
       this.alert(e, x, y, time);
     }
@@ -555,10 +597,42 @@ export class HumanAISystem {
     }
     while (ai.routeIdx < ai.route.length) {
       const w = ai.route[ai.routeIdx];
-      if (Math.hypot(w.x - e.x, w.y - e.y) > T.arriveDist + (ai.routeIdx === ai.route.length - 1 ? 6 : 0)) { out.x = w.x; out.y = w.y; return true; }
+      if (Math.hypot(w.x - e.x, w.y - e.y) > T.arriveDist + (ai.routeIdx === ai.route.length - 1 ? 6 : 0)) { out.x = w.x; out.y = w.y; this._detour(e, out); return true; }
       ai.routeIdx++;
     }
     return false;
+  }
+
+  /**
+   * D173 (user: the attackers stuck against a container on the pier): inside a room the way to the next waypoint is a
+   * straight line — a thing standing on it (a container, a stack of crates) is gone round by its nearest corner (the one
+   * that makes the way shortest and is reachable straight from here), then on. Local steering — no navmesh (rule 14);
+   * checked a few times a second.
+   */
+  _detour(e, out) {
+    const ai = e.ai, w = this.world;
+    const key = out.x * 7919 + out.y;
+    if (ai.detour && ai.detourFor === key) {
+      if (Math.hypot(ai.detour.x - e.x, ai.detour.y - e.y) > T.arriveDist) { out.x = ai.detour.x; out.y = ai.detour.y; return; }
+      ai.detour = null;
+    }
+    ai.detourTick = ((ai.detourTick | 0) + 1) % DETOUR.every;
+    if (ai.detourTick && !ai.detour) return;
+    const r = e.radius + 2;
+    if (w.segmentHit(e.x, e.y, out.x, out.y, r, isPropBox, BLOCK.MOVE) === Infinity) { ai.detour = null; return; }
+    const s = w.hitShape;
+    if (!s || !s.box) return;
+    const m = e.radius + DETOUR.margin;
+    let best = null, bd = Infinity;
+    for (const [cx, cy] of [[s.minX - m, s.minY - m], [s.maxX + m, s.minY - m], [s.maxX + m, s.maxY + m], [s.minX - m, s.maxY + m]]) {
+      if (Math.hypot(cx - e.x, cy - e.y) < T.arriveDist) continue;
+      if (w.segmentHit(e.x, e.y, cx, cy, e.radius, null, BLOCK.MOVE) !== Infinity) continue; // (not reachable straight from here)
+      const d = Math.hypot(cx - e.x, cy - e.y) + Math.hypot(out.x - cx, out.y - cy);
+      if (d < bd) { bd = d; best = [cx, cy]; }
+    }
+    if (!best) return;
+    ai.detour = { x: best[0], y: best[1] }; ai.detourFor = key;
+    out.x = best[0]; out.y = best[1];
   }
 
   // ---------------- shooting ----------------

@@ -5,6 +5,7 @@
 // D82 (user request): the hero's guns +10 % damage (pistol 20 → 22, SMG 12 → 13.2), the enemies' −25 %
 // (pistol 7 → 5.25, rifle 5 → 3.75, heavy 6 → 4.5).
 
+// D173: `model` — the 3D model in the hands when not the class's own `gun` (the sniper rifles: the rifle with a scope).
 // D88 (user request): every gun of the hero has a limited reserve — `reserve` rounds come with it, `reserveMax` is the
 // most he can carry for it; `ammo` — the rounds class it takes (pistol rounds: the pistols; rifle rounds: SMG, M4A1).
 // More are taken from the bodies of the enemies (AMMO_DROPS, by the gun the enemy held).
@@ -41,7 +42,7 @@ export const WEAPONS = {
   // D148 (user-approved roster: the sniper rifle — picked up only, level 3's watch tower): one heavy shot, far, slow;
   // its own rounds (none on the bodies — only from the tower's case)
   sniper: {
-    id: 'sniper', nameKey: 'weapon.sniper', cls: 'sniper', gun: 'rifle', ammo: 'sniper',
+    id: 'sniper', nameKey: 'weapon.sniper', cls: 'sniper', gun: 'rifle', model: 'sniper', ammo: 'sniper',
     damage: 95, fireInterval: 1.15, magazineSize: 5, reloadDuration: 2.6, range: 1500,
     projectileSpeed: 2400, spreadAngle: 0.3, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
     noise: 900, reserve: 15, reserveMax: 20,
@@ -131,13 +132,13 @@ export const WEAPONS = {
     noise: 740, reserve: 12, reserveMax: 24,
   },
   sniper_dmr: {
-    id: 'sniper_dmr', title: 'MARKSMAN DMR-14', cls: 'sniper', base: 'sniper', gun: 'rifle', ammo: 'sniper',
+    id: 'sniper_dmr', title: 'MARKSMAN DMR-14', cls: 'sniper', base: 'sniper', gun: 'rifle', model: 'sniper', ammo: 'sniper',
     damage: 60, fireInterval: 0.45, magazineSize: 10, reloadDuration: 2.4, range: 1200,
     projectileSpeed: 2200, spreadAngle: 0.6, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
     noise: 820, reserve: 20, reserveMax: 30,
   },
   sniper_heavy: {
-    id: 'sniper_heavy', title: 'ANVIL AM-50', cls: 'sniper', base: 'sniper', gun: 'rifle', ammo: 'sniper',
+    id: 'sniper_heavy', title: 'ANVIL AM-50', cls: 'sniper', base: 'sniper', gun: 'rifle', model: 'sniper', ammo: 'sniper',
     damage: 140, fireInterval: 1.6, magazineSize: 4, reloadDuration: 3.2, range: 1800,
     projectileSpeed: 2600, spreadAngle: 0.25, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 1, // (through one man)
     noise: 1100, reserve: 8, reserveMax: 12,
@@ -166,7 +167,7 @@ export const WEAPONS = {
   },
   // D148: the crane sniper (level 3) — after his laser has held on the hero (data/humans.js sniper); fast, hard, rare
   enemy_sniper: {
-    id: 'enemy_sniper', gun: 'rifle', hostile: true, drops: null,
+    id: 'enemy_sniper', gun: 'rifle', model: 'sniper', hostile: true, drops: null,
     damage: 34, fireInterval: 1.6, burst: 1, magazineSize: 5, reloadDuration: 2.5, range: 1700,
     projectileSpeed: 2600, spreadAngle: 0.4, pelletsPerShot: 1, critChance: 0, critMultiplier: 1, penetrationCount: 0,
   },

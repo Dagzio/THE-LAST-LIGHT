@@ -57,6 +57,11 @@ export class Human {
     this.elev = spawn.elev || 0; // D148 presentation: drawn this high (the sniper on the crane's walkway)
     this.onlyBy = Array.isArray(spawn.onlyBy) ? spawn.onlyBy : null; // D161: only these weapons hurt him (the sniper's armoured cab)
     this.protect = !!spawn.protect; // D165: a man to be kept alive (Corvin) — the hero's rounds / grenades pass him; dead → failure
+    // D173 (user: Mirek loops a search on bare ground, reacts to nothing): a civilian at his work — his patrol's stops are
+    // his work (`workStops`: the busy clip there); trouble near (a fight, shots, the alarm) — he runs to `civilian.hide`
+    // and stays there until it has been quiet `calm` s, then back to his work; after the fact `after.fact` — at his post
+    this.civilian = spawn.civilian || null;
+    this.workStops = !!spawn.workStops;
     if (spawn.carries) this.carries = spawn.carries;
     if (spawn.damageMult > 0) weapon = { ...weapon, damage: weapon.damage * spawn.damageMult };
     this.gun = {
@@ -103,6 +108,10 @@ export class Human {
       goalX: NaN,            // D148: where an attacker heads (mode 'assault') / a fleeing man runs (mode 'flee')
       goalY: NaN,
     };
+    if (this.workStops && spawn.patrol && spawn.patrol[0]) { // (he starts at his first stop — at work there, its look)
+      this.ai.waitUntil = Number(spawn.patrol[0][2]) || 0;
+      if (Number.isFinite(spawn.patrol[0][3])) this.ai.lookAt = spawn.patrol[0][3];
+    }
     if (spawn.dead) { this.state = HUMAN_STATES.DEAD; this.hp = 0; this.deathAt = -1000; this.reported = true; } // D148: Moro
   }
 

@@ -18,19 +18,33 @@ export const BLOCK = Object.freeze({ MOVE: 1, BULLET: 2, SIGHT: 4, LOW: 8, ALL: 
  * on the quay); walls and doors still stop it. A segmentHit / clear filter; `set` aims it at a line (no allocation).
  */
 export function overFilter() {
-  const L = { x0: 0, y0: 0, h0: 0, dx: 0, dy: 0, dh: 0, l2: 1 };
+  const L = { x0: 0, y0: 0, h0: 0, dx: 0, dy: 0, dh: 0, l2: 1, near: 0 };
   const fn = (s) => {
     if (s.kind !== 'prop' || !(s.h > 0)) return true;
     let t = ((s.x - L.x0) * L.dx + (s.y - L.y0) * L.dy) / L.l2;
     t = t < 0 ? 0 : t > 1 ? 1 : t;
+    if (L.near > 0 && s.h >= COVER_NEAR.h) { // D173: the cover he hugs
+      const ex = L.x0 + L.dx, ey = L.y0 + L.dy;
+      const gx = s.box ? Math.max(s.minX - ex, 0, ex - s.maxX) : 0, gy = s.box ? Math.max(s.minY - ey, 0, ey - s.maxY) : 0;
+      if ((s.box ? Math.hypot(gx, gy) : Math.hypot(s.x - ex, s.y - ey) - s.r) <= L.near) return true;
+    }
     return s.h >= L.h0 + L.dh * t;
   };
-  fn.set = (x0, y0, h0, x1, y1, h1) => {
+  /** `near` (D173): a prop of cover height within that many units of the line's END (the hero) stops it anyway. */
+  fn.set = (x0, y0, h0, x1, y1, h1, near = 0) => {
     L.x0 = x0; L.y0 = y0; L.h0 = h0; L.dx = x1 - x0; L.dy = y1 - y0; L.dh = h1 - h0; L.l2 = Math.max(1e-6, L.dx * L.dx + L.dy * L.dy);
+    L.near = near;
     return fn;
   };
   return fn;
 }
+
+/**
+ * D173 (user: the crane sniper shot him through the crates he hid behind): a man up high still sees over the low props
+ * on the way (D168) — but not over the cover the hero hugs: a prop at least `h` tall within `reach` units of him (its
+ * centre's projection on the line) stops the sniper's look and his rounds. (The hero's own shots up at him — not.)
+ */
+export const COVER_NEAR = { h: 20, reach: 56 };
 
 export class CollisionWorld {
   constructor() {

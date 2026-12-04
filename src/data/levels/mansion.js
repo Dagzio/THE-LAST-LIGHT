@@ -11,9 +11,42 @@
 // Section 2: [СЦЕНА] the lights out 5 s — Corvin dead, the token on his chest → [ОБЫСК] his phone and ledger in the study
 // → [БОЙ] out through the garage (shotgunners), the driveway's gate.
 import { MANSION_PROPS, MANSION_SOLIDS } from './mansion.props.js';
+import { PROP_TYPES } from '../props.js';
+import { PROP_MODELS } from '../propModels.js';
 
 const W = (x0, y0, x1, y1, style, gaps = [], extra = {}) => ({ x0, y0, x1, y1, style, gaps, ...extra });
+const DWARF = { sill: 20, sillStyle: 'ashlar' }; // D173: the conservatory's glass on a low stone wall
 const PI = Math.PI;
+
+/**
+ * D173 (user: "from the very start the models are awful — no gates, gaps on the columns"): the drive's gate — the
+ * catalogue's open gate was one box of its pictures (two black slabs in the drive): two leaves now, hung on the gate
+ * piers' inner faces and swung open into the garden; a lantern on a pier stands centred on its cap (no ball under it).
+ */
+function gateAndPiers(props) {
+  const out = props.filter((p) => p.type !== 'em_wrought_gate_open').map((p) => ({ ...p }));
+  const piers = out.filter((p) => p.type === 'em_gate_pier' || p.type === 'em_fence_pier');
+  for (const l of out) {
+    if (l.type !== 'em_pier_lantern_on' || !(l.elev > 30)) continue;
+    const q = piers.find((p) => Math.hypot(p.x - l.x, p.y - l.y) < 12);
+    if (!q) continue;
+    const H = PROP_TYPES[q.type].h, [fBall] = PROP_MODELS[q.type].pier;
+    l.x = q.x; l.y = q.y; l.elev = Math.round(H * (1 - fBall) * 10) / 10; q.lamp = true;
+  }
+  // each pair of gate piers on one line (the garden's gate, the drive's): its two leaves, swung north (into the grounds)
+  const gp = piers.filter((p) => p.type === 'em_gate_pier').sort((a, b) => a.x - b.x);
+  for (let i = 0; i < gp.length; i++) for (let j = i + 1; j < gp.length; j++) {
+    const a = gp[i], b = gp[j];
+    if (Math.abs(a.y - b.y) > 6 || b.x - a.x > 400) continue;
+    const half = PROP_TYPES.em_gate_pier.w / 2, x0 = a.x + half, x1 = b.x - half, y = (a.y + b.y) / 2;
+    const L = (x1 - x0) / 2, th = (72 * PI) / 180, inward = y > 1200 ? -1 : 1; // (the garden's gate south, the drive's north)
+    for (const [hx, s] of [[x0, 1], [x1, -1]]) {
+      const dx = s * Math.cos(th), dy = inward * Math.sin(th);
+      out.push({ type: 'mansion_gate_leaf', x: hx + (dx * L) / 2, y: y + (dy * L) / 2, w: L, yaw: Math.atan2(dy, dx) });
+    }
+  }
+  return out;
+}
 
 /** The study and the garage (L05-2, turned 180°) → world. */
 const S2 = (px, py) => [Math.round(496 - (px - 812) * 1.3), Math.round(40 + (890 - py) * 1.3)];
@@ -108,7 +141,7 @@ export const MANSION = {
     // the house's outer walls (ashlar; the conservatory glass): the back door to the study, the front door, the
     // conservatory's door to the terrace, the kitchen's to the east side
     W(122, 1116, 1920, 1116, 'ashlar', [[812, 876]]), W(232, 1116, 232, 1392, 'ashlar'),
-    W(152, 1392, 784, 1392, 'glass', [[442, 506]]), W(152, 1392, 152, 1730, 'glass'), W(152, 1730, 784, 1730, 'glass', [[410, 476]]),
+    W(152, 1392, 784, 1392, 'glass', [[442, 506]], DWARF), W(152, 1392, 152, 1730, 'glass', [], DWARF), W(152, 1730, 784, 1730, 'glass', [[410, 476]], DWARF), // (D173: on its dwarf wall)
     W(784, 1730, 1920, 1730, 'ashlar', [[1040, 1110]]), W(1920, 1116, 1920, 1730, 'ashlar', [[1170, 1234]]),
     // inside (dark panelling): the dining room's and the conservatory's doors to the hall; the strong room (its armoured
     // door: doors[]); the security office, the kitchen, the billiard room
@@ -151,7 +184,7 @@ export const MANSION = {
   ],
 
   props: [
-    ...MANSION_PROPS,
+    ...gateAndPiers(MANSION_PROPS), // (D173: the gate's leaves, the piers' lanterns)
   ],
 
   decals: [{ t: 'scuff', x: 1075, y: 1760, w: 120 }, { t: 'dirt', x: 496, y: 230, w: 160 }, { t: 'scuff', x: 670, y: 300, w: 140 }],

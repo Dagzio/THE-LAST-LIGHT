@@ -18,7 +18,9 @@ export const DOOR = {
 // D148: a parapet / the ship's bulwark — low: stops walkers, hides a crouching hero (low cover); a railing and an edge
 // (a roof's drop, the water — never drawn) stop walkers only
 const WALL_BLOCKS = { glass: BLOCK.MOVE | BLOCK.BULLET, fence: BLOCK.MOVE, rail: BLOCK.MOVE, banister: BLOCK.MOVE, edge: BLOCK.MOVE, parapet: BLOCK.MOVE | BLOCK.LOW, bulwark: BLOCK.MOVE | BLOCK.LOW, balustrade: BLOCK.MOVE | BLOCK.LOW, ironfence: BLOCK.MOVE }; // (D170: the mansion's terrace balustrade — low cover; its garden railing — seen and shot through)
-const DOOR_BLOCKS = { glass: BLOCK.MOVE | BLOCK.BULLET, gate: BLOCK.MOVE };
+const DOOR_BLOCKS = { glass: BLOCK.MOVE | BLOCK.BULLET, gate: BLOCK.MOVE, bar: BLOCK.MOVE }; // (D173: bar — a door with no leaf: the terminal's gangway foot)
+/** D173: an open door leaf's collision — circles of radius `r` every `step` units along it (walkers only). */
+const LEAF = { r: 2.6, step: 5 };
 
 export class LevelWorld {
   /** @param {object} level data/levels/*.js */
@@ -38,6 +40,11 @@ export class LevelWorld {
     // furniture: every standing object collides; bullets / sight by its height (data/props.js propBlocks); D82: cover
     for (const p of level.props) {
       const t = PROP_TYPES[p.type];
+      if (t && t.leaf && p.solid !== false) { // D173 (user: the flat's doors need collision): an open leaf, turned any way —
+        const L = p.w || t.w, c = Math.cos(p.yaw || 0), sn = Math.sin(p.yaw || 0), n = Math.max(2, Math.ceil(L / LEAF.step)); // a row of small circles along it
+        for (let i = 0; i < n; i++) { const k = (i + 0.5) / n - 0.5; this.world.add(p.x + c * L * k, p.y + sn * L * k, LEAF.r, 'prop', BLOCK.MOVE); }
+        continue;
+      }
       const blocks = propBlocks(t);
       if (!blocks || p.solid === false) continue; // D83: solid: false — decor standing on something else (plants on a planter)
       let s;
@@ -79,19 +86,20 @@ export class LevelWorld {
 
   _buildLinks() {
     this.links = [];
-    const add = (a, b, x, y, door) => {
+    const add = (a, b, x, y, door, o = null) => {
       const A = this._zone(a), B = this._zone(b);
       if (!A || !B) return;
       // which way the boundary runs: rooms stacked north/south share a horizontal wall
-      const horiz = Math.abs(A.rect[3] - B.rect[1]) < 1 || Math.abs(A.rect[1] - B.rect[3]) < 1;
-      const sideOf = (Z) => (horiz ? Math.sign((Z.rect[1] + Z.rect[3]) / 2 - y) : Math.sign((Z.rect[0] + Z.rect[2]) / 2 - x));
+      // (D173: a room inside another — the plant's glass office — says it: `sides` [a's, b's] — -1 north / west of it)
+      const horiz = o && o.sides ? o.axis !== 'x' : Math.abs(A.rect[3] - B.rect[1]) < 1 || Math.abs(A.rect[1] - B.rect[3]) < 1;
+      const sideOf = (Z) => (o && o.sides ? o.sides[Z === A ? 0 : 1] : horiz ? Math.sign((Z.rect[1] + Z.rect[3]) / 2 - y) : Math.sign((Z.rect[0] + Z.rect[2]) / 2 - x));
       const off = 34;
       const pa = horiz ? { x, y: y + sideOf(A) * off } : { x: x + sideOf(A) * off, y };
       const pb = horiz ? { x, y: y + sideOf(B) * off } : { x: x + sideOf(B) * off, y };
       this.links.push({ a, b, pa, pb, door });
     };
     for (const d of this.doors) if (d.def.zones && d.def.zones.length === 2) add(d.def.zones[0], d.def.zones[1], d.def.x, d.def.y, d);
-    for (const o of this.level.openings || []) add(o.zones[0], o.zones[1], o.x, o.y, null);
+    for (const o of this.level.openings || []) add(o.zones[0], o.zones[1], o.x, o.y, null, o);
   }
 
   /**

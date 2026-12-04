@@ -1,6 +1,8 @@
 // KILL LIST (D78, 2026-11-16): the user's human models (Tripo, Mixamo skeleton, NEW/Office/models — copied unchanged,
 // not compressed: user request) and the Mixamo animations converted offline by tools/convert-anims.mjs.
 // Presentation data only. Frame of a character in the game: faces +X, up +Y, game units (1 m ≈ 30 units).
+import { WEAPONS } from './weapons.js';
+
 const DIR = 'assets/models/';
 
 /** height — game units from the soles to the top of the head. */
@@ -109,5 +111,11 @@ export const GUN_MODELS = {
   rifle: { file: `${DIR}rifle.min.glb`, rotY: 0.8881, grip: [-0.2395, 0.2103, -0.004], tip: [0.6341, 0.2806, -0.004], length: 23, hand: [-2.1, -1.6], size: 0.79 },
 };
 
-/** Weapon id (player / enemy weapon data) → gun model. */
-export const gunModelOf = (weaponId) => (weaponId === 'smg' ? 'smg' : weaponId === 'pistol' || weaponId === 'pistol_sd' || weaponId === 'enemy_pistol' ? 'pistol' : 'rifle');
+/**
+ * Weapon id (player / enemy weapon data) → gun model: the weapon's own `gun` (data/weapons.js). D173 (user: the SPARROW
+ * pistol picked up — an M4A1 in his hands): it went by a list of the first ids, so every D167 variant (SPARROW, VIPER,
+ * VORTEX…) fell to the rifle.
+ */
+export const gunModelOf = (weaponId) => { const W = WEAPONS[weaponId], g = W && (W.model || W.gun); return GUN_MODELS[g] || DERIVED_GUNS[g] ? g : 'rifle'; };
+/** D173: guns built on another's mesh (render3d/humans.js sniperGunGeometry): the sniper rifles — the rifle + a scope. */
+export const DERIVED_GUNS = { sniper: 'rifle' };

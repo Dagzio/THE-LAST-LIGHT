@@ -22,6 +22,7 @@ class Projectile {
     // D168: a shot between two heights (at / from the crane sniper): from (overX0, overY0) at overH0 to (overX1,
     // overY1) at overH1 — it passes over the props below that line; overH1 0: an ordinary shot
     this.overX0 = 0; this.overY0 = 0; this.overH0 = 0; this.overX1 = 0; this.overY1 = 0; this.overH1 = 0;
+    this.fromAir = 0;        // D173: a round from the helicopter — the distance to its target (drawn out of the helicopter)
   }
 
   hasHit(id) {
@@ -72,6 +73,7 @@ export class ProjectilePool {
     p.stats = null;
     p.hostile = false;
     p.overH1 = 0;
+    p.fromAir = 0;
     return p;
   }
 }

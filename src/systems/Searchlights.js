@@ -92,6 +92,7 @@ export class Searchlights {
     b.x = b.prevX = sx; b.y = b.prevY = sy;
     b.vx = Math.cos(aim) * s.projectileSpeed; b.vy = Math.sin(aim) * s.projectileSpeed;
     b.angle = aim; b.maxDistance = s.range; b.hitsLeft = 1; b.weaponId = s.id; b.stats = s; b.hostile = true; b.spawnedAt = time;
+    b.fromAir = D.from; // D173 (user: the rounds came from below, not from the helicopter): drawn flying out of it
     run.events.emit('heliShot', sx, sy, aim);
   }
 

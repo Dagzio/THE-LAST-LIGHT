@@ -179,7 +179,7 @@ function propFaces(p, out) {
   // D119: a remodelled object — real parts with the parts of its pictures (render3d/officeBuilds.js)
   if (m.build && OFFICE_BUILDS[m.build]) {
     const faces = [];
-    OFFICE_BUILDS[m.build]({ item, A, outline: v.outline, outlineWalls, p, m }, faces, W, D, p.h || heightOf(m, item, t, W, D, p)); // (D151: the prop itself — its steps, its frame)
+    OFFICE_BUILDS[m.build]({ item, A, outline: v.outline, outlineWalls, p, m, key: `${m.atlas || 'office'}/${v.id}` }, faces, W, D, p.h || heightOf(m, item, t, W, D, p)); // (D151: the prop itself — its steps, its frame)
     for (const g of faces) out.push(g.applyMatrix4(base));
     return;
   }

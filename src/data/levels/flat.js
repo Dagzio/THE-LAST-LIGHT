@@ -149,6 +149,18 @@ const BLOCKS = [
   { rect: [1437, 1377, 1740, 1663], h: 80, wall: 'brick', ridge: 'y', rise: 30 },
   // across the street, south (low: the camera looks over them)
   { rect: [-140, 1790, 1740, 1960], h: 60, wall: 'limestone', ridge: 'x', rise: 26 },
+  // D173 (user: the street "bad" — dark setts wall to wall): the street itself — a flagstone pavement on its kerb along
+  // each row of houses, the asphalt carriageway between them (render only; the cars stand on it)
+  { rect: [-140, 1662, 1740, 1700], h: 2.4, wall: 'limestone', roof: 'flat', top: 'sidewalk', lip: false },
+  { rect: [-140, 1700, 1740, 1757], h: 0.3, wall: 'limestone', roof: 'flat', top: 'road', lip: false },
+  { rect: [-140, 1757, 1740, 1790], h: 2.4, wall: 'limestone', roof: 'flat', top: 'sidewalk', lip: false },  // …and a rough stone socle along the foot of every house front on it
+  { rect: [100, 1668, 465, 1671], h: 11, wall: 'masonry', roof: 'flat', top: 'sidewalk', lip: false },
+  { rect: [595, 1668, 973, 1671], h: 11, wall: 'masonry', roof: 'flat', top: 'sidewalk', lip: false },
+  { rect: [1105, 1663, 1480, 1666], h: 11, wall: 'masonry', roof: 'flat', top: 'sidewalk', lip: false },
+  { rect: [-140, 1663, 93, 1666], h: 11, wall: 'masonry', roof: 'flat', top: 'sidewalk', lip: false },
+  { rect: [472, 1663, 588, 1666], h: 11, wall: 'masonry', roof: 'flat', top: 'sidewalk', lip: false },
+  { rect: [979, 1663, 1098, 1666], h: 11, wall: 'masonry', roof: 'flat', top: 'sidewalk', lip: false },
+  { rect: [1437, 1663, 1740, 1666], h: 11, wall: 'masonry', roof: 'flat', top: 'sidewalk', lip: false },
 ];
 /** D157: their street fronts — a row of shuttered windows under the eaves. */
 function blockWindows() {
@@ -340,7 +352,8 @@ export const FLAT = {
     A.p('mf_trunk', 238, 339.4, { rot: FACE_N }), A.p('mf_crate', 238, 339, { elev: 12.3 }), A.p('mf_case', 276, 322, { rot: FACE_W }),
     A.p('mf_case', 162, 341), A.p('mf_plant', 136, 334),
     // the street front
-    ...facade(A, [52, 146, 240], 353, [A.p('mf_downpipe', 6, 362.4, { rot: FACE_S }), A.p('mf_damp', 100, 360.75, { rot: FACE_S }), A.p('mf_bollard', 60, 420), A.p('mf_bollard', 230, 420)]),
+    ...facade(A, [52, 146, 240], 353, [A.p('mf_downpipe', 6, 362.4, { rot: FACE_S }), A.p('mf_damp', 100, 360.75, { rot: FACE_S }), A.p('mf_bollard', 60, 381), A.p('mf_bollard', 230, 381),
+      A.p('mf_ac', 196, 365, { rot: FACE_S, solid: false })]), // (D173: the street front's life)
 
     // ======================= B — the 3rd floor (L02-1, middle) =======================
     // the left flat: the pantry and the kitchenette, a plant, the table with the fruit bowl, the green sofa, the rug
@@ -374,7 +387,8 @@ export const FLAT = {
     B.p('mf_sideboard', 262, 234.4, { rot: FACE_S }), B.p('mf_lamp', 276, 234, { elev: 27.3 }), B.p('mf_books', 250, 234, { elev: 27.3 }),
     B.p('mf_armchair', 272, 322, { rot: FACE_W, yaw: 0.4 }), B.p('mf_trunk', 226, 330, { rot: FACE_N }), B.p('mf_rug_lounge', 228, 292, { rot: FACE_W }),
     B.p('mf_plant', 14, 336), B.p('mf_basket', 286, 338),
-    ...facade(B, [52, 151, 250], 353, [B.p('mf_downpipe', 296, 362.4, { rot: FACE_S }), B.p('mf_moss', 200, 360.75, { rot: FACE_S }), B.p('mf_bollard', 100, 420), B.p('mf_bollard', 280, 420)]),
+    ...facade(B, [52, 151, 250], 353, [B.p('mf_downpipe', 296, 362.4, { rot: FACE_S }), B.p('mf_moss', 200, 360.75, { rot: FACE_S }), B.p('mf_bollard', 100, 381), B.p('mf_bollard', 280, 381),
+      B.p('mf_neon_cyan', 101, 358.8, { rot: FACE_S }), B.p('mf_neon_pink', 200, 358.8, { rot: FACE_S })]),
 
     // ======================= C — the ground floor (L02-1, right) =======================
     // the hall: the mailboxes, lamps, the potted tree, the bicycle on the wall, the runner at the stairs' foot
@@ -388,7 +402,8 @@ export const FLAT = {
     C.p('mf_door_left', 62, 357.5, { rot: FACE_S }), C.p('mf_door_right', 83, 357.5, { rot: FACE_S }), C.p('mf_transom', 72, 357.8, { rot: FACE_S }),
     C.p('mf_window_narrow', 22, 357.75, { rot: FACE_S }), C.p('mf_window_narrow', 128, 357.75, { rot: FACE_S }),
     C.p('mf_window_facade', 225, 357.75, { rot: FACE_S }), C.p('mf_window_guard', 225, 359.6, { rot: FACE_S }),
-    C.p('mf_bollard', 40, 420), C.p('mf_bollard', 150, 420),
+    C.p('mf_bollard', 40, 381), C.p('mf_bollard', 150, 381),
+    C.p('mf_entry_lantern', 46, 361, { rot: FACE_S }), C.p('mf_entry_lantern', 99, 361, { rot: FACE_S }), // (D173: the entrance lit)
     C.p('mf_police_car', 95, 400, { rot: FACE_E, when: 'cleared' }), C.p('mf_police_van', 225, 402, { rot: FACE_W, when: 'cleared' }), // (D151)
     // the alley: pots and a planter, its lantern, the fire escape's railings
     C.p('mf_pot', 283, 90), C.p('mf_pot', 283, -40), C.p('mf_pot', 205, -150), C.p('mf_planter', 202, 40, { rot: FACE_E }),
@@ -465,10 +480,10 @@ export const FLAT = {
     { id: 'grenades_hut', kind: 'crate', item: 'grenades', count: 2, x: R.X(640), y: R.Y(200) },
   ],
 
-  // the police helicopter over the roofs: its round, then after the hero; lit 1.5 s — its gunner (from the south-west)
+  // the police helicopter over the roofs: its round, then after the hero; lit 1.5 s — its gunner (from the north-west)
   searchlights: [
     { kind: 'heli', path: [[R.X(1180), R.Y(250)], [R.X(700), R.Y(330)], [R.X(250), R.Y(500)], [R.X(700), R.Y(580)]], speed: 60, chase: 78, radius: 80, spot: 1.5, lose: 3,
-      burst: 3, shotGap: 0.14, every: 1.3, damage: 6, side: -0.86, from: 380, during: ['order', 'exit'] },
+      burst: 3, shotGap: 0.14, every: 1.3, damage: 6, side: 0.86, from: 380, during: ['order', 'exit'] }, // (D173: from the north-west — where it hangs on the screen; it came from the south-west)
   ],
 
   objectives: [

@@ -7,6 +7,7 @@
 // Geometry: in the prop's own frame (front → +z), y up, units; the caller (render3d/propViews.js) places it and merges
 // it into the office atlas mesh (one draw call, the baked lights, the shadows).
 import * as THREE from '../../lib/three.module.js';
+import { VEHICLE_HULLS } from '../data/vehicleHulls.js';
 
 /** uv rect [u0, v0 (bottom), u1, v1 (top)] of a region in the atlas. */
 function uvOf(ctx, reg) {
@@ -307,4 +308,214 @@ export const OFFICE_BUILDS = {
       rs.translate(0, i * h + h / 2, z0); out.push(rs);
     }
   },
+
+  /**
+   * D173 (user: the cars "double and awful" — the hood and the boot floated at the roof's height over the side
+   * pictures): a car's body lofted from its pictures' silhouettes (data/vehicleHulls.js — their visual hull): stations
+   * along its length, each a section from the sill to the roof line, as wide as the plan there and the end pictures at
+   * each height (the cabin narrows). Each face shows the picture that looks its way (projected: top / side / end), so
+   * from the tilted camera the hood lies low, the windscreen slopes, the roof is up — one body, no floating plane.
+   */
+  hull(ctx, out, W, D, H) {
+    const P = VEHICLE_HULLS[ctx.key];
+    if (!P) return;
+    const longZ = P.long === 'z', La = longZ ? D : W, Sw = longZ ? W : D, N = P.side.length, J = P.end.length, LV = 7;
+    const endAt = (yf) => { const j = Math.min(J - 1, Math.max(0, yf * J - 0.5)), j0 = Math.floor(j), j1 = Math.min(J - 1, j0 + 1), t = j - j0; return [P.end[j0][0] + (P.end[j1][0] - P.end[j0][0]) * t, P.end[j0][1] + (P.end[j1][1] - P.end[j0][1]) * t]; };
+    // the sections (the stations whose roof line is up: the picture's empty ends left out)
+    const secs = [];
+    for (let k = 0; k < N; k++) {
+      const [b, t] = P.side[k], [p0, p1] = P.plan[k];
+      if (t - b < 0.04 || p1 - p0 < 0.02) continue;
+      const a = (-0.5 + (k + 0.5) / N) * La, pts = [];
+      const lvl = (i) => b + (t - b) * (i / (LV - 1));
+      const span = (yf) => { const [e0, e1] = endAt(yf); let s0 = Math.max(p0, e0), s1 = Math.min(p1, e1); if (s1 - s0 < 0.02) { const m = (s0 + s1) / 2; s0 = m - 0.01; s1 = m + 0.01; } return [s0 * Sw, s1 * Sw]; };
+      for (let i = 0; i < LV; i++) pts.push([span(lvl(i))[1], lvl(i) * H]);          // the right side up…
+      for (let i = LV - 1; i >= 0; i--) pts.push([span(lvl(i))[0], lvl(i) * H]);     // …the left side down
+      secs.push({ a, pts });
+    }
+    if (secs.length < 2) return;
+    // the first / last section moved out to the body's very ends (half a station)
+    secs[0].a -= La / N / 2; secs[secs.length - 1].a += La / N / 2;
+    const V = (a, s, y) => (longZ ? [s, y, a] : [a, y, s]);
+    const pos = [], uvs = [], nor = [];
+    const face = (A3, B3, C3) => {
+      const ux = B3[0] - A3[0], uy = B3[1] - A3[1], uz = B3[2] - A3[2], vx = C3[0] - A3[0], vy = C3[1] - A3[1], vz = C3[2] - A3[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const l = Math.hypot(nx, ny, nz);
+      if (l < 1e-6) return;
+      nx /= l; ny /= l; nz /= l;
+      // the picture that looks this way: from above (a little favoured — the camera looks down), a side, an end
+      const ax = Math.abs(nx), az = Math.abs(nz), up = ny * 1.15;
+      let view;
+      if (up >= ax && up >= az) view = 'top';
+      else if (ax >= az) view = nx > 0 ? 'right' : 'left';
+      else view = nz > 0 ? 'front' : 'back';
+      for (const q of [A3, B3, C3]) { pos.push(q[0], q[1], q[2]); nor.push(nx, ny, nz); uvs.push(...hullUV(ctx, view, q, W, D, H)); }
+    };
+    const quadF = (a, b, c, d) => { face(a, b, c); face(a, c, d); };
+    const M = secs[0].pts.length;
+    for (let k = 0; k + 1 < secs.length; k++) {
+      const s0 = secs[k], s1 = secs[k + 1];
+      for (let i = 0; i < M; i++) {
+        const i1 = (i + 1) % M;
+        if (i === M - 1) continue; // (the bottom — never seen)
+        const a0 = V(s0.a, s0.pts[i][0], s0.pts[i][1]), a1 = V(s0.a, s0.pts[i1][0], s0.pts[i1][1]);
+        const b0 = V(s1.a, s1.pts[i][0], s1.pts[i][1]), b1 = V(s1.a, s1.pts[i1][0], s1.pts[i1][1]);
+        // outward: the section's points run right-up then left-down (counter-clockwise seen from −a)
+        if (longZ) quadF(a0, a1, b1, b0); else quadF(a0, b0, b1, a1);
+      }
+    }
+    // the ends: a fan over each end section (its centre at mid-height)
+    for (const [s, sg] of [[secs[0], -1], [secs[secs.length - 1], 1]]) {
+      let cs = 0, cy = 0;
+      for (const q of s.pts) { cs += q[0]; cy += q[1]; }
+      const C = V(s.a, cs / M, cy / M);
+      for (let i = 0; i < M; i++) {
+        const p0 = V(s.a, s.pts[i][0], s.pts[i][1]), p1 = V(s.a, s.pts[(i + 1) % M][0], s.pts[(i + 1) % M][1]);
+        if ((sg > 0) !== longZ) face(C, p1, p0); else face(C, p0, p1);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    out.push(g);
+  },
+
+  /**
+   * D173 (user: the cones too): a round thing turned on a lathe — its radius by height from the front picture
+   * (data/vehicleHulls.js), the front picture wrapped round it (the back half mirrored), its square foot plate (the
+   * top picture on it) under it.
+   */
+  lathe(ctx, out, W, D, H) {
+    const P = VEHICLE_HULLS[ctx.key];
+    if (!P) return;
+    const R = P.lathe, n = R.length - 1, foot = P.foot * H, seg = 16;
+    if (foot > 0.2) box(ctx, out, 0, 0, 0, W * 0.96, foot, D * 0.96, { top: ['top', 0, 0, 1, 1], all: ['front', 0, 1 - P.foot, 1, 1], bottom: null });
+    const j0 = foot > 0.2 ? Math.max(1, Math.round(P.foot * n)) : 0;
+    const pts = [];
+    for (let j = j0; j <= n; j++) pts.push(new THREE.Vector2(Math.max(0.05, R[j] * W), (j / n) * H));
+    pts.push(new THREE.Vector2(0.01, H));
+    const g = new THREE.LatheGeometry(pts, seg).toNonIndexed();
+    g.computeVertexNormals();
+    const p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      const q = [p.getX(i), p.getY(i), p.getZ(i)];
+      uv.setXY(i, ...hullUV(ctx, q[2] >= 0 ? 'front' : 'back', q, W, D, H));
+    }
+    out.push(g);
+  },
 };
+
+/** D173: a face (a, b, c — [x, y, z]) with its normal, each corner's uv by its picture's projection (hullUV). */
+function projFace(ctx, pos, nor, uvs, view, a, b, c, W, D, H) {
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+  const l = Math.hypot(nx, ny, nz);
+  if (l < 1e-9) return;
+  nx /= l; ny /= l; nz /= l;
+  for (const q of [a, b, c]) { pos.push(q[0], q[1], q[2]); nor.push(nx, ny, nz); uvs.push(...hullUV(ctx, view, q, W, D, H)); }
+}
+const geoOf = (pos, nor, uvs) => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  return g;
+};
+
+Object.assign(OFFICE_BUILDS, {
+  /**
+   * D173 (user: "gaps on the columns" — the mansion's gate / fence piers drawn as one box: the cap lay at the finial's
+   * height, the shaft's cracks showed the snow): a stone pier from its parts — the base, the shaft (narrower), the cap
+   * and its ball finial — each showing its band of the front picture (`m.pier`: the bands' tops, from the top: the
+   * ball's, the cap's, the base's; the shaft's width); a pier with a lantern on it (`p.lamp`) has no ball.
+   */
+  pier(ctx, out, W, D, H) {
+    const P = ctx.m.pier, [fBall, fCap, fBase, sw] = P, k = (1 - 2 * sw);
+    const yBase = H * (1 - fBase), yCap = H * (1 - fCap), yTop = H * (1 - fBall);
+    const band = (f0, f1, x0 = 0, x1 = 1) => ['front', x0, f0, x1, f1];
+    box(ctx, out, 0, 0, 0, W, yBase, D, { side: band(fBase, 1), front: band(fBase, 1), back: band(fBase, 1), top: band(fBase, fBase + 0.02), bottom: null });
+    box(ctx, out, 0, yBase, 0, W * k, yCap - yBase, D * k, { side: band(fCap, fBase, sw, 1 - sw), front: band(fCap, fBase, sw, 1 - sw), back: band(fCap, fBase, sw, 1 - sw), top: null, bottom: null });
+    box(ctx, out, 0, yCap, 0, W, yTop - yCap, D, { side: band(fBall, fCap), front: band(fBall, fCap), back: band(fBall, fCap), top: ['top', 0, 0, 1, 1], bottom: null });
+    if (ctx.p.lamp) return;
+    const r = Math.min(W, D) * 0.22, g = new THREE.SphereGeometry(r, 12, 8).toNonIndexed();
+    const [u0, v0, u1, v1] = uvOf(ctx, band(0, fBall, 0.5 - 0.22, 0.5 + 0.22));
+    const p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, u0 + (u1 - u0) * (p.getX(i) / r + 1) / 2, v0 + (v1 - v0) * (p.getY(i) / r + 1) / 2);
+    g.translate(0, yTop + r * 0.9, 0);
+    out.push(g);
+  },
+
+  /**
+   * D173 (user: "no gates" — the open gate was one box of its pictures: two black slabs in the drive): one leaf of a
+   * gate (or a door) — a thin double-sided panel showing a region of a picture (`m.leaf`: [view, fx0, fy0, fx1, fy1]),
+   * `m.repeat` times across its width (the bars keep their spacing on a wide leaf).
+   */
+  pictureLeaf(ctx, out, W, D, H) {
+    const reg = ctx.m.leaf, n = Math.max(1, ctx.m.repeat | 0), w = W / n;
+    for (let i = 0; i < n; i++) for (const back of [false, true]) {
+      const g = quad(ctx, reg, w, H);
+      if (back) g.rotateY(Math.PI);
+      g.translate(-W / 2 + w * (i + 0.5), H / 2, back ? -0.6 : 0.6);
+      out.push(g);
+    }
+  },
+
+  /**
+   * D173 (user: "square bushes"): a clipped hedge with a rounded top — its sides along the top picture's outline up to
+   * 62 % of its height (the side pictures on them), then two bevels drawing in to the top (the top picture on them and
+   * on the top) — straight, an L, a bend: any outline.
+   */
+  hedge(ctx, out, W, D, H) {
+    const loops = ctx.outline;
+    if (!loops || !loops.length) { box(ctx, out, 0, 0, 0, W, H, D, { top: ['top', 0, 0, 1, 1], all: ['front', 0, 0, 1, 1], bottom: null }); return; }
+    const r = Math.min(7, 0.2 * Math.min(W, D)), h0 = H * 0.62, h1 = H * 0.87;
+    for (const loop of loops) {
+      out.push(ctx.outlineWalls(loop, W, D, H, ctx.item, ctx.A, h0));
+      const P = loop.map(([x, z]) => [x * W, z * D]), n = P.length;
+      let area = 0;
+      for (let i = 0; i < n; i++) { const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % n]; area += x0 * z1 - x1 * z0; }
+      const sgn = area >= 0 ? 1 : -1;
+      const inset = (d) => P.map((p, i) => {
+        const nrm = (j) => { const [x0, z0] = P[j], [x1, z1] = P[(j + 1) % n], L = Math.hypot(x1 - x0, z1 - z0) || 1; return [((z1 - z0) / L) * sgn, (-(x1 - x0) / L) * sgn]; };
+        const a = nrm((i - 1 + n) % n), b = nrm(i);
+        let mx = a[0] + b[0], mz = a[1] + b[1];
+        const L = Math.hypot(mx, mz) || 1, dot = Math.max(0.35, (a[0] * mx + a[1] * mz) / L);
+        return [p[0] - (mx / L) * (d / dot), p[1] - (mz / L) * (d / dot)];
+      });
+      const rings = [[P, h0], [inset(r * 0.55), h1], [inset(r), H]];
+      const pos = [], nor = [], uvs = [];
+      for (let k = 0; k + 1 < rings.length; k++) {
+        const [A0, y0] = rings[k], [A1, y1] = rings[k + 1];
+        for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n;
+          const a = [A0[i][0], y0, A0[i][1]], b = [A0[j][0], y0, A0[j][1]], c = [A1[j][0], y1, A1[j][1]], d = [A1[i][0], y1, A1[i][1]];
+          if (sgn > 0) { projFace(ctx, pos, nor, uvs, 'top', a, c, b, W, D, H); projFace(ctx, pos, nor, uvs, 'top', a, d, c, W, D, H); }
+          else { projFace(ctx, pos, nor, uvs, 'top', a, b, c, W, D, H); projFace(ctx, pos, nor, uvs, 'top', a, c, d, W, D, H); }
+        }
+      }
+      const top = rings[2][0], tris = THREE.ShapeUtils.triangulateShape(top.map(([x, z]) => new THREE.Vector2(x, z)), []);
+      for (const [i, j, k] of tris) {
+        const a = [top[i][0], H, top[i][1]], b = [top[j][0], H, top[j][1]], c = [top[k][0], H, top[k][1]];
+        const up = (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0]) < 0; // (y of (b−a)×(c−a) > 0: facing up)
+        if (up) projFace(ctx, pos, nor, uvs, 'top', a, b, c, W, D, H); else projFace(ctx, pos, nor, uvs, 'top', a, c, b, W, D, H);
+      }
+      out.push(geoOf(pos, nor, uvs));
+    }
+  },
+});
+
+/** D173: a point of a hull's face → its uv on the picture `view` (projected straight: the view's own mapping). */
+function hullUV(ctx, view, q, W, D, H) {
+  const r = ctx.item[view] || ctx.item.front;
+  const [rx, ry, rw, rh] = r, A = ctx.A, [x, y, z] = q;
+  let u, f;
+  if (view === 'top') { u = (x + W / 2) / W; f = (z + D / 2) / D; }
+  else {
+    u = view === 'front' ? (x + W / 2) / W : view === 'back' ? (W / 2 - x) / W : view === 'left' ? (z + D / 2) / D : (D / 2 - z) / D;
+    f = 1 - y / H;
+  }
+  u = Math.min(1, Math.max(0, u)); f = Math.min(1, Math.max(0, f));
+  return [(rx + 0.5 + u * (rw - 1)) / A.width, 1 - (ry + 0.5 + f * (rh - 1)) / A.height];
+}

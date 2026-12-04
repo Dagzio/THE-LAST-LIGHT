@@ -140,7 +140,7 @@ export const PROP_TYPES = {
   parking_barrier: { w: 66, d: 22, h: 16 },
   wheel_stop_gray: { w: 52, d: 6, h: 4, decor: true },
   wheel_stop_yellow: { w: 52, d: 7, h: 4, decor: true },
-  traffic_cone: { w: 10, d: 10, h: 16, shape: 'circle', r: 5, bullet: false },
+  traffic_cone: { w: 10, d: 10, h: 16, shape: 'circle', r: 5, bullet: false, noAo: true }, // (D173: no dark square under it — its own shadow)
   parking_column: { w: 18, d: 18, h: 83, cover: 'high' },
   drain_grate: { w: 150, d: 12, h: 1, flat: true }, // (D172, the audit: 6 units wide it read as a black crack — its grate now shows)
   storage_rack: { w: 36, d: 21, h: 58, cover: 'high' },
@@ -355,11 +355,12 @@ export const PROP_TYPES = {
   mf_basket_small: { w: 9.6, d: 9.6, h: 8.7, shape: 'circle', r: 3.8 },
   mf_window_guard: { w: 27, d: 1.5, h: 12, wall: true },
   mf_flower_box: { w: 25.8, d: 9.3, h: 12.6, wall: true },
-  mf_alley_door: { w: 26.4, d: 2, h: 61.2, decor: true },
+  mf_alley_door: { w: 26.4, d: 2, h: 61.2, decor: true, leaf: true },
   mf_door_left: { w: 20.7, d: 2, h: 69, decor: true },
   mf_door_right: { w: 20.7, d: 2, h: 69, decor: true },
-  mf_door_central: { w: 27.3, d: 2, h: 62.7, decor: true },
-  mf_door_leaf: { w: 23.7, d: 2, h: 61.5, decor: true },
+  mf_door_central: { w: 27.3, d: 2, h: 62.7, decor: true, leaf: true },
+  // D173 (user: the flat's doors need collision): `leaf` — an open leaf stops walkers along its line (core/LevelWorld.js)
+  mf_door_leaf: { w: 23.7, d: 2, h: 61.5, decor: true, leaf: true },
   mf_transom: { w: 49.5, d: 1.5, h: 9.6, wall: true },
   mf_rail_sloped: { w: 72, d: 2.7, h: 67.2, decor: true },
   mf_window_narrow: { w: 22.5, d: 1.5, h: 43.5, wall: true },
@@ -371,7 +372,7 @@ export const PROP_TYPES = {
   mf_bottle: { w: 2.2, d: 2.3, h: 7.8, decor: true },
   mf_food: { w: 7.5, d: 7.5, h: 1.1, decor: true },
   mf_dormer: { w: 39, d: 2, h: 40.5, decor: true },
-  mf_bollard: { w: 3.9, d: 3.9, h: 24.3, shape: 'circle', r: 1.6, bullet: false },
+  mf_bollard: { w: 3.9, d: 3.9, h: 24.3, shape: 'circle', r: 1.6, bullet: false, noAo: true },
   mf_bowl: { w: 5.7, d: 5.7, h: 2.3, decor: true },
   mf_tin: { w: 3, d: 3, h: 1.3, decor: true },
   mf_linen: { w: 9.3, d: 2, h: 16.5, decor: true },
@@ -458,6 +459,7 @@ export const PROP_TYPES = {
   ee_barrier: { w: 150, d: 9, h: 36, decor: true },
   ee_barrier_up: { w: 150, d: 9, h: 36, decor: true },
   ee_fence: { w: 90, d: 7.5, h: 78, decor: true }, // (its wall collides: level walls 'cfence')
+  mansion_gate_leaf: { w: 137, d: 3, h: 75, decor: true, leaf: true }, // D173: the mansion's gate leaf (open: it stops walkers along it)
   ee_fence_broken: { w: 90, d: 7.5, h: 78, decor: true },
   ee_rubble: { w: 14.4, d: 9.6, h: 7.8, decor: true },
   ee_block: { w: 60, d: 30, h: 27, cover: 'low' },

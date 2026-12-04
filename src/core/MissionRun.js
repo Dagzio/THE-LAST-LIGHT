@@ -105,12 +105,14 @@ export class MissionRun {
 
     this.enemies = [];
     this.ai = new HumanAISystem(events, new SeededRandom((runSeed ^ 0x51ed270b) >>> 0), this.projectiles, this.levelWorld);
+    this.ai.alarmOn = () => !!(this.mode && this.mode.alarmOn); // D173: a civilian takes fright at the alarm
     for (const s of level.enemies) this._spawnEnemy(s);
     this.reinforced = false;
 
     // pickups / crates / objectives (D85: dormant pickups wait for the survival director; item / count per crate)
     this.pickups = level.pickups.map((def) => ({ def, taken: !!def.dormant, openedAt: -1, item: def.item ?? null, count: def.count || 1, until: Infinity }));
     this.has = { keycard: false, drive: false, copy: false };
+    this.ai.has = this.has; // D173: the facts (a civilian's post after one)
     this.intel = 0;
     this.copyProgress = 0;
     this.objectiveIndex = 0;

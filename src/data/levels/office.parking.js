@@ -6,7 +6,9 @@
 // Rooms (no overlaps — core/LevelWorld.js routes between them): sidewalk / street (outdoors), ramp, the hall (parking,
 // parking_ne, parking_e, parking_w, parking_s), the glass security booth, the electrical room, the service stairs.
 
-const W = (x0, y0, x1, y1, style, gaps = []) => ({ x0, y0, x1, y1, style, gaps });
+const W = (x0, y0, x1, y1, style, gaps = [], extra = {}) => ({ x0, y0, x1, y1, style, gaps, ...extra });
+
+const BOOTH_SILL = { sill: 32, sillStyle: 'formwork' };
 
 export const PARKING = {
   zones: [
@@ -39,9 +41,9 @@ export const PARKING = {
     // the service stairs' core
     W(560, 1700, 560, 2230, 'formwork'),
     W(250, 2230, 560, 2230, 'formwork', [[400, 480]]),
-    // the glass security booth by the ramp's foot
-    W(1760, 1990, 1760, 2170, 'glass'),
-    W(1760, 2170, 1960, 2170, 'glass', [[1810, 1890]]),
+    // the glass security booth by the ramp's foot (D173: on a concrete half wall — render3d/OfficeScene.js `sill`)
+    W(1760, 1990, 1760, 2170, 'glass', [], BOOTH_SILL),
+    W(1760, 2170, 1960, 2170, 'glass', [[1810, 1890]], BOOTH_SILL),
     // the electrical room
     W(1560, 2620, 2140, 2620, 'formwork', [[1640, 1720]]),
     W(1560, 2620, 1560, 2860, 'formwork'),
@@ -73,16 +75,14 @@ export const PARKING = {
     ...[2150, 2210, 2270, 2330].map((x) => ({ type: 'street_bollard', x, y: 1786 })),
     // --- the ramp: cones at its foot
     { type: 'traffic_cone', x: 1990, y: 2400 }, { type: 'traffic_cone', x: 2110, y: 2400 },
-    // --- the north row: cars nose to the wall between the columns, wheel stops, an empty bay or two
-    ...[700, 1000, 1300, 1600].map((x) => ({ type: 'parking_column', x, y: 2075 })),
+    // --- the north row: cars nose to the wall, wheel stops, an empty bay or two (D173, user: no columns in the parking)
     { type: 'car_sedan_dark', x: 800, y: 2075, rot: 2 }, { type: 'wheel_stop_yellow', x: 800, y: 2012 },
     { type: 'wheel_stop_yellow', x: 900, y: 2012 },
     { type: 'car_hatch', x: 1100, y: 2084, rot: 2 }, { type: 'wheel_stop_gray', x: 1100, y: 2012 },
     { type: 'car_wagon', x: 1200, y: 2073, rot: 0 }, { type: 'wheel_stop_gray', x: 1200, y: 2012 },
     { type: 'wheel_stop_yellow', x: 1400, y: 2012 },
     { type: 'car_sedan_silver', x: 1500, y: 2073, rot: 2 }, { type: 'wheel_stop_yellow', x: 1500, y: 2012 },
-    // --- the middle island: three cars driven in from the north aisle, concrete blocks behind them, columns
-    ...[700, 1000, 1300].map((x) => ({ type: 'parking_column', x, y: 2540 })),
+    // --- the middle island: three cars driven in from the north aisle, concrete blocks behind them
     { type: 'car_compact', x: 820, y: 2470, rot: 0 }, { type: 'parking_barrier', x: 820, y: 2566 },
     { type: 'car_sedan_black', x: 1120, y: 2465, rot: 0 }, { type: 'parking_barrier', x: 1120, y: 2566 },
     { type: 'parking_barrier', x: 1420, y: 2566 },
@@ -110,9 +110,15 @@ export const PARKING = {
     { type: 'alarm_panel', x: 1790, y: 2633, rot: 0 },
     { type: 'junction_large', x: 1990, y: 2633, rot: 0 }, { type: 'junction_small', x: 2030, y: 2633, rot: 0 },
     { type: 'safety_box_red', x: 2126.5, y: 2700, rot: 1 },
-    // --- the service stairs: two flights up to the archive
-    { type: 'stairs', x: 335, y: 1900, rot: 1 }, { type: 'stairs', x: 475, y: 1900, rot: 1 },
-    { type: 'stair_rail', x: 405, y: 1900, rot: 1 },
+    // --- the service corridor up to the archive (D173, user: the two flat flights and their rail read as grey mats
+    // and a rack — gone): the staff's cabinets on its west wall, the cleaners' racks and the safety point on its east
+    { type: 'utility_cabinet', x: 274.5, y: 1812, rot: 3 }, { type: 'utility_cabinet', x: 274.5, y: 1985, rot: 3 },
+    { type: 'equipment_stand', x: 282, y: 2110 },
+    { type: 'storage_rack', x: 539.5, y: 1790, rot: 1 }, { type: 'storage_rack', x: 539.5, y: 1830, rot: 1 },
+    { type: 'case_gray', x: 538, y: 1870 }, { type: 'storage_tote', x: 538, y: 1886 },
+    { type: 'safety_box_red', x: 546.5, y: 1960, rot: 1 }, { type: 'wall_case_yellow', x: 547, y: 1990, rot: 1 },
+    { type: 'lidded_bin', x: 535, y: 2150 }, { type: 'cargo_box', x: 280, y: 2190 }, { type: 'carton', x: 298, y: 2196 },
+    ...[1800, 2050].map((y) => ({ type: 'strip_light', x: 262.5, y, rot: 3 })),
     // --- on the walls: cold strip lights, louvers, the lift (out of service) by the stair door, card readers
     ...[850, 1150, 1450].map((x) => ({ type: 'strip_light', x, y: 2002.5, rot: 0 })),
     ...[700, 1100].map((x) => ({ type: 'strip_light', x, y: 2847.5, rot: 2 })),

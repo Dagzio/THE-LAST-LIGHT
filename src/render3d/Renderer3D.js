@@ -11,14 +11,15 @@ import { LevelFx } from './LevelFx.js';
 import { Rain } from './Rain.js';
 import { preloadPropModels, bakeImpostors } from './propModels3d.js';
 import { preloadTreeCrown } from './trainingTree.js';
-import { HumanTemplate, bakeGunGeometry } from './humans.js';
+import { HumanTemplate, bakeGunGeometry, sniperGunGeometry } from './humans.js';
 import { parseSkinnedGLB, loadGLB, blobTexture } from './glb.js';
 import { HUMAN_MODELS, HUMAN_ANIM, GUN_MODELS, gunModelOf, enemyModelOf } from '../data/humanModels.js';
 import { HUMAN_TYPES } from '../data/humans.js';
 import { GRENADES, GRENADE_RULES } from '../data/grenades.js';
 import { TASKS } from '../data/tasks.js';
+import { photoSpotAt } from '../systems/MissionTasks.js';
 import { CameraRig, distanceFor } from './CameraRig.js';
-import { dodgeOf, AIM_HEIGHT } from '../data/player.js';
+import { dodgeOf, AIM_HEIGHT, muzzleOf, barrelOffsetAngle } from '../data/player.js';
 import { STEALTH } from '../data/stealth.js';
 import { StealthOverlay } from './StealthOverlay.js';
 import { BLOCK } from '../systems/Collision.js';
@@ -62,6 +63,10 @@ const MAX_BARS = 32;
 const MAX_POOLS = 40;
 const MAX_HL = 12; // D90: highlighted objects of a lesson at once
 const CAM_LEAD = 0.18; // D107: the phone camera's lead ahead of the moving hero (part of the view)
+const TRACER_X = new THREE.Vector3(1, 0, 0), TRACER_DIR = new THREE.Vector3(); // D173: a helicopter round's line
+// D173: the sniper rifle's lean — × the aim's offset (the mouse / the locked target), at most `max` of the view; a phone
+// with nothing locked — `touch` of the view the way he faces; eased at `rate` 1/s
+const SNIPE = { k: 0.42, max: 0.3, touch: 0.14, rate: 3, touchKeep: [0.28, 0.24] };
 const TILT = (CAMERA.tilt * Math.PI) / 180;
 const HT_A = { x: 0, y: 0 }, HT_B = { x: 0, y: 0 }; // (D168: highTargetAt)
 const SHOT_FLASH = 0.05;
@@ -234,6 +239,9 @@ export class Renderer3D {
     for (const [id, m] of guns) {
       if (!m) continue;
       this.gunGeos[id] = { geometry: bakeGunGeometry(m.geometry, GUN_MODELS[id]), material: new THREE.MeshLambertMaterial({ map: m.texture }), length: GUN_MODELS[id].length };
+      if (id === 'rifle') { // D173: the sniper rifles — the rifle with a scope and a longer barrel
+        try { this.gunGeos.sniper = { ...this.gunGeos.rifle, geometry: sniperGunGeometry(this.gunGeos.rifle.geometry, m.texture) }; } catch (e) { console.error('sniper gun failed', e); }
+      }
     }
     if (grenade) {
       const g = grenade.geometry;
@@ -245,6 +253,38 @@ export class Renderer3D {
       this.grenadeMesh.material = new THREE.MeshLambertMaterial({ map: grenade.texture });
     }
     return true;
+  }
+
+  /**
+   * D173 (user: a laser pointer on the sniper rifle): while a sniper rifle is in his hands (not rolling, reloading, in a
+   * takedown) a red beam from its muzzle along the rounds' line to the first wall / tall thing / man on it (the rifle's
+   * range at most), its dot there. Read-only queries of the run (render never changes the game).
+   */
+  _heroLaser(run, p, w, hx, hy) {
+    const L = this.fx.heroLaser || (this.fx.heroLaser = { on: false, x0: 0, y0: 0, h0: 0, x1: 0, y1: 0, h1: 0 });
+    L.on = false;
+    const s = w && w.stats;
+    if (!s || s.cls !== 'sniper' || !p.alive || p.dodging || p.takedown || w.reloading || run.grenadePreview.active) return;
+    const mz = muzzleOf(s.gun), d0 = Math.hypot(p.aimX - p.x, p.aimY - p.y);
+    const aim = p.aimAngle - (p.hasAim ? barrelOffsetAngle(mz, d0) : 0), c = Math.cos(aim), sn = Math.sin(aim);
+    const mx = hx + c * mz.f - sn * mz.s, my = hy + sn * mz.f + c * mz.s;
+    let base = aim;
+    if (p.hasAim) { const dx = p.aimX - mx, dy = p.aimY - my; if (dx * dx + dy * dy > 900 && dx * c + dy * sn > 0) base = Math.atan2(dy, dx); }
+    const R = s.range, ex = mx + Math.cos(base) * R, ey = my + Math.sin(base) * R;
+    const world = run.levelWorld && run.levelWorld.world;
+    let t = world ? Math.min(1, world.segmentHit(mx, my, ex, ey, 0, null, BLOCK.BULLET)) : 1, hEnd = AIM_HEIGHT;
+    const vx = ex - mx, vy = ey - my, l2 = vx * vx + vy * vy;
+    for (const e of run.enemies) {
+      if (!e.alive || e.protect) continue;
+      let k = ((e.x - mx) * vx + (e.y - my) * vy) / l2;
+      if (k <= 0 || k >= t) continue;
+      const cx = mx + vx * k - e.x, cy = my + vy * k - e.y;
+      if (cx * cx + cy * cy <= e.radius * e.radius) { t = k; hEnd = AIM_HEIGHT + (e.elev || 0); }
+    }
+    const g0 = this._elevAt(run, hx, hy);
+    L.x0 = mx; L.y0 = my; L.h0 = g0 + mz.h;
+    L.x1 = mx + vx * t; L.y1 = my + vy * t; L.h1 = hEnd === AIM_HEIGHT ? g0 + AIM_HEIGHT : hEnd;
+    L.on = true;
   }
 
   /** A character template from a model file's bytes (its body texture arrives after: the promise). */
@@ -1088,6 +1128,8 @@ export class Renderer3D {
 
   /** World point (x, y on the ground, height h) → CSS px of the canvas. */
   projectToScreen(x, y, h, out = {}) {
+    V.set(x, h, y).applyMatrix4(this.camera.matrixWorldInverse);
+    out.behind = V.z > -this.camera.near; // D173: behind the camera — its projection is flipped (no screen point)
     V.set(x, h, y).project(this.camera);
     out.x = ((V.x + 1) / 2) * this.viewW;
     out.y = ((1 - V.y) / 2) * this.viewH;
@@ -1114,13 +1156,36 @@ export class Renderer3D {
     // D95 (user: the aim drifted while leaning out): leaning out of the corner the camera stays on his spot in cover — the
     // cursor's ground point (the aim) does not slide with the lean, the shots go where he points
     let fx = p.peek ? p.peek.baseX : this._lx(p), fy = p.peek ? p.peek.baseY : this._ly(p);
+    const hx0 = fx, hy0 = fy; // (D173: the hero's own spot — the leans are measured from it)
     // D148: a zone that looks at a point (level 3's watch platform: the crane sniper, then the gangway — the objective's
     // own `look`) frames the hero and that point together (eased)
-    const lz = this.zoneById && this.zoneById.get(run.levelWorld.zoneAt(p.x, p.y)), lo = run.objective;
+    const lz = this._camZone(run, p), lo = run.objective; // (D173: a photo's spot — its own camera)
     const look = lz && lz.look ? (lo && lo.look) || lz.look : null;
     this.lookK = (this.lookK || 0) + ((look ? 1 : 0) - (this.lookK || 0)) * Math.min(1, frameDt * 2);
-    if (look) this.lookAt = look;
-    if (this.lookK > 0.001 && this.lookAt) { fx += (this.lookAt[0] - fx) * 0.5 * this.lookK; fy += (this.lookAt[1] - (this.lookAt[2] || 0) * Math.tan(TILT) - fy) * 0.5 * this.lookK; } // (D168: [x, y, h] — a point up high)
+    if (look) { this.lookAt = look; this.lookW = (TOUCH && lz.lookKTouch) || lz.lookK || 0.5; } // (D173: `lookK` / `lookKTouch` — how far towards it; 0.5 halfway)
+    if (this.lookK > 0.001 && this.lookAt) { const w = this.lookW ?? 0.5; fx += (this.lookAt[0] - fx) * w * this.lookK; fy += (this.lookAt[1] - (this.lookAt[2] || 0) * Math.tan(TILT) - fy) * w * this.lookK; } // (D168: [x, y, h] — a point up high)
+    // D173 (user: a sniper rifle — the camera not too far out, everyone seen well): with a sniper rifle the camera leans
+    // out along the aim (the mouse's point; on a phone the locked target, else the way he faces) — not pulled back
+    if (!paused) {
+      let sx = 0, sy = 0;
+      const ws = run.weapon && run.weapon.stats;
+      if (ws && ws.cls === 'sniper' && p.alive && !p.dodging) {
+        const v = this.rig.view, lock = run.autoFire && run.autoAim && run.autoAim.target;
+        if (!run.autoFire && p.hasAim) { sx = (p.aimX - p.x) * SNIPE.k; sy = (p.aimY - p.y) * SNIPE.k; }
+        else if (lock) { sx = (lock.x - p.x) * SNIPE.k; sy = (lock.y - p.y) * SNIPE.k; }
+        else if (run.autoFire && p.aimPose) { sx = Math.cos(p.aimAngle) * v.w * SNIPE.touch; sy = Math.sin(p.aimAngle) * v.h * SNIPE.touch; }
+        sx = Math.max(-v.w * SNIPE.max, Math.min(v.w * SNIPE.max, sx)); sy = Math.max(-v.h * SNIPE.max, Math.min(v.h * SNIPE.max, sy));
+        // (a phone: the hero kept clear of the corner buttons — the lean only within `touchKeep` of the view from him, the
+        // zone's own framing counted in)
+        if (TOUCH) {
+          const keep = (o, s, L) => { if (Math.abs(o) >= L) return Math.sign(s) === Math.sign(o) ? 0 : s; return Math.max(-L, Math.min(L, o + s)) - o; };
+          sx = keep(fx - hx0, sx, v.w * SNIPE.touchKeep[0]); sy = keep(fy - hy0, sy, v.h * SNIPE.touchKeep[1]);
+        }
+      }
+      const k = Math.min(1, frameDt * SNIPE.rate);
+      this.snipeX = (this.snipeX || 0) + (sx - (this.snipeX || 0)) * k; this.snipeY = (this.snipeY || 0) + (sy - (this.snipeY || 0)) * k;
+    }
+    fx += this.snipeX || 0; fy += this.snipeY || 0;
     // D107 (user, the phone): the camera leads ahead of the moving hero (~18 % of the view towards where he walks, eased),
     // centred on him again when he stands; a level zone may frame higher on a phone (the top hint covered the targets)
     if (!paused && run.autoFire) {
@@ -1132,7 +1197,7 @@ export class Renderer3D {
     } else if (!run.autoFire) { this.leadX = 0; this.leadY = 0; }
     // D148: a zone may pull the camera back (the watch platform: the crane and the quay on the screen) — eased
     if (!paused) {
-      const zz = (this.zoneById && this.zoneById.get(run.levelWorld.zoneAt(p.x, p.y))) || {};
+      const zz = this._camZone(run, p) || {};
       const want = (TOUCH && zz.zoomTouch) || zz.zoom || 1; // (D149: a phone sees less — its own zoom)
       this.zoom += (want - this.zoom) * Math.min(1, frameDt * 2.2);
       if (Math.abs(this.zoom - this.rig.zoom) > 0.002) { this.rig.setZoom(this.zoom); this._fitShadow(); }
@@ -1148,6 +1213,16 @@ export class Renderer3D {
     this.pausedDrawn = paused && !falling;
     if (!paused) this._adapt(frameDt);
     return true;
+  }
+
+  /**
+   * D148: the zone whose camera the hero's spot takes (`zoom` / `zoomTouch` / `look`); D173: the photo objective's spot
+   * he stands in first (the photo taken near the deal: its framing — not the whole hall from the walkway).
+   */
+  _camZone(run, p) {
+    const o = run.objective;
+    if (o && o.type === 'photo' && o.spots) { const sp = photoSpotAt(o, p.x, p.y); if (sp && sp.rect) return sp; }
+    return this.zoneById && this.zoneById.get(run.levelWorld.zoneAt(p.x, p.y));
   }
 
   /** Adaptive resolution on top of the preset: avg fps < 45 over 2 s → −0.25 pixel ratio (not below the floor). */
@@ -1256,6 +1331,7 @@ export class Renderer3D {
     if (h.xray) h.xray.visible = p.alive && !(this.map && this.map.noXray); // D86; D90: off where the level says so
     h.flash.visible = p.alive && time - w.lastShotAt >= 0 && time - w.lastShotAt < SHOT_FLASH;
     if (h.flash.visible) h.flash.rotation.x = (w.lastShotAt * 97.3) % (Math.PI * 2);
+    this._heroLaser(run, p, w, hx, hy);
 
     // ---- enemies
     let bars = 0, alerts = 0, combats = 0, pools = 0, blobs = 0, mags = 0, shields = 0, tieds = 0;
@@ -1296,7 +1372,7 @@ export class Renderer3D {
         hitAge: kicked ? held - KICK_T : time - e.lastHitAt,
         deadAge: e.alive ? -1 : time - e.deathAt,
         deathFrom: e.killedBy === 'takedown', // D161: he falls on from his knees
-        busy: !!e.busy && e.alive && ai.mode === 'idle' && sp < 2, // D83: going through the files until alerted
+        busy: e.alive && sp < 2 && ((!!e.busy && ai.mode === 'idle') || (e.workStops && ((ai.mode === 'patrol' && time < ai.waitUntil) || ai.mode === 'post'))), // D83: going through the files until alerted (D173: a civilian at his work's stops)
         crouch: e.alive && ((e.crouch && sp < 2) || kicked), // D117: crouched in place (the grenade yard's dummies); D161: kicked down
         kneelAim: !!e.crouch && !e.captured, // D126: …kneeling, the pistol aimed in both hands (D148: a captive just kneels)
         tied: !!e.tied, // D159: the captive's hands tied behind his back
@@ -1406,6 +1482,16 @@ export class Renderer3D {
         th = pr0.overH0 + (pr0.overH1 - pr0.overH0) * k;
       }
       P.set(pr0.x, th, pr0.y); S.setScalar(1);
+      const hg = pr0.fromAir > 0 && this.fx.heliGun;
+      if (hg) { // D173 (user: the helicopter's rounds came from below): drawn flying out of its gun down to the hero
+        const k = Math.min(1, pr0.travelled / pr0.fromAir);
+        P.set(hg[0] + (pr0.x - hg[0]) * k, hg[1] + (th - hg[1]) * k, hg[2] + (pr0.y - hg[2]) * k);
+        const sp = Math.hypot(pr0.vx, pr0.vy) || 1, rem = Math.max(0, pr0.fromAir - pr0.travelled); // (its line: from the gun down to the hero's spot)
+        const ex = pr0.x + (pr0.vx / sp) * rem, ez = pr0.y + (pr0.vy / sp) * rem;
+        TRACER_DIR.set(ex - hg[0], th - hg[1], ez - hg[2]).normalize();
+        Q.setFromUnitVectors(TRACER_X, TRACER_DIR);
+        S.set(2.2, 1, 1);
+      }
       M.compose(P, Q, S);
       this.bullets.setColorAt(b, pr0.hostile ? ENEMY_TRACER : HERO_TRACER);
       this.bullets.setMatrixAt(b++, M);

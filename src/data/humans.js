@@ -106,7 +106,7 @@ export const HUMAN_TYPES = {
   },
   mirek: {
     id: 'mirek', nameKey: 'enemy.mirek', model: 'mirek', weapon: 'enemy_pistol', unarmed: true,
-    hp: 40, armor: 0, radius: 15, scale: 1, speed: { patrol: 0, combat: 0 }, view: { range: 0, fov: 0, near: 0 },
+    hp: 40, armor: 0, radius: 15, scale: 1, speed: { patrol: 26, combat: 62 }, view: { range: 0, fov: 0, near: 0 }, // (D173: he walks his work, runs to hide — blind: never an alarm)
     reaction: 1, keepRange: 0, tint: 0xffffff,
   },
   corvin: {

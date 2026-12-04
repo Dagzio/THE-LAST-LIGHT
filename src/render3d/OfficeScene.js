@@ -104,7 +104,7 @@ export function zoneElev(z, x, y) {
   return s.from + (s.to - s.from) * Math.max(0, Math.min(1, k));
 }
 // plain colours with a sheen (merged into the vcShiny mesh); the rest of COLORS are dull (vc mesh)
-const SHINY = { leather: 0x34373d, cushion: 0x41444a, chrome: 0xbfc5cc, black: 0x17191d, metal: 0x7f858d, metalDark: 0x2c3037, stone: 0x36373c };
+const SHINY = { leather: 0x34373d, cushion: 0x41444a, chrome: 0xbfc5cc, black: 0x17191d, metal: 0x7f858d, metalDark: 0x2c3037, stone: 0x36373c, alu: 0xaeb5bd }; // (D173: alu — the glass walls' frames)
 const COLORS = {
   metalDark: 0x2a2e35, metal: 0x7f858d, chrome: 0xc4c9d0, black: 0x16181c, leather: 0x26282c, fabric: 0x4f555e,
   paint: 0xb9bcb8, // D162: road paint (a worn white)
@@ -496,6 +496,11 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
   for (const z of level.zones) {
     const [x0, y0, x1, y1] = z.rect;
     const key = FLOORS[z.floor] ? z.floor : 'concrete', [file, tile] = FLOORS[key];
+    if (z.bridge) { // D173: a gangway drawn by its own model (lowered by the run — bridges below); under it what is there
+      for (const [ux0, uy0, ux1, uy1, f] of z.bridge.under || []) { const uk = FLOORS[f] ? f : 'concrete', [uf, ut] = FLOORS[uk]; putTex('floorArr', uf, `floor_${uk}`, floorRect(ux0, uy0, ux1, uy1, ut, 0)); }
+      continue;
+    }
+    if (z.noFloor) continue; // D173: a room inside another's floor (the plant's glass office)
     if (z.steps) { buildSteps(z, putTex, file, tile); continue; } // D148: a stair up to a platform
     putTex('floorArr', file, `floor_${key}`, floorRect(x0, y0, x1, y1, tile, z.elev || 0));
     if (z.elev > 0) { // D148: a raised platform — its sides down to the ground (the side style's texture)
@@ -538,19 +543,35 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
     for (const [a, b] of drawPieces(level, w, h)) {
       const len = b - a;
       if (w.style === 'glass') {
-        const glass = new THREE.BoxGeometry(horiz ? len : 3, H - 8, horiz ? 3 : len);
-        glass.translate(horiz ? (a + b) / 2 : w.x0, (H - 8) / 2 + 4, horiz ? w.y0 : (a + b) / 2);
-        put('glass', glass.toNonIndexed());
-        for (const [yy, hh] of [[0, 4], [H - 4, 4]]) {
-          const rail = new THREE.BoxGeometry(horiz ? len : 6, hh, horiz ? 6 : len);
-          rail.translate(horiz ? (a + b) / 2 : w.x0, yy + hh / 2, horiz ? w.y0 : (a + b) / 2);
-          put('metalDark', rail.toNonIndexed());
+        // D173 (user: the glass room "bad — remove it or make it properly": its black rails and posts read as black
+        // furniture from above): a light aluminium frame — a thin head and sill rail, slim mullions — and the glass
+        // between them; `sill` (units) — a solid panel up to that height under the glass (a booth's / an office's
+        // half wall, its `sillStyle` texture)
+        const mid = (a + b) / 2, cx = horiz ? mid : w.x0, cz = horiz ? w.y0 : mid, sill = w.sill || 0;
+        if (sill > 0) {
+          const st = WALLS[w.sillStyle] ? w.sillStyle : 'int', [, tile] = WALLS[st];
+          const g = new THREE.BoxGeometry(horiz ? len : 8, sill, horiz ? 8 : len), uv = g.attributes.uv;
+          const sx = horiz ? len : 8, sz = horiz ? 8 : len, dims = [[sz, sill], [sz, sill], [sx, sz], [sx, sz], [sx, sill], [sx, sill]];
+          for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * dims[f][0] / tile, uv.getY(i) * dims[f][1] / tile); }
+          g.translate(cx, sill / 2, cz);
+          putTex('wallArr', WALLS[st][0], `wall_${st}`, g.toNonIndexed());
         }
-        for (let s = a + 4; s <= b - 4; s += Math.max(40, len / Math.max(1, Math.round(len / 70)))) {
-          const post = new THREE.BoxGeometry(4, H, 6);
+        const g0 = sill > 0 ? sill : 3;
+        const glass = new THREE.BoxGeometry(horiz ? len : 1.6, H - 3 - g0, horiz ? 1.6 : len);
+        glass.translate(cx, g0 + (H - 3 - g0) / 2, cz);
+        put('glass', glass.toNonIndexed());
+        for (const [yy, hh, th] of [[sill > 0 ? sill : 0, 3, sill > 0 ? 9 : 4], [H - 3, 3, 4]]) {
+          const rail = new THREE.BoxGeometry(horiz ? len : th, hh, horiz ? th : len);
+          rail.translate(cx, yy + hh / 2, cz);
+          put('alu', rail.toNonIndexed());
+        }
+        const n = Math.max(1, Math.round(len / 90));
+        for (let i = 0; i <= n; i++) {
+          const s = a + 1.2 + (len - 2.4) * (i / n);
+          const post = new THREE.BoxGeometry(2.4, H, 3.2);
           if (!horiz) post.rotateY(Math.PI / 2);
           post.translate(horiz ? s : w.x0, H / 2, horiz ? w.y0 : s);
-          put('metalDark', post.toNonIndexed());
+          put('alu', post.toNonIndexed());
         }
         continue;
       }
@@ -642,11 +663,14 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
 
   }
   for (const d of level.doors) {
-    const hw = d.width / 2;
+    if (d.kind === 'bar') continue; // D173: a door with no leaf nor frame (the gangway's foot)
+    const hw = d.width / 2, gl = d.kind === 'glass';
     for (const s of [-1, 1]) {
       pb.place(d.axis === 'x' ? d.x + s * (hw + 1) : d.x, d.axis === 'x' ? d.y : d.y + s * (hw + 1), d.axis === 'x' ? 0 : 1);
-      pb.box('metalDark', 3, H - 4, T + 2, 0, 0, 0);
+      if (gl) pb.box('alu', 2.4, H, 4, 0, 0, 0); // D173: a glass door's jambs — the frame's aluminium, as slim as its mullions
+      else pb.box('metalDark', 3, H - 4, T + 2, 0, 0, 0);
     }
+    if (gl) { pb.place(d.x, d.y, d.axis === 'x' ? 0 : 1); pb.box('alu', d.width + 4.8, 3, 4, 0, H - 3, 0); continue; } // D173: its head — the walls' thin aluminium rail on over it
     if (d.kind === 'gate' || d.kind === 'glass') continue; // D92 (user): the yard gates have no header beam over the passage (a black plank); D172 (the audit: over the parking booth's glass door it read as a black table) — nor a glass door
     pb.place(d.x, d.y, d.axis === 'x' ? 0 : 1);
     pb.box('metalDark', d.width + 6, 6, T + 2, 0, H - 8, 0);
@@ -877,7 +901,7 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
   const leafGeo = new THREE.BoxGeometry(1, H - 8, 6);
   leafGeo.translate(0, (H - 8) / 2, 0);
   const kinds = {};
-  for (const d of level.doors) (kinds[d.kind] = kinds[d.kind] || []).push(d);
+  for (const d of level.doors) if (d.kind !== 'bar') (kinds[d.kind] = kinds[d.kind] || []).push(d);
   const doorViews = [];
   // D88: the training ground's gates — the user's mesh gate picture (both sides, alpha cut) as the sliding leaf
   const gateGeo = kinds.gate ? gateLeafGeometry(H) : null;
@@ -891,7 +915,7 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
     list.forEach((d, i) => doorViews.push({ def: d, im, i, shown: -1 }));
   }
   // lock lights on the locked doors (red → green)
-  const lockDoors = level.doors.filter((d) => d.lock && d.lock !== 'never');
+  const lockDoors = level.doors.filter((d) => d.lock && d.lock !== 'never' && d.kind !== 'bar');
   const lockMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(4, 5, 2), mats.lockLight, Math.max(1, lockDoors.length * 2));
   lockMesh.frustumCulled = false;
   lockMesh.setColorAt(0, new THREE.Color(1, 0, 0));
@@ -941,6 +965,8 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
     return key;
   };
   lockKey = placeLocks((id) => !!level.doors.find((d) => d.id === id).lock);
+  const bridges = level.zones.filter((z) => z.bridge && z.steps).map((z) => buildBridge(z, shadows));
+  for (const b of bridges) group.add(b.pivot);
 
   return {
     group,
@@ -950,6 +976,7 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
     /** Door leaves follow the run's door state (only changed doors are written). */
     update(run) {
       if (!run || !run.doors) return;
+      for (const b of bridges) b.update(run);
       for (const v of doorViews) {
         const st = run.doors.find((x) => x.def === v.def);
         if (!st) continue;
@@ -967,10 +994,85 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
       for (const mm of modelMeshes) { mm.material.dispose(); if (!mm.isInstancedMesh) mm.geometry.dispose(); }
       leafGeo.dispose();
       if (gateGeo) gateGeo.dispose();
+      for (const b of bridges) b.dispose();
       lockMesh.geometry.dispose();
       for (const c of [...group.children]) group.remove(c);
     },
   };
+}
+
+/**
+ * D173 (user: "the gangway already stands there, yet the task makes you wait for it"): a ship's gangway as its own model
+ * — a steel deck with tread cleats, its stringers, white handrails on posts — hinged at its top (the zone's high end) and
+ * swung up against the hull until the crew lowers it: the angle follows the run (its `task` objective's progress — the
+ * cover's 90 s; its `fact` given — down). Plain vertex colours, one mesh; render only (the walk: the zone, its lock).
+ */
+function buildBridge(z, shadows) {
+  const [x0, y0, x1, y1] = z.rect, s = z.steps, alongX = s.axis === 'x';
+  const hiAtStart = s.from > s.to, top = Math.max(s.from, s.to), drop = Math.abs(s.from - s.to);
+  const run0 = alongX ? x1 - x0 : y1 - y0, width = alongX ? y1 - y0 : x1 - x0, L = Math.hypot(run0, drop);
+  const slope = Math.atan2(drop, run0), RAISED = -1.22;
+  const parts = [];
+  const box = (w, h, d, x, y, zz, hex) => {
+    const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+    g.translate(x, y, zz);
+    const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    parts.push(g);
+  };
+  const W = width - 8; // (local: x across, the deck down along +z from the hinge)
+  box(W, 2.2, L, 0, -1.1, L / 2, 0x4c535b);                                     // the deck
+  for (let i = 1; i < 12; i++) box(W - 4, 0.9, 2, 0, 0.4, (L * i) / 12, 0x8b939c); // the treads' cleats
+  for (const sx of [-1, 1]) {
+    box(2.4, 6, L, (sx * W) / 2, -1, L / 2, 0x33383e);                          // the stringers
+    for (let i = 0; i <= 5; i++) box(1.4, 26, 1.4, (sx * W) / 2, 13, (L * i) / 5, 0xd9dde1); // the handrail posts
+    box(1.6, 1.6, L, (sx * W) / 2, 26, L / 2, 0xeef0f2);                          // the handrail
+    box(1, 1, L, (sx * W) / 2, 14, L / 2, 0xbfc4c9);                              // the mid rail
+  }
+  const geo = mergeColored(parts);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  mesh.castShadow = shadows; mesh.receiveShadow = shadows;
+  const pivot = new THREE.Group();
+  pivot.add(mesh);
+  // the hinge: the zone's high end, mid-width; the deck runs towards the low end
+  const hx = alongX ? (hiAtStart ? x0 : x1) : (x0 + x1) / 2, hz = alongX ? (y0 + y1) / 2 : hiAtStart ? y0 : y1;
+  pivot.position.set(hx, top, hz);
+  const yaw = alongX ? (hiAtStart ? -Math.PI / 2 : Math.PI / 2) : hiAtStart ? 0 : Math.PI;
+  pivot.rotation.order = 'YXZ';
+  pivot.rotation.y = yaw;
+  let shown = -1;
+  const place = (k) => { pivot.rotation.x = RAISED + (slope - RAISED) * (k * k * (3 - 2 * k)); };
+  place(0);
+  return {
+    pivot,
+    update(run) {
+      const B = z.bridge, o = run.objective;
+      let k = run.has && run.has[B.fact] === true ? 1 : 0;
+      if (!k && o && o.id === B.task && run.mode && o.duration > 0) k = Math.min(1, Math.max(0, (run.mode.defendTime || 0) / o.duration));
+      k = Math.round(k * 200) / 200;
+      if (k !== shown) { shown = k; place(k); }
+    },
+    dispose() { geo.dispose(); mesh.material.dispose(); },
+  };
+}
+
+/** Merges non-indexed geometries with position / normal / colour. */
+function mergeColored(list) {
+  let n = 0;
+  for (const g of list) n += g.attributes.position.count;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  let o = 0;
+  for (const g of list) {
+    const c = g.attributes.position.count;
+    pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); col.set(g.attributes.color.array, o * 3);
+    o += c; g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return out;
 }
 
 /** D88: a gate leaf 1 unit wide (scaled to the door's width like the box leaves), the mesh gate's front picture. */

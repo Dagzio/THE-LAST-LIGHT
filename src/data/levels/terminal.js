@@ -164,13 +164,15 @@ export const TERMINAL = {
     { id: 'lot_w', rect: [0, 1330, 300, 2474], floor: 'road', light: 'dark', wallLights: false }, // (outside the fence)
     { id: 'deck', rect: [1010, 90, 2540, 480], floor: 'deck_plate', light: 'dark', wallLights: false, elev: 40, side: 'bulwark' },
     { id: 'bridge', rect: [2540, 90, 2930, 480], floor: 'deck_plate', light: 'dark', wallLights: false, elev: 112, side: 'bulwark' },
-    { id: 'gangway', rect: [2196, 480, 2256, 600], floor: 'grating', light: 'dark', wallLights: false, steps: { axis: 'y', from: 40, to: 0, n: 5 } },
+    // (D173, user: "the gangway already stands, yet one waits for it"): drawn by its own model, raised against the hull and
+    // lowered as the crew works (the cover's progress) — render3d/OfficeScene.js `bridge`
+    { id: 'gangway', rect: [2196, 480, 2256, 600], floor: 'grating', light: 'dark', wallLights: false, steps: { axis: 'y', from: 40, to: 0, n: 5 }, bridge: { task: 'cover', fact: 'gangway', under: [[2196, 480, 2256, 507, 'water'], [2196, 507, 2256, 600, 'quay']] } },
     // --- the pier (round the watch platform and its steps)
     { id: 'pier_w', rect: [454, 507, 1440, 1330], floor: 'quay', light: 'dark', wallLights: false },
     { id: 'pier_n', rect: [1440, 600, 1580, 840], floor: 'quay', light: 'dark', wallLights: false },
     { id: 'pier_gw', rect: [1440, 507, 2196, 600], floor: 'quay', light: 'dark', wallLights: false },
     { id: 'pier_ge', rect: [2256, 507, 3213, 600], floor: 'quay', light: 'dark', wallLights: false },
-    { id: 'tower', rect: [1440, 840, 1580, 960], floor: 'grating', light: 'dark', wallLights: false, elev: 70, side: 'bulwark', zoom: 2.0, zoomTouch: 2.45, look: [700, 440, 248] }, // (D168: [x, y, height] — his body up on the crane's walkway, not the water under it; pulled back: he and the hero both on the screen)
+    { id: 'tower', rect: [1440, 840, 1580, 960], floor: 'grating', light: 'dark', wallLights: false, elev: 70, side: 'bulwark', zoom: 1.65, zoomTouch: 1.85, look: [700, 440, 248], lookK: 0.35, lookKTouch: 0.2 }, // (D173, user: the camera not so far out — everyone seen well: closer, framed a third of the way, the sniper rifle's lean shows the far end) // (D168: [x, y, height] — his body up on the crane's walkway, not the water under it; pulled back: he and the hero both on the screen)
     { id: 'tower_steps', rect: [1440, 960, 1580, 1080], floor: 'grating', light: 'dark', wallLights: false, steps: { axis: 'y', from: 70, to: 0, n: 6 } },
     { id: 'pier_s', rect: [1440, 1080, 1580, 1330], floor: 'quay', light: 'dark', wallLights: false },
     { id: 'pier_e', rect: [1580, 600, 3213, 1330], floor: 'quay', light: 'dark', wallLights: false },
@@ -189,7 +191,7 @@ export const TERMINAL = {
   walls: [
     // the quay's edges (the water) and the jetty's
     W(454, 507, 2196, 507, 'edge'), W(2256, 507, 3213, 507, 'edge'), W(454, 507, 454, 1330, 'edge'), W(3213, 507, 3213, 1330, 'edge'),
-    W(2196, 480, 2196, 600, 'rail'), W(2256, 480, 2256, 600, 'rail'), // the gangway's railings
+    W(2196, 480, 2196, 600, 'edge'), W(2256, 480, 2256, 600, 'edge'), // the gangway's sides (D173: its railings — its model's)
     W(2380, 1330, 2380, 1420, 'edge'), W(2380, 1500, 2380, 2060, 'edge'), W(2380, 1420, 2560, 1420, 'edge'), W(2380, 1500, 2560, 1500, 'edge'), W(2560, 1420, 2560, 1500, 'edge'),
     W(2420, 2060, 2540, 2060, 'edge'), W(2540, 2060, 2540, 2474, 'edge'),
     W(2540, 2474, 4900, 2474, 'rail'), // D162: the road along the water — its guardrail (on past the map's edge, as the road)
@@ -210,7 +212,7 @@ export const TERMINAL = {
   ],
 
   doors: [
-    { id: 'gangway_gate', x: 2226, y: 480, axis: 'x', width: 60, kind: 'gate', lock: 'gangway' }, // (lowered: open)
+    { id: 'gangway_gate', x: 2226, y: 600, axis: 'x', width: 60, kind: 'bar', lock: 'gangway' }, // (lowered: open; D173: at its foot, no leaf — the raised gangway is the bar; the mesh gate at its top read as stuck in the hull)
     { id: 'pier_gate', x: 1030, y: 1330, axis: 'x', width: 80, kind: 'gate', lock: 'pierGate', zones: ['pier_w', 'y2_0'] },
     { id: 'ctrl_door', x: 2110, y: 2132, axis: 'y', width: 64, kind: 'metal', zones: ['y5_2', 'office_ctrl'] },
     { id: 'ctrl_back', x: 2272, y: 2060, axis: 'x', width: 64, kind: 'metal', zones: ['quay_n', 'office_ctrl'] },

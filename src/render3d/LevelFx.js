@@ -8,7 +8,14 @@ import * as THREE from '../../lib/three.module.js';
 import { cpuCanvas } from './render-guard.js';
 import { propGeometry, viewTextureOf } from './propViews.js';
 
-const MAX_CONES = 24, MAX_LIGHTS = 8, MAX_LASERS = 4;
+const MAX_CONES = 24, MAX_LIGHTS = 8, MAX_LASERS = 5; // (D173: + the hero's)
+// D173: the police light bars — their height (units), the strobes' offset across the roof, a strobe's glow size, the
+// blue light's disc on the ground round the car
+const MAX_STROBES = 8;
+const FLASHERS = { mf_police_car: { h: 49, across: 11, size: 34, pool: 230 }, mf_police_van: { h: 75, across: 14, size: 38, pool: 260 } };
+// D173: fires — the flames' foot height, their size, the light's disc on the ground (units)
+const MAX_FIRES = 6, MAX_FLAMES = 18;
+const FIRES = { ee_brazier: { h: 30, size: 16, pool: 210 } };
 const P = new THREE.Vector3(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4();
 const UP = new THREE.Vector3(0, 1, 0), DIR = new THREE.Vector3(), C = new THREE.Color();
 const CONE = { len: 230, width: 150, y: 0.9 };   // the torch's wedge on the floor (units)
@@ -74,6 +81,104 @@ export class LevelFx {
     }, 64);
     this.glints = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: star, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }), MAX_LASERS));
     this.glints.renderOrder = 16;
+    // D173 (user: a laser pointer on the sniper rifle): the hero's beam (one of the lasers) and its red dot where it ends
+    const dot = texture((g, n) => {
+      const c = n / 2, gr = g.createRadialGradient(c, c, 0, c, c, c);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,90,70,0.95)'); gr.addColorStop(0.5, 'rgba(255,40,30,0.32)'); gr.addColorStop(1, 'rgba(255,40,30,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, n, n);
+    }, 64);
+    this.dot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: dot, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+    this.dot.renderOrder = 16; this.dot.visible = false; this.dot.frustumCulled = false;
+    scene.add(this.dot);
+    /** set by the renderer each frame: { on, x0, y0, h0, x1, y1, h1 } (world units; h — up) */
+    this.heroLaser = null;
+    // D173 (user: the police cars' flashers): the light bars' strobes (camera-facing glows) and their blue light on the
+    // ground round each car (flat discs) — coloured per instance
+    const soft = texture((g, n) => {
+      const c = n / 2, gr = g.createRadialGradient(c, c, 0, c, c, c);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.12, 'rgba(255,255,255,0.85)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.28)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, n, n);
+    }, 64);
+    this.strobes = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: soft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), MAX_STROBES));
+    this.strobes.renderOrder = 15;
+    this.strobes.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_STROBES * 3).fill(1), 3);
+    this.strobePools = add(new THREE.InstancedMesh(dg, new THREE.MeshBasicMaterial({ map: disc, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }), MAX_STROBES));
+    this.strobePools.renderOrder = 2;
+    this.strobePools.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_STROBES * 3).fill(1), 3);
+    // D173 (user: "add fire and a light to match" — the braziers glowed only in their picture): tongues of flame over
+    // each fire (camera-facing, flickering) and its warm flickering light on the ground round it
+    const flame = texture((g, n) => {
+      const c = n / 2;
+      g.filter = 'blur(2px)';
+      g.beginPath(); g.moveTo(c, 4); g.bezierCurveTo(c + n * 0.28, n * 0.42, c + n * 0.36, n * 0.8, c, n - 6); g.bezierCurveTo(c - n * 0.36, n * 0.8, c - n * 0.28, n * 0.42, c, 4); g.closePath();
+      const gr = g.createLinearGradient(0, n, 0, 0);
+      gr.addColorStop(0, 'rgba(255,250,215,1)'); gr.addColorStop(0.3, 'rgba(255,190,70,0.95)'); gr.addColorStop(0.65, 'rgba(255,95,25,0.7)'); gr.addColorStop(1, 'rgba(200,40,10,0)');
+      g.fillStyle = gr; g.fill();
+    }, 64);
+    const fg = new THREE.PlaneGeometry(1, 1); fg.translate(0, 0.5, 0); // (its foot at the fire)
+    this.flames = add(new THREE.InstancedMesh(fg, new THREE.MeshBasicMaterial({ map: flame, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), MAX_FLAMES));
+    this.flames.renderOrder = 14;
+    this.firePools = add(new THREE.InstancedMesh(dg, new THREE.MeshBasicMaterial({ map: disc, color: 0xff8a3a, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending }), MAX_FIRES));
+    this.firePools.renderOrder = 2;
+  }
+
+  /** D173: the fires' flames and their light (game clock: a pause holds them). */
+  _fires(run, time, faceCam, onScreen) {
+    let n = 0, pools = 0;
+    const props = run.level && run.level.props;
+    if (props) {
+      for (const p of props) {
+        const F = FIRES[p.type];
+        if (!F || pools >= MAX_FIRES || n + 3 > MAX_FLAMES || !onScreen(p.x, p.y)) continue;
+        const ph = (p.x * 0.37 + p.y * 0.71) % 6.28;
+        for (let i = 0; i < 3; i++) {
+          const t = time * (7 + i * 2.3) + ph + i * 2.1;
+          const k = 0.75 + 0.18 * Math.sin(t) + 0.1 * Math.sin(t * 2.7 + 1.3);
+          const ox = [0, -4, 4][i] + Math.sin(t * 0.8) * 1.5, oz = [0, 2, -2][i];
+          P.set(p.x + ox, (p.elev || 0) + F.h - 2, p.y + oz);
+          S.set(F.size * (i ? 0.62 : 0.85) * (0.9 + 0.15 * Math.sin(t * 1.3)), F.size * (i ? 1.15 : 1.6) * k, 1);
+          M.compose(P, faceCam, S); this.flames.setMatrixAt(n++, M);
+        }
+        const fl = 0.86 + 0.09 * Math.sin(time * 9 + ph) + 0.05 * Math.sin(time * 23 + ph * 2);
+        P.set(p.x, 0.8 + (p.elev || 0), p.y); Q.identity(); S.set(F.pool * fl, 1, F.pool * fl);
+        M.compose(P, Q, S); this.firePools.setMatrixAt(pools++, M);
+      }
+    }
+    this.flames.count = n; this.firePools.count = pools;
+    if (n) this.flames.instanceMatrix.needsUpdate = true;
+    if (pools) this.firePools.instanceMatrix.needsUpdate = true;
+  }
+
+  /**
+   * D173: the police cars' light bars — two blue strobes across the roof, each a double flash in turn (0.8 s), and their
+   * light on the wet street round the car; only while the car is shown (its `when` fact). Game clock: a pause holds them.
+   */
+  _strobes(run, time, faceCam, onScreen) {
+    let n = 0, pools = 0;
+    const props = run.level && run.level.props;
+    if (props && run.has) {
+      for (const p of props) {
+        const F = FLASHERS[p.type];
+        if (!F || (p.when && run.has[p.when] !== true) || n + 2 > MAX_STROBES || !onScreen(p.x, p.y)) continue;
+        const along = ((p.rot | 0) & 1) === 1, ax = along ? 0 : 1, ay = along ? 1 : 0; // (the bar runs across the car)
+        const t = (time + (p.x % 7) * 0.11) % 0.8, pulse = (c) => Math.exp(-(((t - c) / 0.035) ** 2));
+        const kl = Math.max(pulse(0.05), pulse(0.2)), kr = Math.max(pulse(0.45), pulse(0.6));
+        let glow = 0;
+        for (const [s, k] of [[-1, kl], [1, kr]]) {
+          const x = p.x + ax * s * F.across + (along ? 0 : 0), y = p.y + ay * s * F.across;
+          P.set(x, (p.elev || 0) + F.h, y);
+          S.setScalar(F.size * (0.45 + 1.25 * k)); M.compose(P, faceCam, S); this.strobes.setMatrixAt(n, M);
+          C.setRGB(0.18 + 0.35 * k, 0.38 + 0.45 * k, 1).multiplyScalar(0.3 + 1.3 * k); this.strobes.setColorAt(n, C); n++;
+          glow = Math.max(glow, k);
+        }
+        P.set(p.x, 0.9 + (p.elev || 0), p.y); Q.identity(); S.set(F.pool, 1, F.pool);
+        M.compose(P, Q, S); this.strobePools.setMatrixAt(pools, M);
+        C.setRGB(0.15, 0.32, 1).multiplyScalar(0.25 + 0.85 * glow); this.strobePools.setColorAt(pools, C); pools++;
+      }
+    }
+    this.strobes.count = n; this.strobePools.count = pools;
+    if (n) { this.strobes.instanceMatrix.needsUpdate = true; this.strobes.instanceColor.needsUpdate = true; }
+    if (pools) { this.strobePools.instanceMatrix.needsUpdate = true; this.strobePools.instanceColor.needsUpdate = true; }
   }
 
   /**
@@ -118,6 +223,18 @@ export class LevelFx {
         }
       }
     }
+    const HL = this.heroLaser;
+    this.dot.visible = false;
+    if (HL && HL.on && lasers < MAX_LASERS) { // D173: the hero's sniper laser
+      P.set(HL.x0, HL.h0, HL.y0); DIR.set(HL.x1 - HL.x0, HL.h1 - HL.h0, HL.y1 - HL.y0);
+      const len = DIR.length();
+      if (len > 2) {
+        DIR.normalize(); Q.setFromUnitVectors(X_AXIS, DIR); S.set(len, 0.9, 0.9);
+        M.compose(P, Q, S); this.lasers.setMatrixAt(lasers++, M);
+        this.dot.position.set(HL.x1, HL.h1, HL.y1); this.dot.quaternion.copy(faceCam);
+        this.dot.scale.setScalar(10 + 2 * Math.sin(time * 9)); this.dot.visible = true;
+      }
+    }
     const L = run.mode && run.mode.searchlights;
     let heli = false;
     if (L) {
@@ -139,6 +256,9 @@ export class LevelFx {
       }
     }
     if (!heli && this.heli) this.heli.group.visible = false;
+    if (!heli) this.heliGun = null;
+    this._strobes(run, time, faceCam, onScreen); // D173
+    this._fires(run, time, faceCam, onScreen);   // D173
     this.cones.count = cones; this.lasers.count = lasers; this.glints.count = glints;
     this.discs.count = this.beams.count = lights;
     for (const im of [this.cones, this.lasers, this.glints, this.discs, this.beams]) im.instanceMatrix.needsUpdate = true;
@@ -183,12 +303,18 @@ export class LevelFx {
     H.group.rotation.set(0.06, yaw, Math.sin(time * 0.9) * 0.03, 'YXZ'); // (the nose a little down, a slight sway)
     H.spin.rotation.y = (time * HELI.rotorSpin) % (Math.PI * 2);
     H.group.visible = true;
+    // D173: its gun — under the nose (the rounds drawn flying out of it: Renderer3D tracers)
+    this.heliGun = [H.nose[0], y - HELI.lamp - 6, H.nose[1]];
     return [H.nose[0], y - HELI.lamp, H.nose[1]];
   }
 
   hide() {
     this.cones.count = this.lasers.count = this.glints.count = this.discs.count = this.beams.count = 0;
     if (this.heli) this.heli.group.visible = false;
+    this.heliGun = null;
+    this.dot.visible = false;
+    this.strobes.count = this.strobePools.count = 0;
+    this.flames.count = this.firePools.count = 0;
   }
 }
 

@@ -55,8 +55,15 @@ import { SeededRandom } from '../core/SeededRandom.js';
 import { Searchlights } from './Searchlights.js';
 import { SnowTracks } from './SnowTracks.js';
 import { openAirMap, openAirDistance } from '../core/openAir.js';
+import { BLOCK } from './Collision.js';
 
 const inRect = (r, x, y) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
+
+/** D173: the photo's spot the point stands in (its `spots` rects, else its `zone`) → the spot / the rect, or null. */
+export function photoSpotAt(o, x, y) {
+  if (o.spots) return o.spots.find((sp) => inRect(sp.rect, x, y)) || null;
+  return o.zone && inRect(o.zone, x, y) ? o.zone : null;
+}
 
 export class MissionTasks {
   /** @param {import('../core/MissionRun.js').MissionRun} run */
@@ -302,10 +309,13 @@ export class MissionTasks {
     return P;
   }
 
-  /** D165: the photo's interaction — in its zone (the hero's own spot: "E · PHOTO"), or null. */
+  /**
+   * D165: the photo's interaction — in its zone (the hero's own spot: "E · PHOTO"), or null. D173 (the audit: shot from
+   * 47 m across the whole hall): `spots` — the places it is taken from (rects; the first the marker's), else `zone`.
+   */
   _photoTarget(o) {
     const p = this.run.player;
-    if (!inRect(o.zone, p.x, p.y)) { this.photo = null; return null; }
+    if (!photoSpotAt(o, p.x, p.y)) { this.photo = null; return null; }
     const P = this._photoPk || (this._photoPk = { def: { id: 'photo', kind: 'photo', x: 0, y: 0, label: 'hud.photo' }, taken: false, openedAt: -1 });
     P.def.x = p.x; P.def.y = p.y; P.o = o;
     return P;
@@ -319,24 +329,40 @@ export class MissionTasks {
     return null;
   }
 
-  /** D165: the photo can be taken now — every target on the screen, nobody suspicious (nor fighting). */
-  photoReady(o) {
-    const run = this.run, inView = run.ai.inView;
-    for (const t of o.targets || []) { const q = this._targetPoint(t); if (!q || (inView && !inView(q.x, q.y))) return false; }
-    for (const e of run.enemies) if (e.alive && !e.harmless && (e.ai.mode === 'combat' || (e.ai.suspicion || 0) > TASKS.photo.maxSuspicion)) return false;
-    return true;
+  /**
+   * D165: the photo can be taken now — every target on the screen, nobody suspicious (nor fighting). D173 (the audit):
+   * → null when it can, else why not (a HUD text key): 'hud.photoSeen' — a guard near (`o.watch` units) is suspicious
+   * or fighting (the old check looked at the whole level: a yard guard 50 m away spoiled the shot); 'hud.photoFrame' — a
+   * target off the screen; 'hud.photoFar' — further than `o.maxDist`; 'hud.photoBlocked' — no line of sight to it;
+   * 'hud.photoWait' — a man to be shot at his work is walking (`atWork`: the hold waits, it does not start over).
+   */
+  photoBlock(o) {
+    const run = this.run, inView = run.ai.inView, p = run.player, W = o.watch || Infinity;
+    for (const e of run.enemies) if (e.alive && !e.harmless && Math.hypot(e.x - p.x, e.y - p.y) < W && (e.ai.mode === 'combat' || (e.ai.suspicion || 0) > TASKS.photo.maxSuspicion)) return 'hud.photoSeen';
+    for (const t of o.targets || []) {
+      const q = this._targetPoint(t);
+      if (!q || (inView && !inView(q.x, q.y))) return 'hud.photoFrame';
+      if (o.maxDist && Math.hypot(q.x - p.x, q.y - p.y) > o.maxDist) return 'hud.photoFar';
+      if (o.maxDist && !run.levelWorld.world.clear(p.x, p.y, q.x, q.y, null, BLOCK.SIGHT)) return 'hud.photoBlocked';
+      if (t.atWork && q.ai && !(q.ai.mode === 'patrol' && run.lastTime < q.ai.waitUntil)) return 'hud.photoWait';
+    }
+    return null;
   }
 
-  /** D165: holding E for the photo — moved, hit or the shot spoiled: it starts over. */
+  photoReady(o) { return this.photoBlock(o) === null; }
+
+  /** D165: holding E for the photo — moved, hit or the shot spoiled: it starts over (D173: a man not at his work yet — it waits). */
   _photoHold(pk, input, dt, time) {
     const run = this.run, p = run.player, o = pk.o;
     if (!input.isDown('interact')) { this.photo = null; this.searching = null; return; }
     input.consumePressed('interact');
-    if (!this.photo || this.photo.pk !== pk) this.photo = { pk, t0: time, progress: 0, blocked: false };
+    if (!this.photo || this.photo.pk !== pk) this.photo = { pk, t0: time, progress: 0, blocked: false, reason: null };
     const s = this.photo;
     this.searching = s; // (the HUD's per cent)
-    const ready = this.photoReady(o);
-    if (!ready || Math.hypot(p.vx, p.vy) > TASKS.search.stillBelow || p.lastHitAt > s.t0) { s.t0 = time; s.progress = 0; s.blocked = !ready; return; }
+    const why = this.photoBlock(o);
+    s.reason = why;
+    if (why === 'hud.photoWait' && Math.hypot(p.vx, p.vy) <= TASKS.search.stillBelow && !(p.lastHitAt > s.t0)) { s.blocked = true; return; }
+    if (why || Math.hypot(p.vx, p.vy) > TASKS.search.stillBelow || p.lastHitAt > s.t0) { s.t0 = time; s.progress = 0; s.blocked = !!why; return; }
     s.blocked = false;
     s.progress = Math.min(1, s.progress + dt / (o.hold || TASKS.photo.hold));
     if (s.progress < 1) return;
@@ -599,7 +625,7 @@ export class MissionTasks {
     };
     if (o.type === 'inspect') { const r = nearest(this._spots(o).filter((pk) => !pk.taken), (pk) => [pk.def.x, pk.def.y]); if (r) return r; }
     if (o.type === 'plant' || (o.type === 'breach' && !Number.isFinite(this.fuseAt))) { const r = nearest(this._plants(o).filter((pk) => !pk.planted), (pk) => [pk.def.x, pk.def.y]); if (r) return r; } // D165
-    if (o.type === 'photo' && inRect(o.zone, p.x, p.y)) return null; // D165: in its zone — no marker
+    if (o.type === 'photo' && photoSpotAt(o, p.x, p.y)) return null; // D165: in its zone — no marker (D173: or a spot)
     if (o.type === 'clear') {
       const via = o.via && run.pickups.find((pk) => pk.def.id === o.via);
       if (via && !via.taken && via.openedAt < 0) { out.x = via.def.x; out.y = via.def.y; return out; }
