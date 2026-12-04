@@ -186,7 +186,7 @@ export function startGame(boot) {
   new DialogueView(game); // D88 (before game.start: its keys come before the game's input)
   new LoadingView(game); // D93: the level's loading screen
   new TouchControls(game);
-new ScopeView(game); // D174: the sniper rifle's first-person scope
+new ScopeView(game); // D174 / D175: the sniper rifle's scope — a magnifier ×2.5 over the aim
   preloadIcons();
   wireCombatSounds(game.events, game);
   const weaponAudio = new WeaponAudio(game.events);

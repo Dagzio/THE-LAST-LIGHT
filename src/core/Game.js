@@ -299,7 +299,7 @@ export class Game {
     // D168 (user: the crane sniper could not be hit — up 228, his ground point at the gun's height lies far off his drawn
     // body on the screen): the cursor on a man up high aims at him (`elev`: the shot climbs to him); grenades (h 0) do not
     this.input.pointerMapper = (cx, cy, out, h = 0) => {
-      if (h > 0 && this.scope && this.scope.on) return this.scope.aimPoint(out); // D174: the scope's cross
+      if (this.scope && this.scope.on) { cx = this.scope.cx; cy = this.scope.cy; } // D175: the scope's lens centre (its sway, its recoil)
       this.renderer3d.screenToGround(cx, cy, out, h);
       out.elev = 0;
       const e = h > 0 && this.run ? this.renderer3d.highTargetAt(this.run, cx, cy) : null;
