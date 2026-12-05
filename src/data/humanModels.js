@@ -34,6 +34,12 @@ export const HUMAN_MODELS = {
   enforcer: { file: `${DIR}europe_enforcer.glb`, height: 59, lazy: true },
   corvin: { file: `${DIR}europe_corvin.glb`, height: 55, lazy: true },
   mirek: { file: `${DIR}europe_mirek.glb`, height: 54, lazy: true },
+  // D176: Istanbul (the user's NEW/enemies/istanbul-*.glb — Tripo's Mixamo rig, textures 4096 → 1024): the courier's
+  // man and his rifleman (level 6); the station's agent and its tactical agent (level 7)
+  courierMan: { file: `${DIR}istanbul_courier_man.glb`, height: 56, lazy: true },
+  rifleman: { file: `${DIR}istanbul_rifleman.glb`, height: 56, lazy: true },
+  stationAgent: { file: `${DIR}istanbul_station_agent.glb`, height: 56, lazy: true },
+  tacticalAgent: { file: `${DIR}istanbul_tactical_agent.glb`, height: 56, lazy: true },
 };
 
 /** Enemy model of a level (level.enemyModel) — the key of HUMAN_MODELS; the office keeps the default enemy. */

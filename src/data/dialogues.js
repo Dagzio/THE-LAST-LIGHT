@@ -12,11 +12,14 @@ export const SPEAKERS = {
   dispatcher: { nameKey: 'dlg.name.dispatcher', portrait: 'assets/ui/dialogue/dispatcher.webp', side: 'left' },
   // D170: Corvin (the user's NEW/dialogue/Corvin.png)
   corvin: { nameKey: 'dlg.name.corvin', portrait: 'assets/ui/dialogue/corvin.webp', side: 'left' },
+  // D177: Elliot on the trophy phone — TODO his own portrait (the user's); now a caller's silhouette
+  elliot: { nameKey: 'dlg.name.elliot', portrait: 'assets/ui/dialogue/elliot_phone.webp', side: 'left' },
 };
 
 const H = (key) => ['handler', key], K = (key) => ['hero', key];
 const V = (key) => ['vance', key], D = (key) => ['dispatcher', key]; // D148
 const C = (key) => ['corvin', key]; // D170
+const E = (key) => ['elliot', key]; // D177
 
 /** id → lines [speaker, locale key]. */
 export const DIALOGUES = {
@@ -66,6 +69,20 @@ export const DIALOGUES = {
   'man.token': [K('dlg.mk.1'), H('dlg.mk.2'), H('dlg.mk.3')],                // the lights back: the token (the key moment)
   'man.garage': [K('dlg.mg.1'), H('dlg.mg.2')],                              // the phone and the ledger found
   'man.out': [H('dlg.mo.1'), K('dlg.mo.2')],                                 // out through the driveway's gate
+  // ---- D176: Istanbul level 6 — the Grand Bazaar and the cistern (after the call Lyra is off the line: Kane alone)
+  'bz.start': [H('dlg.bz.1'), K('dlg.bz.2'), H('dlg.bz.3')],               // at the gate: Sokol ahead
+  'bz.down': [H('dlg.bz.4')],                                               // he went down the stairs
+  'bz.dark': [K('dlg.bz.5'), H('dlg.bz.6')],                                // the cistern: the water
+  'bz.token': [K('dlg.bz.7'), K('dlg.bz.8')],                               // [СЦЕНА] his body, the token
+  'bz.phone': [K('dlg.bz.9')],                                              // his phone: a department line
+  'bz.call': [K('dlg.bz.10'), H('dlg.bz.11'), K('dlg.bz.12')],              // [ЗВОНОК] Kane cuts Lyra off
+  'bz.ambush': [K('dlg.bz.13')],                                            // [ЗАСАДА] torches in the dark
+  // ---- D177: Istanbul level 8 — the Bosphorus chase (Lyra back: she drives)
+  'ch.start': [H('dlg.ch.1'), K('dlg.ch.2')],                               // out of the station's gate
+  'ch.shore': [H('dlg.ch.3')],                                              // the waterfront: the SUVs
+  'ch.elliot': [E('dlg.ch.4'), H('dlg.ch.5'), E('dlg.ch.6'), K('dlg.ch.7')], // the bridge: Elliot on Sokol's phone
+  'ch.ferry': [H('dlg.ch.8')],                                              // the pier: the ferry leaving
+  'ch.jump': [K('dlg.ch.9'), H('dlg.ch.10')],                               // the jump onto the ferry
   // ---- office · stealth
   'stealth.start': [H('dlg.ss.1'), K('dlg.ss.2'), H('dlg.ss.3'), H('dlg.ss.4'), K('dlg.ss.5')],
   'stealth.keycard': [K('dlg.sk.1'), H('dlg.sk.2')],
@@ -113,6 +130,8 @@ export const LEVEL_DIALOGUES = {
   terminal: { mission: { start: 'term.start', gangway: 'term.board' } },
   factory: { mission: { start: 'fac.start' } }, // D169
   mansion: { mission: { start: 'man.start' } }, // D170
+  bazaar: { mission: { start: 'bz.start' } }, // D176
+  chase: { mission: { start: 'ch.start' } }, // D177
 };
 
 /** Letters per second of the typed text (fast — the user asked for a quick typewriter). */

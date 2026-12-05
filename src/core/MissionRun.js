@@ -755,8 +755,10 @@ export class MissionRun {
     p.prevX = p.x; p.prevY = p.y;
     for (let i = 0; i < this.enemies.length; i++) { const e = this.enemies[i]; e.prevX = e.x; e.prevY = e.y; }
     if (this.transit) input = this._transitInput(); // D150: through a stairs door — he walks on his own
+    if (this.chase) input = this.chase.input(input); // D177: in the car — no walking, no roll (aim, fire, throw)
     if (this.mode && this.mode.preUpdate) this.mode.preUpdate(input, dt, time); // D85: stance, takedown, copy (stealth)
     this.controller.update(p, input, dt, time);
+    if (this.chase) this.chase.step(dt, time); // D177: the car carries him along its road
     this._transitStep(time); // D150
     if (this.follow) this._followUpdate(time); // D152
     p.regenerate(dt, time); // D128: the wounds heal once he takes no damage for a while (no medkits)
@@ -798,7 +800,7 @@ export class MissionRun {
     this.grenades.update(this.enemies, time, p); // (D161: his own blast hurts him too)
     this._updatePickups(time);
     this._updateObjectives();
-    if (!p.alive) this._setDefeat('player');
+    if (!p.alive) this._setDefeat(this.chase ? 'carWrecked' : 'player'); // (D177: the chase — the car wrecked)
 
     for (let i = this.enemies.length - 1; i >= 0; i--) { // bodies vanish after a long while (never during a fight)
       const e = this.enemies[i];

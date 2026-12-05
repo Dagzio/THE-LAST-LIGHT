@@ -62,6 +62,11 @@ export class Human {
     // and stays there until it has been quiet `calm` s, then back to his work; after the fact `after.fact` — at his post
     this.civilian = spawn.civilian || null;
     this.workStops = !!spawn.workStops;
+    // D176 (Istanbul, level 6): a torch on his gun though his type has none (the cistern's ambush in the dark); the
+    // courier's way through the bazaar (`tail`: { route: [[x, y, wait, look]…] } — MissionTasks 'tail', HumanAISystem)
+    this.torch = !!spawn.torch;
+    this.tail = spawn.tail || null;
+    this.tailGo = false;
     if (spawn.carries) this.carries = spawn.carries;
     if (spawn.damageMult > 0) weapon = { ...weapon, damage: weapon.damage * spawn.damageMult };
     this.gun = {

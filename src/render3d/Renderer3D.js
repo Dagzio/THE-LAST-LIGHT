@@ -26,6 +26,7 @@ import { BLOCK } from '../systems/Collision.js';
 import { PROP_MODELS } from '../data/propModels.js';
 import { PROP_TYPES } from '../data/props.js';
 import { VIEW_ATLASES, propViewTexture } from './propViews.js';
+import { ChaseVehicles } from './ChaseVehicles.js';
 
 // D93 (user: the level showed black with the dialogue on top): the textures still downloading (every TextureLoader goes
 // through the default manager) — the level counts as loaded only once none is pending
@@ -343,6 +344,14 @@ export class Renderer3D {
     st.setLocked(false); st.setTest(false);
     R.setScissorTest(false); R.setViewport(0, 0, W, H);
     R.autoClear = ac;
+  }
+
+  /** D88 / D176: the level's (its floor's) light — the fill, the key, the exposure, the colours, the background. */
+  _applyLight(Lt) {
+    this.hemi.intensity = Lt.hemi; this.sun.intensity = Lt.key; this.renderer.toneMappingExposure = Lt.exposure;
+    this.levelExposure = Lt.exposure; // D165: the blackout scene dims it (the HUD stays lit)
+    this.hemi.color.set(Lt.sky ?? 0xc9d6ec); this.hemi.groundColor.set(Lt.ground ?? 0x2b2722); this.sun.color.set(Lt.sun ?? 0xffe6c8);
+    this.scene.background.set(Lt.background ?? 0x07090d);
   }
 
   /** A character template from a model file's bytes (its body texture arrives after: the promise). */
@@ -975,15 +984,16 @@ export class Renderer3D {
     const pr = QUALITY_PRESETS[this.quality];
     // D88: a level may bring its own light (the training ground is outdoors by day); else the night office
     const Lt = { ...LIGHTING, ...(level.lighting || {}) };
-    this.hemi.intensity = Lt.hemi; this.sun.intensity = Lt.key; this.renderer.toneMappingExposure = Lt.exposure;
-    this.levelExposure = Lt.exposure; // D165: the blackout scene dims it (the HUD stays lit)
-    this.hemi.color.set(Lt.sky ?? 0xc9d6ec); this.hemi.groundColor.set(Lt.ground ?? 0x2b2722); this.sun.color.set(Lt.sun ?? 0xffe6c8);
-    this.scene.background.set(Lt.background ?? 0x07090d);
+    this._applyLight(Lt);
+    // D176: a level of floors may light each its own way (the bazaar at sunset, the dark cistern under it): its
+    // `areaLighting` over the level's light — set when the hero's floor changes (the stairs' fade hides the switch)
+    this.baseLight = Lt; this.areaLight = level.areaLighting || null; this._litArea = undefined;
     this.office = buildOfficeScene(level, { aniso: pr.aniso, shadows: true });
     this.zoneById = new Map(level.zones.map((z) => [z.id, z])); // D148: raised platforms, the camera's zoom by zone
     this.zoom = 1; this.rig.setZoom(1); this._heroAt = null;
     this.scene.add(this.office.group);
     this._buildPickups(level);
+    if (level.chase) this.chaseVis = new ChaseVehicles(this.scene, level.chase); // D177: the chase's cars and bikes
     // D85: the stealth run's view cones / suspicion bars / noise rings
     if (level.modeId === 'stealth' || level.modeId === 'tutorial') this.stealthOverlay = new StealthOverlay(this.scene, FACE_CAM, this.quality === 'low' ? 12 : 24); // D88: the tutorial's stealth yard
     else if (level.modeId === 'mission') this.stealthOverlay = new StealthOverlay(this.scene, FACE_CAM, this.quality === 'low' ? 12 : 20, true); // D161: a story level's sectors, meters, radio calls
@@ -1020,6 +1030,7 @@ export class Renderer3D {
     if (this.fx) this.fx.hide();
     if (this.rain) this.rain.dispose(); // D151
     if (this.stealthOverlay) { this.stealthOverlay.dispose(); this.stealthOverlay = null; }
+    if (this.chaseVis) { this.chaseVis.dispose(); this.chaseVis = null; } // D177
     if (this.office) { this.scene.remove(this.office.group); this.office.dispose(); this.office = null; }
     if (this.pickupGroup) {
       this.scene.remove(this.pickupGroup);
@@ -1244,6 +1255,7 @@ export class Renderer3D {
       this.snipeX = (this.snipeX || 0) + (sx - (this.snipeX || 0)) * k; this.snipeY = (this.snipeY || 0) + (sy - (this.snipeY || 0)) * k;
     }
     fx += this.snipeX || 0; fy += this.snipeY || 0;
+    if (run.chase) { const L = Math.min(300, run.chase.speed * 0.75); fx += Math.cos(run.chase.heading) * L; fy += Math.sin(run.chase.heading) * L; } // D177: ahead of the car
     // D107 (user, the phone): the camera leads ahead of the moving hero (~18 % of the view towards where he walks, eased),
     // centred on him again when he stands; a level zone may frame higher on a phone (the top hint covered the targets)
     if (!paused && run.autoFire) {
@@ -1256,7 +1268,8 @@ export class Renderer3D {
     // D148: a zone may pull the camera back (the watch platform: the crane and the quay on the screen) — eased
     if (!paused) {
       const zz = this._camZone(run, p) || {};
-      const want = (TOUCH && zz.zoomTouch) || zz.zoom || 1; // (D149: a phone sees less — its own zoom)
+      let want = (TOUCH && zz.zoomTouch) || zz.zoom || 1; // (D149: a phone sees less — its own zoom)
+      if (run.chase) want = (TOUCH ? 1.5 : 1.35) + Math.min(0.45, run.chase.speed / 1000); // D177: the faster, the further out
       this.zoom += (want - this.zoom) * Math.min(1, frameDt * 2.2);
       if (Math.abs(this.zoom - this.rig.zoom) > 0.002) { this.rig.setZoom(this.zoom); this._fitShadow(); }
     }
@@ -1384,7 +1397,7 @@ export class Renderer3D {
     const hk = Math.min(1, (this.frameDt || 0) * 12);
     this.hugX = (this.hugX || 0) + ((hugOn ? -p.cover.nx * hug : 0) - (this.hugX || 0)) * hk;
     this.hugY = (this.hugY || 0) + ((hugOn ? -p.cover.ny * hug : 0) - (this.hugY || 0)) * hk;
-    h.group.position.set(hx + this.hugX, this._elevAt(run, hx, hy), hy + this.hugY); // (D148: up on a platform / a stair)
+    h.group.position.set(hx + this.hugX, this._elevAt(run, hx, hy) + (run.chase ? TASKS.chase.ride : 0), hy + this.hugY); // (D148: up on a platform / a stair; D177: in the car's sunroof)
     h.group.rotation.y = -(this.bodyYaw - h.aimYaw);
     h.settleLegs(); // D124: the legs turn on the spot in steps (after the model is placed)
     if (h.xray) h.xray.visible = p.alive && !(this.map && this.map.noXray); // D86; D90: off where the level says so
@@ -1493,8 +1506,10 @@ export class Renderer3D {
 
     // D148: the cleaners' torches, the searchlights, the crane sniper's laser
     const fxAt = this._fxAt || (this._fxAt = { x: 0, y: 0 });
+    if (this.chaseVis) this.chaseVis.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, { x: hx, y: hy }, FACE_CAM); // D177
     this.fx.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, (x, y) => this._onScreen(x, y, 120), (x, y) => this._elevAt(run, x, y), FACE_CAM, { x: hx, y: hy }, this.rig, this.camera); // (D151: the helicopter in the view's corner)
     if (this.rain) this.rain.sync(time, this.rig.x, this.rig.y, this.camera.projectionMatrix.elements[5] * this.renderer.domElement.height * 0.5); // D151 (D165: the flakes' px scale)
+    if (this.areaLight) { const ar = this._areaAt(p.x, p.y); if (ar !== this._litArea) { this._litArea = ar; this._applyLight({ ...this.baseLight, ...(this.areaLight[ar] || {}) }); } } // D176
     // D165: the blackout scene — the level's light goes out (the picture's exposure), the HUD stays as it is
     const bo = run.mode && run.mode.blackoutFade ? run.mode.blackoutFade() : 0;
     if (this.levelExposure) this.renderer.toneMappingExposure = this.levelExposure * (1 - bo);

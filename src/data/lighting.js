@@ -73,6 +73,10 @@ const PROP_LIGHTS = {
   em_fireplace_lit: [['lamp', 22, 0, 1.6, 1.2]], em_cctv_desk_on: [['screen', 12, 0, 2.2, 1.0]],
   em_garage_pendant_on: [['lamp', 0, 0, 1, 1]], em_garage_strip_on: [['cool', 14, 0, 1.4, 0.8]],
   em_window_mansion_glass_warm: [['led', 10, 0, 1.2, 0.8]],
+  // D176: Istanbul, level 6 — the bazaar's brass lanterns, the shops' pendants and globes, the café's table lamps, the
+  // cistern's few work lamps
+  ib_wall_lantern_on: [['lamp', 14, 0, 1.2, 1.1]], ib_pendant_on: [['desk', 0, 0, 1.2, 1.2]], ib_globe_on: [['desk', 0, 0, 1.1, 1.1]],
+  ib_table_lamp_on: [['desk', 0, 0, 0.9, 0.9]], ib_utility_lantern_on: [['lamp', 12, 0, 1.4, 1.3]],
 };
 
 /**
@@ -86,6 +90,7 @@ export const LAMP_GLOWS = {
   mt_jetty_lantern: [0, 0, 26, 24, 'lamp', true],
   mt_fence_lantern: [7, 0, 57, 26, 'lamp'], mt_caged_lantern: [6, 0, 61, 24, 'lamp'], mt_gooseneck: [8, 0, 59, 26, 'lamp'],
   mf_alley_lantern: [8, 0, 63, 28, 'lamp'], mf_entry_lantern: [8, 0, 58, 28, 'lamp'], mf_roof_lantern: [5, 0, 57, 20, 'lamp'],
+  ib_wall_lantern_on: [7, 0, 62, 24, 'lamp'], ib_utility_lantern_on: [6, 0, 58, 22, 'lamp'], // D176
 };
 
 /**

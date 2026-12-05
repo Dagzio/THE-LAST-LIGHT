@@ -9,7 +9,7 @@ const LINE_MS = 520;   // count-up time of one line
 const GAP_MS = 170;    // pause before the next line
 const easeOut = (k) => 1 - (1 - k) * (1 - k) * (1 - k);
 /** D148: a story sub-task's failure (run.defeat) → its line under FAILED. */
-const FAIL_LINES = { targetKilled: 'fail.targetKilled', escaped: 'fail.escaped', crew: 'fail.crew', alarmRaised: 'fail.alarmRaised', timeout: 'fail.timeout', protectedKilled: 'fail.protectedKilled' }; // (D165)
+const FAIL_LINES = { targetKilled: 'fail.targetKilled', escaped: 'fail.escaped', crew: 'fail.crew', alarmRaised: 'fail.alarmRaised', timeout: 'fail.timeout', protectedKilled: 'fail.protectedKilled', tailLost: 'fail.tailLost', tailSpotted: 'fail.tailSpotted', courierAlarm: 'fail.courierAlarm', carWrecked: 'fail.carWrecked', ferryMissed: 'fail.ferryMissed' }; // (D165; D176: the tail; D177: the chase)
 /** The line under a won level's title (the office keeps result.wonText). */
 const WON_LINES = { training: 'result.trainingWon', flat: 'result.flatWon', terminal: 'result.terminalWon' };
 

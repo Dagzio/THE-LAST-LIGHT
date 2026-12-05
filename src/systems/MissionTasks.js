@@ -46,6 +46,19 @@
 //                    (the scene's murder — no one's kill) and `done`.
 //   type 'search' with `items` > 1 — that many items hidden in its spots (different ones); all found → `gives`.
 //   level.blizzard — { sight, noise }: in the open air the guards see ×sight as far and hear ×noise (HumanAISystem).
+// D176 (Istanbul, level 6 — STORY_DESIGN_D133.md §6):
+//   type 'tail'    — [СЛЕЖКА] the man tagged `tag` walks his way (his spawn's `tail.route`; HumanAISystem) from the
+//                    objective's start. The hero keeps him in sight: further than TASKS.tail.far or a wall between longer
+//                    than `lose` s → failure 'tailLost' (the count shown, red); his own eyes (his cone, no wall and no
+//                    passer-by between) fill his meter (fast nearer than `near`, faster at a run; right behind him he
+//                    feels it too) — full, or a shot / the alarm heard → failure 'tailSpotted'. His way's end → `done`
+//                    (he is gone down the stairs: `goneTo` — where he waits out of everyone's sight).
+//   level.water    — ankle-deep water: slower walkers, the hero's steps heard (systems/Wading.js).
+//   `comms: 'off'` (any objective) — from its start the handler is off the line (run.has.commsOff: the HUD's mark).
+// D177 (Istanbul, level 8 — the chase: systems/Chase.js):
+//   type 'drive'   — [ПОГОНЯ] the car on its road from `from` (the phase's start: a restart puts it there) until `until`
+//                    (its distance along the road) → `done`; its `calls` — [s, dialogue] said as the car passes s. A
+//                    `timer` as any (the ferry: `timerFail` its own reason).
 // Restart points (D141/D143, user: at the key moments, with exactly what was carried then): every objective's start
 // and the computer started — a death restarts from the last one: the guns, rounds and grenades of that moment, the
 // facts, who is down, what is open. Pure simulation, game clock only; balance numbers in data/tasks.js / the level.
@@ -54,6 +67,8 @@ import { INTERACT } from '../data/player.js';
 import { SeededRandom } from '../core/SeededRandom.js';
 import { Searchlights } from './Searchlights.js';
 import { SnowTracks } from './SnowTracks.js';
+import { Wading } from './Wading.js';
+import { Chase } from './Chase.js';
 import { openAirMap, openAirDistance } from '../core/openAir.js';
 import { BLOCK } from './Collision.js';
 
@@ -111,6 +126,13 @@ export class MissionTasks {
     // D165: deep snow (its prints, the walkers slowed); a photo held; the charges planted; an objective's time limit
     this.snow = run.level.snow ? new SnowTracks(run) : null;
     if (this.snow) { const g = (x, y) => this.snow.speedAt(x, y); run.ai.groundMult = g; run.controller.groundMult = g; }
+    // D176: the cistern's water (slower, every step heard); the tail's count lost from view
+    this.water = run.level.water ? new Wading(run) : null;
+    if (this.water) { const g = (x, y) => this.water.speedAt(x, y); run.ai.groundMult = g; run.controller.groundMult = g; }
+    this.tailLost = 0;
+    // D177: the chase (Lyra's car on its road); the words said along it (its objectives' `calls`)
+    this.chase = run.level.chase ? new Chase(run) : null;
+    this.said = new Set();
     this.photo = null;           // { pk, t0, progress, blocked }
     this.planted = new Set();    // the charges' spots planted (pickup ids)
     this.timerEnd = Infinity;
@@ -181,7 +203,7 @@ export class MissionTasks {
     this.nextAlarmAt = time + A.first;
     run.events.emit('alarm');
     // D165: [СТЕЛС!] raised during a mandatory-stealth objective — it failed (the retry: from its start)
-    if (this.objective && this.objective.noAlarm) { run._setDefeat('alarmRaised'); return; }
+    if (this.objective && this.objective.noAlarm) { run._setDefeat(this.objective.alarmFail || 'alarmRaised'); return; } // (D176: the objective's own reason)
     if (A.dialogue) run.events.emit('dialogue', A.dialogue);
     // D148: a man to be taken alive runs for his way out
     for (const e of run.enemies) if (e.alive && e.capture && !e.captured) run.ai.flee(e, time);
@@ -238,6 +260,13 @@ export class MissionTasks {
     if (o.type === 'inspect') { const s = this._spots(o); return `${s.filter((pk) => pk.taken).length}/${s.length}`; }
     if (o.type === 'defend') return Math.min(100, Math.floor((this.defendTime / o.duration) * 100));
     if (o.type === 'capture') { const t = this._captureTarget(o); return t && t.ai.mode === 'cast' ? Math.max(0, Math.ceil(t.ai.castUntil - this.run.lastTime)) : null; } // D150
+    if (o.type === 'drive' && this.chase) return Math.max(0, Math.round((Math.min(this.chase.length, o.until ?? this.chase.length) - this.chase.s) / 30)); // D177: the m left of the phase
+    if (o.type === 'tail') { // D176: his distance (m); lost from view — the s left (red)
+      const c = this._tailOf(o), p = this.run.player;
+      if (!c) return null;
+      if (this.tailLost > 0.25) return Math.max(0, Math.ceil((o.lose || TASKS.tail.lose) - this.tailLost));
+      return Math.round(Math.hypot(c.x - p.x, c.y - p.y) / 30); // (m — the text has its unit)
+    }
     if (o.type !== 'hold' || !this.activated) return null;
     return Math.min(100, Math.floor((this.holdProgress / o.duration) * 100));
   }
@@ -267,6 +296,7 @@ export class MissionTasks {
   /** D165: the objective's count is urgent (its time running out) — the HUD shows it red. */
   objectiveUrgent() {
     const o = this.objective;
+    if (o && o.type === 'tail') return this.tailLost > 0.25; // D176: lost from view — the count red
     return !!o && o.timer > 0 && Number.isFinite(this.timerEnd) && this.timerEnd - this.run.lastTime <= TASKS.timer.warnAt;
   }
 
@@ -277,7 +307,69 @@ export class MissionTasks {
       const t = this._captureTarget(o);
       return t && !t.captured ? (t.ai.mode === 'flee' ? o.chaseKey : t.ai.mode === 'cast' ? o.castKey : null) || null : null;
     }
+    if (o && o.type === 'tail' && this.tailLost > 0.25) return o.lostKey || null; // D176: "don't lose him"
     return o && o.type === 'hold' && o.activate && !this.activated ? o.activateKey : null;
+  }
+
+  /** D176: the courier of a 'tail' objective. */
+  _tailOf(o) { return this.run.enemies.find((e) => e.tail && e.tag === o.tag && e.alive) || null; }
+
+  /**
+   * D176: [СЛЕЖКА] the courier walks (HumanAISystem), the hero keeps him in sight and out of his eyes. His meter is his
+   * ai.suspicion (the story level's meter over him shows it).
+   */
+  _tailUpdate(o, dt, time) {
+    const run = this.run, p = run.player, c = this._tailOf(o), C = TASKS.tail;
+    if (!c) return;
+    c.tailGo = true;
+    c.eyes = c.eyes || { range: C.range, fov: C.fov }; // (his cone drawn: the tail's own eyes)
+    if (c.ai.tailDone) { this._tailGone(o, c); if (o.done) run.has[o.done] = true; return; }
+    if (time - (c.ai.heardAt ?? -Infinity) < 0.6) { run._setDefeat('tailSpotted'); return; } // (a shot heard: he bolts)
+    const w = run.levelWorld.world, dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy);
+    // lost from view: too far, or a wall between
+    const inSight = d <= (o.far || C.far) && w.clear(p.x, p.y, c.x, c.y, null, BLOCK.SIGHT);
+    this.tailLost = inSight ? 0 : this.tailLost + dt;
+    if (this.tailLost >= (o.lose || C.lose)) { run._setDefeat('tailLost'); return; }
+    // his eyes: his cone, no wall nor passer-by between
+    let rate = 0;
+    const a = Math.atan2(dy, dx) - c.faceAngle, off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+    if (d <= C.range && off <= (C.fov * Math.PI) / 360 && w.clear(c.x, c.y, p.x, p.y, null, BLOCK.SIGHT) && !this._crowdBetween(c, p)) {
+      rate = d < C.near ? C.seeNear : C.see;
+      if (Math.hypot(p.vx || 0, p.vy || 0) > 80 && p.stance !== 'crouch') rate *= C.running;
+    } else if (d < C.feel) rate = C.feelRate;
+    const ai = c.ai;
+    ai.suspicion = rate > 0 ? Math.min(1, ai.suspicion + rate * dt) : Math.max(0, ai.suspicion - C.fade * dt);
+    ai.seenAt = rate > 0 ? time : ai.seenAt;
+    if (ai.suspicion >= 1) run._setDefeat('tailSpotted');
+  }
+
+  /** D177: the chase's phase — its words along the road, done at its end. */
+  _driveUpdate(o) {
+    const run = this.run, ch = this.chase;
+    if (!ch) return;
+    for (const [s, id] of o.calls || []) if (ch.s >= s && !this.said.has(id)) { this.said.add(id); run.events.emit('dialogue', id); }
+    if (ch.s >= (o.until ?? ch.length) && o.done) run.has[o.done] = true;
+  }
+
+  /** D176: a passer-by (an unarmed civilian) stands on the line between the courier and the hero (hides him). */
+  _crowdBetween(c, p) {
+    const vx = p.x - c.x, vy = p.y - c.y, L2 = vx * vx + vy * vy, R = TASKS.tail.crowd;
+    if (L2 < 1) return false;
+    for (const e of this.run.enemies) {
+      if (!e.alive || !e.civilian) continue;
+      const k = ((e.x - c.x) * vx + (e.y - c.y) * vy) / L2;
+      if (k <= 0.05 || k >= 0.95) continue;
+      const qx = c.x + vx * k - e.x, qy = c.y + vy * k - e.y;
+      if (qx * qx + qy * qy <= (R + e.radius) * (R + e.radius)) return true;
+    }
+    return false;
+  }
+
+  /** D176: the courier went down the stairs — out of everyone's sight (`goneTo`: a spot no one sees), still. */
+  _tailGone(o, c) {
+    if (c.gone || !o.goneTo) return;
+    c.gone = true;
+    c.x = c.prevX = o.goneTo[0]; c.y = c.prevY = o.goneTo[1]; c.vx = 0; c.vy = 0; c.ai.suspicion = 0;
   }
 
   /** D150: the man of a 'capture' objective. */
@@ -568,6 +660,7 @@ export class MissionTasks {
     const o = this.objective;
     if (!o || run.over || !p.alive) return;
     if (this.snow) this.snow.update(dt, time); // D165
+    if (this.water) this.water.update(dt, time); // D176
     if (time >= this.timerEnd) { this._timeOut(o); return; } // D165
     if (time >= this.fuseAt) this._breach(o, time); // D165
     if (!this.blackoutDone && time >= this.blackoutAt + (o.duration || TASKS.blackout.duration)) this._afterBlackout(o, time); // D165
@@ -587,6 +680,8 @@ export class MissionTasks {
     }
     if (o.type === 'interrogate') return; // D159: done by E at the tied man (preUpdate)
     if (o.type === 'defend') { this._defendUpdate(o, dt, time); return; }
+    if (o.type === 'tail') { this._tailUpdate(o, dt, time); return; } // D176
+    if (o.type === 'drive') { this._driveUpdate(o); return; } // D177
     if (o.type === 'search' && !this.saidRoom && o.room && run.levelWorld.zoneAt(p.x, p.y) === o.room) {
       this.saidRoom = true;
       if (o.dialogue) run.events.emit('dialogue', o.dialogue);
@@ -632,6 +727,8 @@ export class MissionTasks {
       const r = nearest(this._tagged(o.tag), (e) => [e.x, e.y]);
       if (r) { const e = this._tagged(o.tag).find((q) => q.x === r.x && q.y === r.y); out.elev = (e && e.elev) || 0; return r; }
     }
+    if (o.type === 'tail') { const c = this._tailOf(o); if (c && !c.gone) { out.x = c.x; out.y = c.y; return out; } } // D176: the courier himself
+    if (o.type === 'drive') return null; // D177: the car knows its way (no marker)
     if (o.type === 'capture' || o.type === 'interrogate') { // (D159: the tied man to be questioned too)
       const t = run.enemies.find((e) => e.capture && e.tag === o.tag && e.alive && (o.type === 'capture' ? !e.captured : e.captured));
       if (t) { out.x = t.x; out.y = t.y; return out; }
@@ -657,7 +754,10 @@ export class MissionTasks {
   _enterObjective() {
     const run = this.run, o = this.objective;
     this.defendTime = 0; this.nextWaveAt = Infinity; this.waveIdx = 0; this.atGuard.clear();
+    this.tailLost = 0;
     if (!o) return;
+    if (o.comms === 'off') run.has.commsOff = true; // D176: Kane switched the handler off
+    if (o.type === 'drive' && this.chase) this.chase.startAt(o.from || 0); // D177: the phase's start (a restart: the car there)
     // the scene's spots wait (dormant) until their objective — then the white dots come up
     if (o.type === 'inspect') for (const pk of this._spots(o)) if (!this.inspected.has(pk.def.id)) pk.taken = false;
     if (o.type === 'plant' || o.type === 'breach') for (const pk of this._plants(o)) if (!pk.planted) pk.taken = false; // D165

@@ -195,7 +195,7 @@ export class LevelFx {
     for (const e of run.enemies) {
       if (!e.alive) continue;
       const t = e.type;
-      if (t.flashlight && cones < MAX_CONES) {
+      if ((t.flashlight || e.torch) && cones < MAX_CONES) { // (D176: or his spawn's torch — the cistern)
         const at = posOf(e);
         if (onScreen(at.x, at.y)) {
           const flick = 1 + 0.03 * Math.sin(time * 23 + e.id); // a torch, not a lamp: a little life in it

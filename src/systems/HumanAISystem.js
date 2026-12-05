@@ -20,6 +20,8 @@ const SPOT = STEALTH.missionSpot;   // D161
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const NEXT = { x: 0, y: 0 };
+const DRIVE_PT = { x: 0, y: 0, a: 0, nx: 0, ny: 0 }; // D177
+const lerpAngle = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 /** D117: a glass wall / door — seen through, stops rounds. */
 const isGlass = (s) => (s.kind === 'wall' || s.kind === 'door') && !(s.blocks & BLOCK.SIGHT);
 /** D173: a box of a standing thing (gone round by _detour); its check every `every` steps, corners `margin` past his body. */
@@ -69,6 +71,8 @@ export class HumanAISystem {
       if (g.reloading && time >= g.reloadEndsAt) { g.reloading = false; g.ammo = g.stats.magazineSize; g.burstLeft = g.stats.burst || 1; }
       if (e.type.sniper) { this._sniper(e, player, dt, time); continue; } // D148
       if (e.civilian) { this._civilian(e, enemies, player, dt, time); continue; } // D173
+      if (e.tail) { this._tailWalk(e, dt, time); continue; } // D176: the courier (his own eyes: MissionTasks 'tail')
+      if (e.drive) { this._drive(e, player, dt, time); this._shoot(e, player, time); continue; } // D177: a chaser in a vehicle
       if (time >= ai.thinkAt) {
         ai.thinkAt = time + T.thinkInterval * (0.85 + 0.3 * this.rng.next());
         if (this.stealth && ai.mode !== 'combat') this._perceiveStealth(e, player, time);
@@ -411,6 +415,64 @@ export class HumanAISystem {
     this._behave(e, p, dt, time); // (his work: the patrol; back to it by 'return')
   }
 
+  /**
+   * D176 (Istanbul, level 6 — [СЛЕЖКА]): the courier walks his way (`tail.route`: [x, y, wait, look] — at a stop he
+   * stands `wait` s looking `look`) once his objective starts (`tailGo`), through the rooms (no navmesh); now and then
+   * he stops and looks back over his shoulder (TASKS.tail.glance, seeded); at its end he stands (`tailDone`).
+   */
+  _tailWalk(e, dt, time) {
+    const R = e.tail.route, ai = e.ai, C = TASKS.tail;
+    if (!e.tailGo || ai.tailDone || !R || !R.length) { e.vx = 0; e.vy = 0; return; }
+    if (ai.tailIdx === undefined) { ai.tailIdx = 0; ai.tailWait = -Infinity; ai.atStop = false; ai.glanceUntil = -Infinity; ai.glanceAt = time + this._rand(C.glance[0], C.glance[1]); }
+    const pt = R[ai.tailIdx];
+    let face = NaN, mx = 0, my = 0;
+    if (ai.atStop) {
+      if (time < ai.tailWait) face = Number.isFinite(pt[3]) ? pt[3] : e.faceAngle;
+      else { ai.atStop = false; ai.tailIdx++; ai.routeGoalX = NaN; if (ai.tailIdx >= R.length) { ai.tailDone = true; e.vx = 0; e.vy = 0; return; } }
+    } else if (time < ai.glanceUntil) face = ai.glanceFace;
+    else if (Math.hypot(pt[0] - e.x, pt[1] - e.y) <= T.arriveDist + 8 || !this._next(e, pt[0], pt[1], NEXT)) { ai.atStop = true; ai.tailWait = time + (pt[2] || 0); } // (at it — or no way left: the way's last bit is in reach)
+    else {
+      const dx = NEXT.x - e.x, dy = NEXT.y - e.y, d = Math.hypot(dx, dy) || 1;
+      mx = dx / d; my = dy / d; face = Math.atan2(dy, dx);
+      if (time >= ai.glanceAt) { ai.glanceFace = face + Math.PI; ai.glanceUntil = time + C.glanceFor; ai.glanceAt = time + C.glanceFor + this._rand(C.glance[0], C.glance[1]); mx = 0; my = 0; }
+    }
+    const x0 = e.x, y0 = e.y, g = this.groundMult ? this.groundMult(e.x, e.y) : 1;
+    if (mx || my) this.world.move(e, mx * C.speed * g * dt, my * C.speed * g * dt, (e.id & 1) ? 1 : -1, null, BLOCK.MOVE);
+    e.vx = dt > 0 ? (e.x - x0) / dt : 0; e.vy = dt > 0 ? (e.y - y0) / dt : 0;
+    if (Number.isFinite(face)) { const da = angDiff(face, e.faceAngle), mt = 5 * dt; e.faceAngle += Math.abs(da) <= mt ? da : Math.sign(da) * mt; }
+  }
+
+  /**
+   * D177 (Istanbul, level 8 — the chase): a man in a vehicle (systems/Chase.js) keeps his station by the car — `gap`
+   * along the road from it, `side` across — closing in faster than it goes; he always has the car in his eyes within
+   * TASKS.chase.sight (no wall between) and fires (the usual rules: on the screen, his reaction); an SUV swerves into the
+   * car now and then (its station on the car's own line) — near enough, a ram. No collisions on the road (the traffic
+   * is passed by its lanes). `driveHeading` — the vehicle's way (the renderer turns it so).
+   */
+  _drive(e, p, dt, time) {
+    const ch = this.chase, D = e.drive, ai = e.ai, C = TASKS.chase;
+    if (!ch) { e.vx = 0; e.vy = 0; return; }
+    if (D.ram && time >= D.nextRam) { D.ramUntil = time + 1.6; D.nextRam = time + this._rand(5, 8.5); }
+    const ramming = D.ram && time < (D.ramUntil || 0);
+    const q = ch.at(ch.s + (ramming ? 10 : D.gap), DRIVE_PT), lane = (ch.def.lane || 70) * D.side;
+    const tx = q.x + q.nx * (ramming ? ch.offset : lane), ty = q.y + q.ny * (ramming ? ch.offset : lane);
+    const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
+    const vmax = ch.speed + (C.catchUp[e.vehicle] || 180), v = Math.min(vmax, d * 3.2), st = Math.min(d, v * dt);
+    const x0 = e.x, y0 = e.y;
+    if (d > 0.5) { e.x += (dx / d) * st; e.y += (dy / d) * st; }
+    e.vx = dt > 0 ? (e.x - x0) / dt : 0; e.vy = dt > 0 ? (e.y - y0) / dt : 0;
+    const mv = Math.hypot(e.vx, e.vy);
+    e.driveHeading = mv > 30 ? lerpAngle(e.driveHeading ?? q.a, Math.atan2(e.vy, e.vx), Math.min(1, dt * 6)) : (e.driveHeading ?? q.a);
+    // the gunner: the car in his eyes, turned to it
+    const px = p.x - e.x, py = p.y - e.y, pd = Math.hypot(px, py);
+    ai.mode = 'combat'; ai.aware = true;
+    ai.sees = p.alive && pd <= C.sight && this.world.clear(e.x, e.y, p.x, p.y, null, BLOCK.SIGHT);
+    if (ai.sees) { ai.lastSeenX = p.x; ai.lastSeenY = p.y; ai.lastSeenAt = time; }
+    const da = angDiff(Math.atan2(py, px), e.faceAngle), mt = 7 * dt;
+    e.faceAngle += Math.abs(da) <= mt ? da : Math.sign(da) * mt;
+    if (ramming && pd < C.ramReach && ch.ram(e, time)) D.ramUntil = 0; // (a hit: back to his station)
+  }
+
   /** D165: the blizzard's sight factor for a target there (1 under a roof / no blizzard). */
   _sightMult(p) { const W = this.weather; return W && W.open(p.x, p.y) ? W.sight : 1; }
 
@@ -421,7 +483,7 @@ export class HumanAISystem {
       if (!e.alive || e.ai.mode === 'combat') continue;
       const d = Math.hypot(e.x - x, e.y - y);
       if (d > noise) continue;
-      if (e.civilian) { e.ai.heardAt = time; continue; } // D173: a civilian only takes fright
+      if (e.civilian || e.tail) { e.ai.heardAt = time; continue; } // D173: a civilian only takes fright (D176: the courier bolts)
       if (d > noise * 0.5 && !this.world.clear(e.x, e.y, x, y)) continue; // half as far through walls
       this.alert(e, x, y, time);
     }
@@ -706,7 +768,7 @@ export class HumanAISystem {
         const dx = a.x - p.x, dy = a.y - p.y, R = a.radius + p.radius, d2 = dx * dx + dy * dy;
         if (d2 < R * R && d2 > 1e-9) { const d = Math.sqrt(d2), k = (R - d) / d; a.x += dx * k; a.y += dy * k; }
       }
-      this.world.pushOut(a);
+      if (!a.drive) this.world.pushOut(a); // (D177: a chaser's vehicle keeps the road past the stalled traffic)
     }
   }
 }

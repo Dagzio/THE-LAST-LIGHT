@@ -61,6 +61,16 @@ const FLOORS = {
   em_epoxy: ['europe/epoxy_garage_floor.webp', 120], em_gravel: ['europe/gravel_path_snowy.webp', 120],
   em_terrace: ['europe/stone_terrace_slabs.webp', 90], em_flagstone: ['europe/stone_conservatory_flagstone.webp', 72],
   em_pavers: ['europe/stone_greenhouse_pavers.webp', 60], em_inlay: ['europe/marble_dark_inlay.webp', 36],
+  // D176: Istanbul, level 6 — the bazaar's worn flagstones and tiles, the street's basalt setts, the courts' rose slabs,
+  // the roofs of its halls (terracotta); the cistern's water, its stone landings, the walkways' planks and grating
+  bz_flag: ['istanbul/bazaar_flagstone.webp', 96], bz_tile: ['istanbul/stone_tile_worn.webp', 72],
+  bz_rose: ['istanbul/stone_slab_rose.webp', 90], cobble: ['istanbul/cobble_basalt.webp', 60],
+  bz_roof: ['istanbul/roof_terracotta.webp', 54], bz_marble: ['istanbul/marble_veined.webp', 90],
+  cs_water: ['istanbul/water_teal.webp', 150], cs_stone: ['istanbul/stone_tile_worn.webp', 72],
+  cs_planks: ['istanbul/wood_planks_dark.webp', 54], cs_grating: ['istanbul/grating_rust.webp', 36],
+  // D177: level 8 — the chase: the city's roads, the bridge's deck, the pavements, the Bosphorus, the ferry's deck
+  ch_road: ['istanbul/asphalt_road.webp', 120], ch_bridge: ['istanbul/asphalt_dark.webp', 120], ch_walk: ['istanbul/paving_grey.webp', 72],
+  ch_concrete: ['istanbul/concrete_light.webp', 120], ch_deck: ['istanbul/wood_planks_dark.webp', 54], ch_water: ['istanbul/water_bosphorus.webp', 160],
 };
 const WALLS = {
   ext: ['concrete_blue', 130], int: ['plaster_cool', 110], warm: ['plaster_warm', 110], acoustic: ['acoustic', 80],
@@ -84,9 +94,16 @@ const WALLS = {
   ashlar: ['europe/limestone_facade_ashlar.webp', 90], panelling: ['europe/wood_dark_panelling.webp', 60],
   wallpaper: ['europe/wallpaper_classic.webp', 36], garage_wall: ['europe/concrete_garage_wall.webp', 90],
   em_marble: ['europe/marble_white_tiles.webp', 72],
+  // D176: Istanbul — the bazaar's ashlar and its street's ochre stucco, the cistern's old stone, the walkways' sides
+  bz_ashlar: ['istanbul/limestone_ashlar.webp', 90], bz_stucco: ['istanbul/stucco_ochre.webp', 96],
+  bz_brick: ['istanbul/brick_ottoman.webp', 60], cistern: ['istanbul/cistern_stone.webp', 90],
+  cs_wood: ['istanbul/wood_planks_dark.webp', 54], cs_steel: ['istanbul/grating_rust.webp', 36],
+  // D177: the chase's city — white and cream stucco houses, the kerbs, the quay, the bridge's concrete, the ferry's hull
+  ch_plaster: ['istanbul/plaster_white.webp', 96], ch_ochre: ['istanbul/stucco_cream.webp', 96], ch_kerb: ['istanbul/kerb_stone_grey.webp', 60],
+  ch_quay: ['istanbul/stone_wall_grey.webp', 90], ch_concrete: ['istanbul/concrete_smooth.webp', 120], ch_ferry: ['istanbul/plaster_white.webp', 60],
 };
 /** D145: a texture of a story location — made on demand (its level only), not with the start-up set. */
-const isLocationTex = (file) => file.startsWith('marseille/') || file.startsWith('europe/'); // (D169: Eastern Europe)
+const isLocationTex = (file) => file.startsWith('marseille/') || file.startsWith('europe/') || file.startsWith('istanbul/'); // (D169: Eastern Europe; D176: Istanbul)
 /** D88: wall styles drawn as a row of the user's sprites instead of a box (collision: data in core/LevelWorld.js). */
 const SPRITE_WALLS = { fence: 'mesh_fence', rail: 'guard_rail', banister: 'mf_balustrade' }; // D148: rail — the roofs' / the watch platform's railing; D149: banister — the stairs' wooden balustrade
 /** D148: low walls — the roofs' parapets, the quay's edge, the ship's bulwark — stand this tall; the rest H. */
@@ -830,11 +847,16 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
   // D148: another story level's atlas (and its material) is let go — only the game's own level does it (a preview
   // never: it is built beside the level running)
   if (shadows) for (const k of releaseViewAtlases(atlasList)) { const key = `propViews_${k}`; if (mats[key]) { mats[key].dispose(); delete mats[key]; } }
-  for (const [atlas, mat] of atlasList.map((a) => [a, viewMaterial(mats, a, aniso)])) { // D88: one mesh per atlas
-    const viewGeo = buildPropViews(allProps, lights, atlas);
+  // D177 (the chase's long road: everything drawn every frame — 200 thousand triangles): a big level's props in squares
+  // of the map (CHUNK), one mesh per atlas per square — the camera (and the shadow's) cull those out of view
+  const CHUNK = 2400, chunks = new Map();
+  if (Math.max(level.width || 0, level.height || 0) > 6000) for (const p of allProps) { const k = `${Math.floor(p.x / CHUNK)}_${Math.floor(p.y / CHUNK)}`; if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(p); }
+  else chunks.set('all', allProps);
+  for (const [atlas, mat] of atlasList.map((a) => [a, viewMaterial(mats, a, aniso)])) for (const [ck, list] of chunks) { // D88: one mesh per atlas (D177: per square)
+    const viewGeo = buildPropViews(list, lights, atlas);
     if (!viewGeo) continue;
     const vm = new THREE.Mesh(viewGeo, mat);
-    vm.name = `views_${atlas}`;
+    vm.name = `views_${atlas}_${ck}`;
     vm.castShadow = shadows;
     vm.receiveShadow = shadows;
     vm.matrixAutoUpdate = false;

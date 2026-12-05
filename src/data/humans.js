@@ -116,6 +116,69 @@ export const HUMAN_TYPES = {
     view: { range: 300, fov: 110, near: 70 },
     reaction: 0.8, keepRange: 400, tint: 0xffffff,
   },
+  // D176 (Istanbul, level 6 — STORY_DESIGN_D133.md §6): the courier's people, each the user's own model. The courier's man
+  // — a pistol (the bazaar's lookouts; in the cistern with a torch on his gun: the spawn's `torch`); the rifleman — a rifle,
+  // a torch, the ambush's backbone. Sokol (the courier) — walks his way through the bazaar (MissionTasks 'tail'): his
+  // own eyes are the tail's, never the guards' (no alarm of his own); TODO his own model (now the courier's man's, cooler
+  // tint). The passers-by of the bazaar — civilians (D173: they never see, they take fright and hide); TODO Istanbul's
+  // own civilian models (now Marseille's dispatcher / crew and Mirek, tinted)
+  courierMan: {
+    id: 'courierMan', nameKey: 'enemy.courierMan', model: 'courierMan', weapon: 'enemy_pistol',
+    hp: 55, armor: 0, radius: 15, scale: 1,
+    speed: { patrol: 30, combat: 78 },
+    view: { range: 350, fov: 115, near: 80 },
+    reaction: 0.55, keepRange: 220, tint: 0xffffff,
+  },
+  rifleman: {
+    id: 'rifleman', nameKey: 'enemy.rifleman', model: 'rifleman', weapon: 'enemy_rifle',
+    hp: 70, armor: 0, radius: 15, scale: 1,
+    speed: { patrol: 30, combat: 72 },
+    view: { range: 370, fov: 110, near: 80 },
+    reaction: 0.6, keepRange: 270, tint: 0xffffff, flashlight: true,
+  },
+  courier: {
+    id: 'courier', nameKey: 'enemy.courier', model: 'courierMan', weapon: 'enemy_pistol', unarmed: true,
+    hp: 50, armor: 0, radius: 15, scale: 1, speed: { patrol: 34, combat: 70 }, view: { range: 0, fov: 0, near: 0 },
+    reaction: 1, keepRange: 0, tint: 0xb9c6dc,
+  },
+  passerA: {
+    id: 'passerA', nameKey: 'enemy.passer', model: 'dispatcher', weapon: 'enemy_pistol', unarmed: true,
+    hp: 30, armor: 0, radius: 14, scale: 1, speed: { patrol: 28, combat: 70 }, view: { range: 0, fov: 0, near: 0 },
+    reaction: 1, keepRange: 0, tint: 0xe8d6c0,
+  },
+  passerB: {
+    id: 'passerB', nameKey: 'enemy.passer', model: 'crew', weapon: 'enemy_pistol', unarmed: true,
+    hp: 30, armor: 0, radius: 14, scale: 1, speed: { patrol: 28, combat: 70 }, view: { range: 0, fov: 0, near: 0 },
+    reaction: 1, keepRange: 0, tint: 0xd8e0d0,
+  },
+  passerC: {
+    id: 'passerC', nameKey: 'enemy.passer', model: 'mirek', weapon: 'enemy_pistol', unarmed: true,
+    hp: 30, armor: 0, radius: 14, scale: 1, speed: { patrol: 26, combat: 66 }, view: { range: 0, fov: 0, near: 0 },
+    reaction: 1, keepRange: 0, tint: 0xf0e0d0,
+  },
+  // D177 (Istanbul, level 8 — the chase): Vance's cleaners after the car — a biker (the cleaner's model, crouched on his
+  // bike), an SUV's gunner (the assaulter's, standing in its roof; his health — the SUV's: down, it is a wreck); the
+  // station's own people (level 7; at its gate in level 8): the agent on night duty, the tactical agent
+  biker: {
+    id: 'biker', nameKey: 'enemy.biker', model: 'cleaner', weapon: 'enemy_pistol',
+    hp: 45, armor: 0, radius: 18, scale: 1, speed: { patrol: 0, combat: 0 },
+    view: { range: 760, fov: 360, near: 0 }, reaction: 0.7, keepRange: 0, tint: 0xffffff,
+  },
+  suvGunner: {
+    id: 'suvGunner', nameKey: 'enemy.suvGunner', model: 'assaulter', weapon: 'enemy_rifle',
+    hp: 190, armor: 1, radius: 34, scale: 1, speed: { patrol: 0, combat: 0 },
+    view: { range: 760, fov: 360, near: 0 }, reaction: 0.8, keepRange: 0, tint: 0xffffff,
+  },
+  stationAgent: {
+    id: 'stationAgent', nameKey: 'enemy.stationAgent', model: 'stationAgent', weapon: 'enemy_pistol',
+    hp: 55, armor: 0, radius: 15, scale: 1, speed: { patrol: 30, combat: 76 },
+    view: { range: 360, fov: 115, near: 80 }, reaction: 0.6, keepRange: 220, tint: 0xffffff,
+  },
+  tacticalAgent: {
+    id: 'tacticalAgent', nameKey: 'enemy.tacticalAgent', model: 'tacticalAgent', weapon: 'enemy_rifle',
+    hp: 75, armor: 1, radius: 15, scale: 1, speed: { patrol: 30, combat: 74 },
+    view: { range: 400, fov: 120, near: 80 }, reaction: 0.55, keepRange: 260, tint: 0xffffff,
+  },
   // D148 (level 2): Moro, the department's man in Marseille — found dead in the safe flat (a body from the start).
   // D151: his own model (the user's NEW/enemies/marseille-moro.glb); D148 / D151 the dispatcher's too
   moro: {

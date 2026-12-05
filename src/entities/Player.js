@@ -64,7 +64,7 @@ export class Player {
   /** D128 (Call of Duty style): no damage for PLAYER.regen.delay s → the wounds heal at its rate, up to full. */
   regenerate(dt, time) {
     const R = PLAYER.regen;
-    if (!this.alive || this.hp >= this.maxHp || !(dt > 0) || time - this.lastHitAt < R.delay) return;
+    if (!this.alive || this.noRegen || this.hp >= this.maxHp || !(dt > 0) || time - this.lastHitAt < R.delay) return; // (D177: the chase's car never heals on the move)
     this.hp = Math.min(this.maxHp, this.hp + R.rate * dt);
   }
 

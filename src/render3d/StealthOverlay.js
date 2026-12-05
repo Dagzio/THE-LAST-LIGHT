@@ -170,10 +170,11 @@ export class StealthOverlay {
   }
 
   _range(e) {
-    if (this.mission) return e.type.view.range * (this._sneak ? STEALTH.missionSneak.rangeMult : 1); // (D161: as far as he sees the hero now)
-    const busy = e.busy && e.ai.mode === 'idle'; return e.type.view.range * (busy ? 0.6 : 1);
+    const V = e.eyes || e.type.view; // (D176: the courier's own eyes — the tail's)
+    if (this.mission) return V.range * (this._sneak && !e.eyes ? STEALTH.missionSneak.rangeMult : 1); // (D161: as far as he sees the hero now)
+    const busy = e.busy && e.ai.mode === 'idle'; return V.range * (busy ? 0.6 : 1);
   }
-  _half(e) { const busy = !this.mission && e.busy && e.ai.mode === 'idle'; return ((e.type.view.fov * Math.PI) / 360) * (busy ? 0.75 : 1); }
+  _half(e) { const busy = !this.mission && e.busy && e.ai.mode === 'idle'; return (((e.eyes || e.type.view).fov * Math.PI) / 360) * (busy ? 0.75 : 1); }
 
   _cone(e) {
     let c = this.cache.get(e.id);
