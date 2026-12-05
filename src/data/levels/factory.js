@@ -212,7 +212,6 @@ export const FACTORY = {
   props: [
     // ===================== the yard (L04-1) =====================
     ...WAGONS.map(([type, x, t]) => ({ type, x, y: TRACK[t], rot: x % 2 ? FACE_S : FACE_N })),
-    { type: 'ee_shunter_roof', x: 875, y: TRACK[1], elev: 118, solid: false },
     // the watchtowers at the north track's ends, their searchlights (systems/Searchlights.js sweeps their beams)
     { type: 'ee_tower', x: 179, y: TRACK[0] }, { type: 'ee_tower', x: 3316, y: TRACK[0] },
     { type: 'ee_searchlight', x: 200, y: TRACK[0] + 20, elev: 262, rot: FACE_E, yaw: 0.45 }, { type: 'ee_searchlight', x: 3295, y: TRACK[0] + 20, elev: 262, rot: FACE_W, yaw: -0.45 },

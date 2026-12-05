@@ -428,7 +428,7 @@ export class HumanAISystem {
     let face = NaN, mx = 0, my = 0;
     if (ai.atStop) {
       if (time < ai.tailWait) face = Number.isFinite(pt[3]) ? pt[3] : e.faceAngle;
-      else { ai.atStop = false; ai.tailIdx++; ai.routeGoalX = NaN; if (ai.tailIdx >= R.length) { ai.tailDone = true; e.vx = 0; e.vy = 0; return; } }
+      else { ai.atStop = false; ai.tailIdx++; ai.routeGoalX = NaN; ai.glanceAt = time + this._rand(C.glance[0], C.glance[1]); if (ai.tailIdx >= R.length) { ai.tailDone = true; e.vx = 0; e.vy = 0; return; } } // (QA D176: no glance right after a stop's look)
     } else if (time < ai.glanceUntil) face = ai.glanceFace;
     else if (Math.hypot(pt[0] - e.x, pt[1] - e.y) <= T.arriveDist + 8 || !this._next(e, pt[0], pt[1], NEXT)) { ai.atStop = true; ai.tailWait = time + (pt[2] || 0); } // (at it — or no way left: the way's last bit is in reach)
     else {

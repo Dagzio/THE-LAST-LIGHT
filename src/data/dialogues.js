@@ -70,7 +70,7 @@ export const DIALOGUES = {
   'man.garage': [K('dlg.mg.1'), H('dlg.mg.2')],                              // the phone and the ledger found
   'man.out': [H('dlg.mo.1'), K('dlg.mo.2')],                                 // out through the driveway's gate
   // ---- D176: Istanbul level 6 — the Grand Bazaar and the cistern (after the call Lyra is off the line: Kane alone)
-  'bz.start': [H('dlg.bz.1'), K('dlg.bz.2'), H('dlg.bz.3')],               // at the gate: Sokol ahead
+  'bz.start': [H('dlg.bz.1'), K('dlg.bz.2'), H('dlg.bz.3'), H('dlg.bz.14')], // (QA D176: the rule taught — freeze when he turns)               // at the gate: Sokol ahead
   'bz.down': [H('dlg.bz.4')],                                               // he went down the stairs
   'bz.dark': [K('dlg.bz.5'), H('dlg.bz.6')],                                // the cistern: the water
   'bz.token': [K('dlg.bz.7'), K('dlg.bz.8')],                               // [СЦЕНА] his body, the token

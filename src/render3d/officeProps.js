@@ -427,7 +427,8 @@ const BUILD = {
     // the machinery house on the south end (blue panels, as drawn), its deck
     b.box('floor_grating', 2 * X - 16, 2, 118, 0, DECK - 2, 112, { tile: 22 });
     b.box('craneHouse', 2 * X - 22, 40, 104, 0, DECK, 112);
-    b.box('metal', 2 * X - 16, 3, 110, 0, DECK + 40, 112);
+    b.box(C, 2 * X - 16, 3, 110, 0, DECK + 40, 112, t); // (D178: the audit — an untextured slab nearest the camera: the crane's painted steel, its vents)
+    for (const [x, z] of [[-34, 86], [-34, 136], [30, 100]]) b.box('metalDark', 14, 6, 14, x, DECK + 43, z).box('black', 10, 1, 10, x, DECK + 49, z);
     for (const x of [-30, 0, 30]) b.box('metalDark', 16, 1.4, 104.6, x, DECK + 12, 112);         // its louvres
     // the trolley over the spreader and the hoist ropes (the spreader / hoist are their own props: 820, 360)
     b.box(C, 2 * X + 20, 14, 40, 0, DECK, -200, t);

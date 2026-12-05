@@ -65,7 +65,7 @@ export const TASKS = {
   },
   // D176 [СЛЕЖКА] (Istanbul, level 6): the courier walks his way; the hero keeps him in sight and out of his eyes
   tail: {
-    far: 450,           // units (15 m): further than this — he is lost from view
+    far: 540,           // units (18 m): further than this — he is lost from view (QA D176: more forgiving than his eyes)
     lose: 10,           // s lost from view (too far / a wall between) → failure 'tailLost'
     range: 420,         // units: how far the courier's own eyes reach
     fov: 110,           // ° of his eyes

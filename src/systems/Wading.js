@@ -35,6 +35,15 @@ export class Wading {
     const runAt = (PLAYER.moveSpeed || 95) * 0.8;
     const r = p.stance === 'crouch' ? C.sneak : sp >= runAt ? C.run : C.walk;
     run.noise(p.x, p.y, r, 'quiet');
+    if (!run.ai.stealth) { // (QA D176: a story mission has no stealth hearing — the guards near come to look all the same)
+      const w = run.levelWorld.world;
+      for (const e of run.enemies) {
+        if (!e.alive || e.civilian || e.tail || e.drive || e.harmless || e.ai.mode === 'combat') continue;
+        const d = Math.hypot(e.x - p.x, e.y - p.y);
+        if (d > r || (d > r * 0.5 && !w.clear(e.x, e.y, p.x, p.y))) continue;
+        run.ai.investigate(e, p.x, p.y, time, 0.35);
+      }
+    }
     run.events.emit('splash', p.x, p.y, r);
   }
 }

@@ -67,7 +67,7 @@ const FLOORS = {
   bz_rose: ['istanbul/stone_slab_rose.webp', 90], cobble: ['istanbul/cobble_basalt.webp', 60],
   bz_roof: ['istanbul/roof_terracotta.webp', 54], bz_marble: ['istanbul/marble_veined.webp', 90],
   cs_water: ['istanbul/water_teal.webp', 150], cs_stone: ['istanbul/stone_tile_worn.webp', 72],
-  cs_planks: ['istanbul/wood_planks_dark.webp', 54], cs_grating: ['istanbul/grating_rust.webp', 36],
+  cs_planks: ['istanbul/wood_planks_dark.webp', 54], cs_grating: ['istanbul/grating_rust.webp', 24],
   // D177: level 8 — the chase: the city's roads, the bridge's deck, the pavements, the Bosphorus, the ferry's deck
   ch_road: ['istanbul/asphalt_road.webp', 120], ch_bridge: ['istanbul/asphalt_dark.webp', 120], ch_walk: ['istanbul/paving_grey.webp', 72],
   ch_concrete: ['istanbul/concrete_light.webp', 120], ch_deck: ['istanbul/wood_planks_dark.webp', 54], ch_water: ['istanbul/water_bosphorus.webp', 160],
@@ -98,6 +98,7 @@ const WALLS = {
   bz_ashlar: ['istanbul/limestone_ashlar.webp', 90], bz_stucco: ['istanbul/stucco_ochre.webp', 96],
   bz_brick: ['istanbul/brick_ottoman.webp', 60], cistern: ['istanbul/cistern_stone.webp', 90],
   cs_wood: ['istanbul/wood_planks_dark.webp', 54], cs_steel: ['istanbul/grating_rust.webp', 36],
+  bz_tiles: ['istanbul/roof_terracotta.webp', 48], // (D176: the halls' gable roofs)
   // D177: the chase's city — white and cream stucco houses, the kerbs, the quay, the bridge's concrete, the ferry's hull
   ch_plaster: ['istanbul/plaster_white.webp', 96], ch_ochre: ['istanbul/stucco_cream.webp', 96], ch_kerb: ['istanbul/kerb_stone_grey.webp', 60],
   ch_quay: ['istanbul/stone_wall_grey.webp', 90], ch_concrete: ['istanbul/concrete_smooth.webp', 120], ch_ferry: ['istanbul/plaster_white.webp', 60],
@@ -110,6 +111,9 @@ const SPRITE_WALLS = { fence: 'mesh_fence', rail: 'guard_rail', banister: 'mf_ba
 const WALL_H = { parapet: 30, bulwark: 34 };
 /** D148: an edge that is never drawn — a roof's drop, the water's edge (it only stops walkers: core/LevelWorld.js). */
 const HIDDEN_WALLS = new Set(['edge', 'cfence', 'balustrade', 'ironfence']); // (D170: the mansion's terrace balustrade / garden railing — drawn by their props) // (D169: cfence — the plant's concrete fence: a solid wall drawn by its panels, data/props ee_fence)
+
+/** D176: wall styles capped in pale stone (outdoor walls — the bazaar, the cistern; the dark cap is the indoor plan's). */
+const STONE_CAPS = new Set(['bz_ashlar', 'bz_stucco', 'bz_brick', 'cistern', 'ch_plaster', 'ch_ochre', 'ch_quay']);
 
 /** D148: the ground height of a point in a zone (a raised platform: `elev`; a stair: `steps` rising along its axis). */
 export function zoneElev(z, x, y) {
@@ -196,6 +200,7 @@ export function officeMaterials(aniso = 4) {
   m.decal = new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.4 });
   m.wallTop = new THREE.MeshLambertMaterial({ color: 0x1b1e23 });
   m.wallTopLight = new THREE.MeshLambertMaterial({ color: 0x9a978f }); // D88: the training yards' concrete caps
+  m.wallTopStone = new THREE.MeshLambertMaterial({ color: 0xb59c7c }); // D176 (the audit: black bands round every roof): Istanbul's walls' pale stone caps
   // D79: rugs (atlas), soft contact shadows under furniture and along the walls
   m.rug = new THREE.MeshLambertMaterial({ map: atlas, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const soft = (paint) => { const c = cpuCanvas(128, 128); paint(c.g); const t = new THREE.CanvasTexture(c.canvas); return t; };
@@ -411,7 +416,7 @@ function buildBlock(B, putTex, outY) {
     side((x0 + x1) / 2, y1 - lw, x1 - x0, Math.PI, h, L); side((x0 + x1) / 2, y0 + lw, x1 - x0, 0, h, L);
     side(x1 - lw, (y0 + y1) / 2, y1 - y0, -Math.PI / 2, h, L); side(x0 + lw, (y0 + y1) / 2, y1 - y0, Math.PI / 2, h, L);
     side((x0 + x1) / 2, y1, x1 - x0, 0, h, L); side(x0, (y0 + y1) / 2, y1 - y0, -Math.PI / 2, h, L); side(x1, (y0 + y1) / 2, y1 - y0, Math.PI / 2, h, L);
-  } else buildGable({ rect: B.rect, eave: h, height: h + (B.rise || 36), ridge: B.ridge || 'x', gable: style }, putTex);
+  } else buildGable({ rect: B.rect, eave: h, height: h + (B.rise || 36), ridge: B.ridge || 'x', gable: style, tiles: B.tiles }, putTex); // (D176: its own tiles)
 }
 
 /** Merges non-indexed geometries (position / normal / uv) into one. */
@@ -604,7 +609,7 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
       const style = WALLS[w.style] ? w.style : 'int';
       putTex('wallArr', WALLS[style][0], `wall_${style}`, g.toNonIndexed());
       // (D148: a low wall's cap is its own stone, not the dark floor-plan cap of the tall walls)
-      put(w.style === 'yard' || WALL_H[w.style] ? 'wallTopLight' : 'wallTop', floorRect(horiz ? a : w.x0 - h, horiz ? w.y0 - h : a, horiz ? b : w.x0 + h, horiz ? w.y0 + h : b, 100, WH + 0.2));
+      put(STONE_CAPS.has(w.style) ? 'wallTopStone' : w.style === 'yard' || WALL_H[w.style] ? 'wallTopLight' : 'wallTop', floorRect(horiz ? a : w.x0 - h, horiz ? w.y0 - h : a, horiz ? b : w.x0 + h, horiz ? w.y0 + h : b, 100, WH + 0.2));
     }
     // D156 (user: the doors fitted to their frames, as real): a level with doors' height (`doorHeight`) — the wall goes
     // on over each doorway of a full-height wall (a lintel from the door's head up), the frame stands under it

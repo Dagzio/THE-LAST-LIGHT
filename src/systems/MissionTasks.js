@@ -149,6 +149,7 @@ export class MissionTasks {
       run.events.on('escaped', (e) => { if (e && e.capture && !run.over) run._setDefeat('escaped'); }),
       run.events.on('kill', (e) => { if (e && e.capture && !e.captured && !run.over) run._setDefeat('targetKilled'); }),
       run.events.on('kill', (e) => { if (e && e.protect && !run.over) run._setDefeat('protectedKilled'); }), // D165
+      run.events.on('kill', (e) => { if (e && e.civilian && run.level.noCivilianKills && !run.over) run._setDefeat('civilianKilled'); }), // QA D176
     ];
   }
 
@@ -320,7 +321,7 @@ export class MissionTasks {
    */
   _tailUpdate(o, dt, time) {
     const run = this.run, p = run.player, c = this._tailOf(o), C = TASKS.tail;
-    if (!c) return;
+    if (!c) { if (!run.over) run._setDefeat('sokolKilled'); return; } // (QA D176: killed — the trail to the buyer is gone)
     c.tailGo = true;
     c.eyes = c.eyes || { range: C.range, fov: C.fov }; // (his cone drawn: the tail's own eyes)
     if (c.ai.tailDone) { this._tailGone(o, c); if (o.done) run.has[o.done] = true; return; }
@@ -333,7 +334,7 @@ export class MissionTasks {
     // his eyes: his cone, no wall nor passer-by between
     let rate = 0;
     const a = Math.atan2(dy, dx) - c.faceAngle, off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
-    if (d <= C.range && off <= (C.fov * Math.PI) / 360 && w.clear(c.x, c.y, p.x, p.y, null, BLOCK.SIGHT) && !this._crowdBetween(c, p)) {
+    if (d <= C.range && off <= (C.fov * Math.PI) / 360 && w.clear(c.x, c.y, p.x, p.y, null, p.lowProfile ? BLOCK.SIGHT | BLOCK.LOW : BLOCK.SIGHT) && !this._crowdBetween(c, p)) {
       rate = d < C.near ? C.seeNear : C.see;
       if (Math.hypot(p.vx || 0, p.vy || 0) > 80 && p.stance !== 'crouch') rate *= C.running;
     } else if (d < C.feel) rate = C.feelRate;
@@ -868,6 +869,7 @@ export class MissionTasks {
     for (const pk of run.pickups) if ((cp.planted || []).includes(pk.def.id)) { pk.planted = true; pk.plantedAt = 0; pk.taken = true; this.planted.add(pk.def.id); } // D165
     for (const e of run.enemies) if ((cp.captured || []).includes(e.spawnIdx)) this.capture(e);
     for (let i = 0; i <= cp.objectiveIndex; i++) { const o = run.level.objectives[i]; for (const e of run.enemies) if (o && e.wakeOn === o.id) e.active = true; }
+    for (let i = 0; i < cp.objectiveIndex; i++) { const o = run.level.objectives[i]; const c = o && o.type === 'tail' && this._tailOf(o); if (c) { c.ai.tailDone = true; this._tailGone(o, c); } } // (D176: the tail behind — Sokol already gone down)
     if (this.lights && cp.lights) this.lights.restore(cp.lights);
     this._enterObjective();
     for (const pk of run.pickups) if (pk.def.kind === 'inspect' && this.inspected.has(pk.def.id)) pk.taken = true;

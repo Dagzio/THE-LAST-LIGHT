@@ -137,9 +137,9 @@ export class StealthOverlay {
         : ai.mode === 'combat' && Number.isFinite(ai.radioAt) && ai.radioFor > 0 ? 1 - Math.max(0, ai.radioAt - time) / ai.radioFor : -1;
       const fill = radio >= 0 ? radio : s;
       if ((radio >= 0 || (s > 0.02 && s < 1)) && bars < MAX_CONES) {
-        const top = 62 * (e.type.scale || 1) + 27, w = radio >= 0 ? 32 : 26; // (D161: above the HP bar and the '?' / '!' badge)
-        P.set(at.x, top, at.y - 4); S.set(w + 2, 4, 1); M.compose(P, this.faceCam, S); this.barBack.setMatrixAt(bars, M);
-        P.set(at.x - (w * (1 - fill)) / 2, top + 0.2, at.y - 3.8); S.set(Math.max(0.01, w * fill), 2.6, 1); M.compose(P, this.faceCam, S); this.barFill.setMatrixAt(bars, M);
+        const top = 62 * (e.type.scale || 1) + 27, w = radio >= 0 ? 32 : e.eyes ? 54 : 26, bh = e.eyes ? 7 : 4; // (D161: above the HP bar and the '?' / '!' badge; D176: Sokol's — big)
+        P.set(at.x, top, at.y - 4); S.set(w + 2, bh, 1); M.compose(P, this.faceCam, S); this.barBack.setMatrixAt(bars, M);
+        P.set(at.x - (w * (1 - fill)) / 2, top + 0.2, at.y - 3.8); S.set(Math.max(0.01, w * fill), bh - 1.4, 1); M.compose(P, this.faceCam, S); this.barFill.setMatrixAt(bars, M);
         this.barFill.setColorAt(bars, radio >= 0 ? BAR_RED : BAR_AMBER);
         bars++;
       }

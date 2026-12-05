@@ -11,7 +11,7 @@
 // Section 2 (the cistern): [СЦЕНА] Sokol dead, the same token; his phone — the last call from Lyra's line → [ЗВОНОК] Kane
 // cuts her off → [ЗАСАДА В ТЕМНОТЕ] torches in the dark, the water talks under his feet; the walkways are quiet — out by
 // the far stair.
-import { BAZAAR_PROPS, BAZAAR_WALLS, BAZAAR_SOLIDS } from './bazaar.props.js';
+import { BAZAAR_PROPS, BAZAAR_WALLS, BAZAAR_SOLIDS, BAZAAR_WALKS } from './bazaar.props.js';
 
 const PI = Math.PI;
 const W = ([x0, y0, x1, y1, style, gaps]) => ({ x0, y0, x1, y1, style, gaps });
@@ -25,51 +25,53 @@ const cs = (id, rect, floor = 'cs_water', extra = {}) => ({ id, rect, floor, ...
 const CISTERN_ZONES = ['c_w', 'c_m', 'c_e', 'c_f', 'c_ne', 'c_pump', 'c_se'];
 
 // the halls' masses (render: walls inside their collision walls, their terracotta roofs), the city round the bazaar
-const HALL = (rect) => ({ rect, h: 95.5, wall: 'bz_ashlar', roof: 'flat', top: 'bz_roof', lip: false });
+const HALL = (rect, ridge = 'x') => ({ rect, h: 95.5, wall: 'bz_ashlar', roof: 'gable', ridge, rise: 30, tiles: 'bz_tiles' }); // (D176 audit: tiled roofs, not flat slabs)
+const SLAB = (rect, h, top = 'cs_stone') => ({ rect, h, wall: 'bz_ashlar', roof: 'flat', top, lip: false });
 const CITY = (rect, h = 112) => ({ rect, h, wall: 'bz_stucco', roof: 'flat', top: 'bz_roof' });
 // the walkways over the water: wooden decks, iron grating, stone landings (render: low slabs; walked on — dry)
 const DECK = (rect) => ({ rect, h: 6, wall: 'cs_wood', roof: 'flat', top: 'cs_planks', lip: false });
 const GRATE = (rect) => ({ rect, h: 5, wall: 'cs_steel', roof: 'flat', top: 'cs_grating', lip: false });
 const LANDING = (rect) => ({ rect, h: 8, wall: 'cistern', roof: 'flat', top: 'cs_stone', lip: false });
-const DECKS = [[205, 2585, 290, 3600], [290, 2585, 2231, 2665], [290, 3515, 1225, 3595]];
-const GRATES = [[1525, 3440, 1630, 3520], [1630, 3200, 1710, 3520], [1710, 3200, 2135, 3280], [2135, 2780, 2215, 3280],
-  [2215, 2780, 2380, 2850], [2380, 2665, 2440, 2850], [1380, 3597, 1450, 3690], [1365, 3690, 2520, 3765], [2430, 3383, 2505, 3690]];
-const LANDINGS = [[1225, 3373, 1525, 3597], [2231, 2420, 2600, 2665], [10, 3600, 300, 3940]];
+const { decks: DECKS, grates: GRATES, landings: LANDINGS } = BAZAAR_WALKS; // (the generator's: its things on them stand at their height)
 
 // the stairs between the floors: the bazaar's flight down (north, at the east lane's top) → the cistern's south-west
 // landing (its door on the south wall)
 const STAIRS = [
-  { id: 'b_down', area: 'bazaar', door: { x: 2690, y: 10.75, elev: -60, view: 'ib_service_door_closed' }, out: [2690, 60, PI / 2], to: 'c_up', down: true, forward: true, leads: ['cistern'] },
+  { id: 'b_down', area: 'bazaar', needs: 'tailDone', door: { x: 2690, y: 10.75, elev: -60, view: 'ib_service_door_closed' }, out: [2690, 60, PI / 2], to: 'c_up', down: true, forward: true, leads: ['cistern'] },
   { id: 'c_up', area: 'cistern', door: { x: 110, y: 3939.25, elev: 8, view: 'ib_service_door_closed', rot: 2 }, out: [110, 3880, -PI / 2], to: 'b_down', leads: ['bazaar'] },
 ];
 const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, x: s.door.x, y: s.door.y, elev: s.door.elev, view: s.door.view, rot: s.door.rot || 0, label: s.down ? 'hud.goDown' : 'hud.goUp' });
 
 /** The passers-by: [type, x, y, look, patrol?] — they stand in twos and threes (a walker goes his round), hide when it starts. */
 const PASSERS = [
-  // the north-west court, round its fountain (the courier stops there and looks back)
-  ['passerA', 300, 430, -PI / 2], ['passerB', 345, 445, -PI / 2 - 0.5], ['passerC', 430, 400, PI],
+  // QA D176: the crowds stand on the lines Sokol looks back along (his long looks: the court's fountain, the café, the
+  // top of the stair) — a follower steps behind them
+  // the north-west court, by the arch he came through
+  ['passerA', 240, 420, -PI / 2 + 0.3], ['passerB', 262, 400, PI], ['passerC', 215, 445, -0.4],
   // the north arcade, at the shops
   ['passerB', 1010, 290, -PI / 2], ['passerA', 1050, 300, -PI / 2 - 0.4],
   // the square, round the great fountain
-  ['passerC', 1400, 640, 0.3], ['passerA', 1440, 610, PI + 0.4], ['passerB', 1820, 790, -PI / 2],
-  // the café court
-  ['passerA', 2330, 1180, PI], ['passerC', 2190, 1240, 0],
-  // walkers: the middle lane, the east lane
-  ['passerB', 700, 950, 0, [[700, 950, 2, 0], [1866, 990, 3, PI]]], ['passerC', 2660, 700, PI / 2, [[2660, 700, 2, PI / 2], [2660, 1380, 3, -PI / 2]]],
+  ['passerC', 1400, 640, 0.3], ['passerA', 1440, 610, PI + 0.4],
+  // the café court, between its tables and the middle lane he came by
+  ['passerA', 2120, 960, PI / 2], ['passerC', 2110, 1000, -PI / 2 + 0.3], ['passerB', 2160, 1000, PI],
+  // the east lane below the stair (his last look back)
+  ['passerB', 2650, 470, PI / 2], ['passerA', 2680, 480, PI], ['passerC', 2620, 520, 0], ['passerA', 2700, 520, -PI / 2],
+  // a walker in the middle lane
+  ['passerB', 700, 950, 0, [[700, 950, 2, 0], [1866, 990, 3, PI]]],
 ];
-const HIDE = [[120, 140], [760, 120], [1310, 640], [2300, 900], [700, 1300], [2700, 500]]; // (behind stalls and pillars)
+const HIDE = [[120, 140], [760, 120], [1310, 640], [2300, 900], [700, 1300], [2740, 620]]; // (behind stalls and pillars)
 const nearestHide = (x, y) => HIDE.reduce((b, h) => (Math.hypot(h[0] - x, h[1] - y) < Math.hypot(b[0] - x, b[1] - y) ? h : b));
 
 // Sokol's way through the bazaar: [x, y, wait s, look] — a look back at the court's fountain, at a shop, at the square,
 // at the café, a last one at the top of the stair; then down the steps to the door
 const ROUTE = [
-  [180, 1120, 0], [180, 700, 0], [190, 440, 0], [300, 300, 3.5, PI / 2], [560, 320, 0], [820, 250, 0], [1240, 285, 4, -PI / 2],
-  [1700, 280, 0], [1720, 600, 3, PI], [1800, 920, 0], [2250, 1100, 5, PI], [2650, 1100, 0], [2650, 450, 0],
+  [275, 1380, 3, -PI / 2], [180, 1120, 0], [180, 700, 0], [190, 440, 0], [300, 300, 3.5, PI / 2], [560, 320, 0], [820, 250, 0], [1240, 285, 4, -PI / 2],
+  [1575, 300, 0], [1720, 600, 3, PI], [1800, 920, 0], [2250, 1100, 5, PI], [2650, 1100, 0], [2650, 450, 0],
   [2690, 250, 2.5, PI / 2], [2690, 40, 0],
 ];
 
-const COLUMN_LAMPS = BAZAAR_PROPS.filter((p) => p.type === 'ib_cistern_column').filter((_, i) => i % 2 === 0)
-  .map((p) => ({ x: p.x, y: p.y + 14, kind: 'lamp', sx: 1.15, sz: 1.05 }));
+const COLUMN_LAMPS = BAZAAR_PROPS.filter((p) => p.type === 'ib_cistern_column')
+  .map((p, i) => ({ x: p.x, y: p.y + 14, kind: i % 2 ? 'dim' : 'lamp', sx: 1.5, sz: 1.3 }));
 
 export const BAZAAR = {
   id: 'bazaar',
@@ -83,6 +85,7 @@ export const BAZAAR = {
   wallHeight: 96,
   wallThickness: 20,
   outdoor: true,
+  noCivilianKills: true, // (QA D176: a passer-by killed — the failure)
   playerSpawn: { x: 275, y: 1720, angle: -PI / 2 }, // in the street, at the bazaar's gate
   menuModes: ['mission'],
   modes: { mission: {} },
@@ -90,13 +93,16 @@ export const BAZAAR = {
   enemyTypes: ['courierMan', 'rifleman', 'courier', 'passerA', 'passerB', 'passerC'],
   sounds: [],
   // the bazaar at sunset (warm, long light); the cistern under it — near dark (its few lamps)
-  lighting: { hemi: 0.95, key: 1.05, exposure: 1.0, sky: 0xffdcb0, ground: 0x4a3426, sun: 0xffc27e, background: 0x140d08 },
-  areaLighting: { cistern: { hemi: 0.5, key: 0.3, exposure: 0.98, sky: 0x6a7a90, ground: 0x0c0e12, sun: 0x9aaac4, background: 0x010203 } },
+  lighting: { hemi: 0.78, key: 1.25, exposure: 1.0, sky: 0xffdcb0, ground: 0x4a3426, sun: 0xffbe74, background: 0x140d08, sunDir: [-620, 420, 260] }, // (D176 audit: a low sunset sun)
+  areaLighting: { cistern: { hemi: 0.8, key: 0.05, exposure: 1.15, sky: 0x8a9cb4, ground: 0x2a2620, sun: 0x9aaac4, background: 0x010203 } }, // (D176 audit: no sun under the ground)
   water: { rects: [[0, 2410, 2258, 3950], [2258, 2410, 2700, 2905], [2258, 3383, 2700, 3950]], dry: [...DECKS, ...GRATES, ...LANDINGS] },
   stairs: STAIRS,
   blocks: [
     HALL([369, 479, 1143, 651]), HALL([603, 1035, 1989, 1131]), HALL([2007, 345, 2493, 551]),
-    HALL([2565, 9, 2611, 161]), HALL([2769, 9, 2791, 161]),
+    SLAB([2565, 9, 2611, 161], 95.5), SLAB([2769, 9, 2791, 161], 95.5),
+    // the gate's pylons (its finials and lanterns on them), the stair's newels
+    SLAB([196, 1512, 236, 1560], 140), SLAB([314, 1512, 354, 1560], 140),
+    SLAB([2610, 170, 2630, 190], 40), SLAB([2750, 170, 2770, 190], 40),
     CITY([-600, -600, 3400, -9]), CITY([-600, -9, -9, 2000]), CITY([2809, -9, 3400, 2000]), CITY([769, 1539, 2809, 2000], 104), CITY([-9, 1809, 769, 2000], 120),
     ...DECKS.map(DECK), ...GRATES.map(GRATE), ...LANDINGS.map(LANDING),
   ],
@@ -109,7 +115,7 @@ export const BAZAAR = {
     bz('b_nw', [0, 0, 630, 470], 'bz_rose'),
     bz('b_north', [630, 0, 2556, 336]),
     bz('b_carpet', [630, 336, 1152, 470]),
-    bz('b_plaza', [1152, 336, 1998, 876], 'bz_rose'),
+    bz('b_plaza', [1152, 336, 1998, 876]),
     bz('b_mid', [360, 660, 1152, 1026]),
     bz('b_mid2', [1152, 876, 1998, 1026]),
     bz('b_south', [594, 1140, 1998, 1530]),
@@ -123,7 +129,7 @@ export const BAZAAR = {
     cs('c_e', [1120, 2410, 1660, 3950]),
     cs('c_f', [1660, 2410, 2258, 3950]),
     cs('c_ne', [2258, 2410, 2700, 2905]),
-    cs('c_pump', [2258, 2905, 2700, 3383], 'cs_stone', { light: 'dim' }),
+    cs('c_pump', [2258, 2905, 2700, 3383], 'cs_stone', { light: 'dim', elev: 8, side: 'cistern' }),
     cs('c_se', [2258, 3383, 2700, 3950]),
     cs('c_exit', [2440, 2310, 2550, 2410], 'cs_stone', { steps: { axis: 'y', from: 40, to: 0, n: 6 }, side: 'cistern' }),
   ],
@@ -159,6 +165,16 @@ export const BAZAAR = {
 
   props: [
     ...BAZAAR_PROPS,
+    // the gate: finials on its pylons, a lantern on each, planters by them; the stair's newels' finials
+    { type: 'ib_stone_finial', x: 216, y: 1536, elev: 140 }, { type: 'ib_stone_finial', x: 334, y: 1536, elev: 140 },
+    { type: 'ib_wall_lantern_on', x: 216, y: 1560.6 }, { type: 'ib_wall_lantern_on', x: 334, y: 1560.6 },
+    { type: 'ib_planter_round', x: 168, y: 1600 }, { type: 'ib_shrub_round', x: 168, y: 1600, elev: 12 },
+    { type: 'ib_planter_round', x: 382, y: 1600 }, { type: 'ib_shrub_round', x: 382, y: 1600, elev: 12 },
+    { type: 'ib_stone_finial', x: 2620, y: 180, elev: 40 }, { type: 'ib_stone_finial', x: 2760, y: 180, elev: 40 },
+    // the east lane: lanterns along its wall, pots at its foot; an olive in the south-west court
+    ...[620, 820, 1020, 1220, 1420].map((y) => ({ type: 'ib_wall_lantern_on', x: 2789.4, y, rot: 1 })),
+    ...[720, 1120].map((y) => ({ type: 'ib_pot', x: 2772, y })), { type: 'ib_planter_square', x: 2766, y: 920 }, { type: 'ib_shrub_tall', x: 2766, y: 920, elev: 14 },
+    { type: 'ib_planter_square', x: 140, y: 1150 }, { type: 'ib_olive', x: 140, y: 1150, elev: 14 },
     // the cistern's two shut doors of the pump room (its west one stands open: the gap); the stair's doors are drawn as
     // the stairs' own leaves
     { type: 'ib_service_door_closed', x: 2450, y: 2915.75, rot: 0 }, { type: 'ib_service_door_closed', x: 2465, y: 3372.25, rot: 2 },
@@ -167,9 +183,11 @@ export const BAZAAR = {
 
   decals: [{ t: 'dirt', x: 275, y: 1560, w: 140 }, { t: 'scuff', x: 1548, y: 880, w: 160 }, { t: 'scuff', x: 2690, y: 300, w: 110 }],
   // the cistern's few lamps over the water (besides its work lamps): a pool on the platform, at the pump room's door, at the far stair
-  lights: [{ x: 1375, y: 3470, kind: 'lamp', sx: 1.3, sz: 1.2 }, { x: 2250, y: 3155, kind: 'lamp', sx: 0.9, sz: 0.9 }, { x: 2495, y: 2460, kind: 'lamp', sx: 1.1, sz: 1 },
+  lights: [{ x: 1375, y: 3470, kind: 'lamp', sx: 1.7, sz: 1.5 }, { x: 2250, y: 3155, kind: 'lamp', sx: 0.9, sz: 0.9 }, { x: 2495, y: 2460, kind: 'lamp', sx: 1.1, sz: 1 },
     // the cistern's warm lamps at the feet of every other column (pools of light — the dark between them to sneak through)
-    ...COLUMN_LAMPS],
+    ...COLUMN_LAMPS,
+    { x: 150, y: 3770, kind: 'lamp', sx: 1.3, sz: 1.2 }, { x: 2420, y: 2540, kind: 'lamp', sx: 1.3, sz: 1.2 }, // the landings
+    { x: 2380, y: 3020, kind: 'lamp', sx: 1, sz: 1 }, { x: 2600, y: 3280, kind: 'lamp', sx: 1, sz: 1 }],      // the pump room
 
   enemies: [
     // --- Sokol: his way through the bazaar (MissionTasks 'tail'); his body in the cistern (found there — section 2)
@@ -178,7 +196,7 @@ export const BAZAAR = {
     // --- the courier's lookouts (the alarm loses him): the court's corner, the north arcade, the east lane
     { type: 'courierMan', x: 90, y: 110, angle: 0.8, patrol: [[90, 110, 4, 0.8], [91, 110, 3, PI / 2]] },
     { type: 'courierMan', x: 2150, y: 300, angle: PI, patrol: [[2150, 300, 3, PI], [2400, 300, 3, PI]] },
-    { type: 'courierMan', x: 2730, y: 760, angle: PI / 2, patrol: [[2730, 760, 3, PI / 2], [2730, 1380, 3, -PI / 2]] },
+    { type: 'courierMan', x: 2760, y: 1480, angle: -PI / 2, patrol: [[2760, 1480, 6, -PI / 2], [2761, 1480, 4, PI]] }, // (QA D176: at the lane's south end)
     // --- the passers-by
     ...PASSERS.map(([type, x, y, angle, patrol]) => ({ type, x, y, angle, patrol, noCone: true, civilian: { hide: nearestHide(x, y), hideFace: angle, calm: 10, near: 520 } })),
   ],
@@ -207,9 +225,9 @@ export const BAZAAR = {
         // torches in the dark: along the north walkway, on the grating, at the pump room, wading the columns; one comes
         // down the stair behind him
         { type: 'rifleman', x: 2300, y: 2625, angle: PI, patrol: [[2300, 2625, 2, PI], [900, 2625, 2, 0]] },
-        { type: 'courierMan', x: 1750, y: 3240, angle: 0, torch: true, patrol: [[1750, 3240, 2, 0], [2100, 3240, 2, PI]] },
+        { type: 'courierMan', x: 1750, y: 3330, angle: 0, torch: true, patrol: [[1750, 3330, 2, 0], [2100, 3330, 2, PI]] },
         { type: 'courierMan', x: 2468, y: 3520, angle: -PI / 2, torch: true, patrol: [[2468, 3520, 2, -PI / 2], [2468, 3720, 2, PI / 2]] },
-        { type: 'rifleman', x: 2420, y: 3150, angle: PI },
+        { type: 'rifleman', x: 2420, y: 3150, angle: 2.4 },
         { type: 'courierMan', x: 820, y: 2900, angle: PI / 2, torch: true, patrol: [[820, 2900, 2, PI / 2], [820, 3420, 2, -PI / 2]] },
         { type: 'rifleman', x: 110, y: 3880, angle: -PI / 2, hunt: true, delay: 9 },
       ],

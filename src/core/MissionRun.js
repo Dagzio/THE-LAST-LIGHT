@@ -576,6 +576,7 @@ export class MissionRun {
   useStairs(id, time = this.lastTime) {
     const S = this.level.stairs, s = S && S.find((q) => q.id === id), p = this.player;
     if (!s || this.transit || this.over || !p.alive || p.dodging || p.takedown) return false;
+    if (s.needs && !this.has[s.needs]) return false; // (D176: the bazaar's stair down — once Sokol has gone down it)
     this.transit = { s, t0: time, moved: false };
     this.openDoor(s.id, time);
     p.invulnerableUntil = Math.max(p.invulnerableUntil, time + TRANSIT.out + TRANSIT.hold + TRANSIT.in + 0.3);

@@ -66,7 +66,7 @@ export class MissionTakedown {
     }
     const e = this._findTakedown();
     // D159 (user: the man to be taken alive is not knocked out from behind — he is tied up: MissionTasks personTarget)
-    this.takedownTarget = e && !e.captured && !e.capture && !e.protect && !e.ai.aware && e.ai.mode !== 'search' && !e.ai.investigate && !(e.ai.suspicion > 0.3) ? e : null;
+    this.takedownTarget = e && !e.captured && !e.capture && !e.protect && !e.tail && !e.civilian && !e.ai.aware && e.ai.mode !== 'search' && !e.ai.investigate && !(e.ai.suspicion > 0.3) ? e : null;
     if (this.takedownTarget) {
       const viaE = !run.interactTarget && input.consumePressed('interact'); // (touch: the context button; as in stealth)
       if (input.consumePressed('takedown') || viaE) this._startTakedown(this.takedownTarget, time);

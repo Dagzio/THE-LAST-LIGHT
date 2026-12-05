@@ -319,7 +319,7 @@ export const OFFICE_BUILDS = {
   hull(ctx, out, W, D, H) {
     const P = VEHICLE_HULLS[ctx.key];
     if (!P) return;
-    const longZ = P.long === 'z', La = longZ ? D : W, Sw = longZ ? W : D, N = P.side.length, J = P.end.length, LV = 7;
+    const longZ = P.long === 'z', La = longZ ? D : W, Sw = longZ ? W : D, N = P.side.length, J = P.end.length, LV = 10; // (D178: 10 levels — a smoother cabin)
     const endAt = (yf) => { const j = Math.min(J - 1, Math.max(0, yf * J - 0.5)), j0 = Math.floor(j), j1 = Math.min(J - 1, j0 + 1), t = j - j0; return [P.end[j0][0] + (P.end[j1][0] - P.end[j0][0]) * t, P.end[j0][1] + (P.end[j1][1] - P.end[j0][1]) * t]; };
     // the sections (the stations whose roof line is up: the picture's empty ends left out)
     const secs = [];
@@ -338,18 +338,21 @@ export const OFFICE_BUILDS = {
     secs[0].a -= La / N / 2; secs[secs.length - 1].a += La / N / 2;
     const V = (a, s, y) => (longZ ? [s, y, a] : [a, y, s]);
     const pos = [], uvs = [], nor = [];
-    const face = (A3, B3, C3) => {
+    const face = (A3, B3, C3, cap = false) => {
       const ux = B3[0] - A3[0], uy = B3[1] - A3[1], uz = B3[2] - A3[2], vx = C3[0] - A3[0], vy = C3[1] - A3[1], vz = C3[2] - A3[2];
       let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       const l = Math.hypot(nx, ny, nz);
       if (l < 1e-6) return;
       nx /= l; ny /= l; nz /= l;
-      // the picture that looks this way: from above (a little favoured — the camera looks down), a side, an end
+      // the picture that looks this way: from above (a little favoured — the camera looks down), a side, an end.
+      // D178 (the audit: tail-lights on the van's sides, glass shards on the compact's): a side's strip shows the top or
+      // its side's picture only; the end pictures only on the two end caps
       const ax = Math.abs(nx), az = Math.abs(nz), up = ny * 1.15;
+      const sideN = longZ ? nx : nz, endN = longZ ? nz : nx;
       let view;
-      if (up >= ax && up >= az) view = 'top';
-      else if (ax >= az) view = nx > 0 ? 'right' : 'left';
-      else view = nz > 0 ? 'front' : 'back';
+      if (cap) view = up >= Math.abs(endN) ? 'top' : longZ ? (nz > 0 ? 'front' : 'back') : (nx > 0 ? 'right' : 'left');
+      else if (up >= Math.abs(sideN)) view = 'top';
+      else view = longZ ? (nx > 0 ? 'right' : 'left') : (nz > 0 ? 'front' : 'back');
       for (const q of [A3, B3, C3]) { pos.push(q[0], q[1], q[2]); nor.push(nx, ny, nz); uvs.push(...hullUV(ctx, view, q, W, D, H)); }
     };
     const quadF = (a, b, c, d) => { face(a, b, c); face(a, c, d); };
@@ -372,7 +375,7 @@ export const OFFICE_BUILDS = {
       const C = V(s.a, cs / M, cy / M);
       for (let i = 0; i < M; i++) {
         const p0 = V(s.a, s.pts[i][0], s.pts[i][1]), p1 = V(s.a, s.pts[(i + 1) % M][0], s.pts[(i + 1) % M][1]);
-        if ((sg > 0) !== longZ) face(C, p1, p0); else face(C, p0, p1);
+        if ((sg > 0) !== longZ) face(C, p1, p0, true); else face(C, p0, p1, true);
       }
     }
     const g = new THREE.BufferGeometry();

@@ -348,6 +348,9 @@ export class Renderer3D {
 
   /** D88 / D176: the level's (its floor's) light — the fill, the key, the exposure, the colours, the background. */
   _applyLight(Lt) {
+    // D176 (the audit: a noon sun over the sunset bazaar): a level's own sun direction (its shadows long and low)
+    const d = Lt.sunDir ? new THREE.Vector3(...Lt.sunDir) : SUN_DIR;
+    this.sunDir = d; const z = d.clone().normalize(); this.sunX = new THREE.Vector3(0, 1, 0).cross(z).normalize(); this.sunY = z.clone().cross(this.sunX);
     this.hemi.intensity = Lt.hemi; this.sun.intensity = Lt.key; this.renderer.toneMappingExposure = Lt.exposure;
     this.levelExposure = Lt.exposure; // D165: the blackout scene dims it (the HUD stays lit)
     this.hemi.color.set(Lt.sky ?? 0xc9d6ec); this.hemi.groundColor.set(Lt.ground ?? 0x2b2722); this.sun.color.set(Lt.sun ?? 0xffe6c8);
@@ -467,7 +470,7 @@ export class Renderer3D {
   /** The hero casts a real shadow whenever shadows are on; the enemies only on presets with crowdShadows (High). */
   _castShadow(v) {
     const pr = QUALITY_PRESETS[this.quality];
-    const on = !!pr.shadows && (v.isHero || !!pr.crowdShadows);
+    const on = !!pr.shadows && !v.noShadow && (v.isHero || !!pr.crowdShadows); // (D176: the bazaar's passers-by — none: the crowd's cost)
     v.mesh.castShadow = on;
     for (const g of Object.values(v.guns)) g.castShadow = on;
   }
@@ -1071,7 +1074,7 @@ export class Renderer3D {
   }
 
   /** D85: a noise of the run (event 'noise') → an expanding ring on the floor (stealth runs only). */
-  noise(x, y, r) { if (this.stealthOverlay && this.map && this.map.modeId === 'stealth') this.stealthOverlay.addNoise(x, y, r, this.lastSyncTime); } // D90: not on the training ground
+  noise(x, y, r) { if (this.stealthOverlay && this.map && (this.map.modeId === 'stealth' || this.map.water)) this.stealthOverlay.addNoise(x, y, r, this.lastSyncTime); } // D90: not on the training ground (D176: the cistern's splashes)
 
   busy() { return this.guard.busy(); }
 
@@ -1160,11 +1163,12 @@ export class Renderer3D {
     this.camera.lookAt(x, 0, z);
     // D81: the shadow map moves in whole texels (shadow edges no longer crawl / flicker while the camera follows)
     const sh = this.sun.shadow, texel = (sh.camera.right - sh.camera.left) / Math.max(1, sh.mapSize.x);
-    const r = x * SUN_X.x + z * SUN_X.z, u = x * SUN_Y.x + z * SUN_Y.z;
+    const SX = this.sunX || SUN_X, SY = this.sunY || SUN_Y, SD = this.sunDir || SUN_DIR;
+    const r = x * SX.x + z * SX.z, u = x * SY.x + z * SY.z;
     const dr = Math.round(r / texel) * texel - r, du = Math.round(u / texel) * texel - u;
-    const tx = x + SUN_X.x * dr + SUN_Y.x * du, ty = SUN_X.y * dr + SUN_Y.y * du, tz = z + SUN_X.z * dr + SUN_Y.z * du;
+    const tx = x + SX.x * dr + SY.x * du, ty = SX.y * dr + SY.y * du, tz = z + SX.z * dr + SY.z * du;
     this.sun.target.position.set(tx, ty, tz);
-    this.sun.position.set(tx + SUN_DIR.x, ty + SUN_DIR.y, tz + SUN_DIR.z);
+    this.sun.position.set(tx + SD.x, ty + SD.y, tz + SD.z);
   }
 
   /** Client (CSS px) → point in world units on the plane at height h (0: the ground; D110: the gun's height for the aim). */
@@ -1256,6 +1260,14 @@ export class Renderer3D {
     }
     fx += this.snipeX || 0; fy += this.snipeY || 0;
     if (run.chase) { const L = Math.min(300, run.chase.speed * 0.75); fx += Math.cos(run.chase.heading) * L; fy += Math.sin(run.chase.heading) * L; } // D177: ahead of the car
+    { // QA D176: following Sokol the camera leans towards him (0.45 of the way, ≤ 250) — he stays on the screen
+      const o = run.objective, c = o && o.type === 'tail' && !paused ? run.enemies.find((e) => e.tail && e.alive && !e.gone) : null;
+      let tx = 0, ty = 0;
+      if (c) { tx = (c.x - p.x) * 0.45; ty = (c.y - p.y) * 0.45; const L = Math.hypot(tx, ty); if (L > 250) { tx *= 250 / L; ty *= 250 / L; } }
+      const k = Math.min(1, frameDt * 2.5);
+      if (!paused) { this.tailX = (this.tailX || 0) + (tx - (this.tailX || 0)) * k; this.tailY = (this.tailY || 0) + (ty - (this.tailY || 0)) * k; }
+      fx += this.tailX || 0; fy += this.tailY || 0;
+    }
     // D107 (user, the phone): the camera leads ahead of the moving hero (~18 % of the view towards where he walks, eased),
     // centred on him again when he stands; a level zone may frame higher on a phone (the top hint covered the targets)
     if (!paused && run.autoFire) {
@@ -1344,6 +1356,7 @@ export class Renderer3D {
       v = this._newView(this.templates && this.templates[key] ? key : 'enemy', L.tint ?? 0xffffff, gunModelOf(e.gun ? e.gun.stats.id : 'enemy_rifle'), L.scale || 1, Math.abs(e.id), L.armor > 0 ? CHAR_LOOK.armored : null);
       if (!v) return null;
       if (L.unarmed && e.id >= 0) v.setGun(null); // D148: the dispatcher carries nothing (D161: and his arms are his own)
+      if (e.civilian) { v.noShadow = true; this._castShadow(v); } // D176
       if (e.id >= 0) this.views.set(e.id, v);
     }
     return v;
