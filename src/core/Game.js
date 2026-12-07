@@ -21,6 +21,7 @@ import { AUTO_AIM } from '../data/player.js';
 import { AI_TUNING } from '../data/humans.js';
 import { nextLevelId, isLastLevel, defaultLevelSelection, isLevelOpen } from '../systems/Campaign.js';
 import { CHEATS } from '../config/constants.js';
+import { applyCheatFlags, cheatAction, CHEAT_FLAGS } from '../systems/Cheats.js';
 
 export class Game {
   /** @param {HTMLCanvasElement} canvas2d input surface of the menus @param {HTMLCanvasElement} canvas3d level run */
@@ -74,6 +75,8 @@ export class Game {
     this.frameListeners = new Set();
     this.progress = new Progress();  // the only owner of the profile
     this.economy = this.progress;    // (legacy name read by a few UI parts: loadStatus)
+    // D180: the debug panel's toggles (CHEATS builds only; kept for the session, never saved)
+    this.cheats = Object.fromEntries(CHEAT_FLAGS.map((k) => [k, false]));
 
     // Defeat / victory are reported once by the run; the profile is updated first, then the state changes.
     this.events.on('mapDefeat', () => {
@@ -116,6 +119,7 @@ export class Game {
       this.run.autoAim.inView = this.inView || null;      // D75: at enemies on the screen only
       this.run.ai.inView = this.inViewAI || null;         // D82: enemies fire only from the screen
       if (this.run.mode && 'inView' in this.run.mode) this.run.mode.inView = this.inViewAI || null; // D85: survival spawns off screen
+      if (CHEATS) applyCheatFlags(this.run, this.cheats); // D180
       this.run.update(this.input, dt, this.clock.time);
       // D165: a breach's slow motion — the run's own game speed (the next steps shorter, smooth)
       const ts = this.run.mode && this.run.mode.timeScale ? this.run.mode.timeScale(this.clock.time) : 1;
@@ -188,6 +192,27 @@ export class Game {
 
   /** Test cheat (CHEATS): main menu logo tap → every level opens. @returns {boolean} something changed */
   cheatUnlockAllMaps() { return CHEATS && this.progress.cheatUnlockAll() > 0; }
+
+  /** D180 (CHEATS only): a debug panel toggle (systems/Cheats.js CHEAT_FLAGS) on / off — applied at once. */
+  setCheat(flag, on) {
+    if (!CHEATS || !(flag in this.cheats)) return false;
+    this.cheats[flag] = !!on;
+    if (this.run) applyCheatFlags(this.run, this.cheats);
+    return true;
+  }
+
+  /** D180 (CHEATS only): a debug panel action on the running level (heal, weapon, skip, win…). */
+  cheat(action, arg) {
+    if (!CHEATS || !this.run || this.loading || !this.sm.inMap || this.sm.mapOver) return false;
+    return cheatAction(this.run, action, arg);
+  }
+
+  /** D180 (CHEATS only): the camera pulled in / out (×k of the level's own zoom; presentation only). */
+  setCheatZoom(k) {
+    if (!CHEATS || !this.renderer3d || !(k > 0)) return false;
+    this.renderer3d.cheatZoom = k;
+    return true;
+  }
 
   selectMap(id) { if (getLevel(id) && this.isMapUnlocked(id)) this.selectedMapId = id; }
 

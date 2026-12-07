@@ -1981,3 +1981,44 @@ body.scoped #world3d { cursor: none; }
 body.scoped .kiosk-prompt, body.scoped .crate-prompt, body.scoped #ctxPrompt,
 body.scoped .act-dash, body.scoped .act-grenade, body.scoped .touch-fire-zone,
 body.scoped .grenade-neon, body.scoped .sneak-neon, body.scoped .interact-neon, body.scoped .cover-neon, body.scoped .dash-neon { visibility: hidden; }
+
+/* ===== D180: the debug panel (CHEATS builds only — ui/CheatPanel.js builds it; a release has none of it) ===== */
+.dbg-btn { position: absolute; z-index: 2; top: var(--safe-t); left: calc(var(--safe-l) + var(--ring) + var(--gap)); color: #ffd36a; }
+.dbg-btn .ico { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+body.map-over .dbg-btn { visibility: hidden; }
+.cheat-panel { width: min(1040px, 100%); max-height: 100%; display: flex; flex-direction: column; }
+.cheat-head { align-items: center; gap: 16px; padding-left: 24px; }
+.cheat-title { font-family: var(--font-display); font-weight: 800; font-stretch: condensed; font-size: calc(26px * var(--fs)); letter-spacing: 0.12em; color: #ffd36a; }
+.cheat-info { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(15px * var(--fs)); color: var(--c-muted); }
+.cheat-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 36px; padding: 18px 36px 24px; }
+.cheat-sec { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cheat-wide { grid-column: 1 / -1; }
+.cheat-sec h4 { margin-top: 6px; font-family: var(--font-display); font-weight: 800; font-stretch: condensed; font-size: calc(18px * var(--fs)); letter-spacing: 0.1em; text-transform: uppercase; color: #fff; }
+.cheat-sec h4 small, .cheat-row small { margin-left: 0.6em; font-family: var(--font-body, sans-serif); font-weight: 400; font-size: calc(13px * var(--fs)); letter-spacing: 0; text-transform: none; color: var(--c-muted); }
+.cheat-row { min-height: 40px; font-size: calc(19px * var(--fs)); }
+.cheat-row .check { width: 22px; height: 22px; }
+.cheat-acts, .cheat-seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.cheat-btn {
+  min-height: 40px; padding: 0 0.9em; font-family: var(--font-display); font-weight: 700; font-stretch: condensed;
+  font-size: calc(17px * var(--fs)); letter-spacing: 0.04em; white-space: nowrap; color: #e6e9ec;
+  background: #2b3036; box-shadow: 0 2px 0 #121417;
+}
+.cheat-btn:active { transform: translateY(2px); box-shadow: none; }
+.cheat-btn.on { color: #121417; background: var(--c-orange); }
+.cheat-btn.strong { background: #6a3530; }
+.cheat-guns { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.cheat-gun {
+  min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px;
+  font-size: calc(13px * var(--fs)); color: #c6ccd2; background: #23272c; box-shadow: 0 2px 0 #121417;
+}
+.cheat-gun img { height: 26px; max-width: 100%; object-fit: contain; }
+.cheat-gun span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.cheat-gun.on { color: #fff; outline: 2px solid var(--c-orange); outline-offset: -2px; }
+.cheat-gun:active { transform: translateY(2px); box-shadow: none; }
+.dbg-stats {
+  position: absolute; z-index: 3; top: calc(var(--safe-t) + 74px); left: 50%; transform: translateX(-50%); /* (under the objective, centred: clear of the corner buttons and the phone's ammo) */
+  padding: 4px 8px; font: 12px/1.4 ui-monospace, Consolas, monospace; white-space: pre; color: #d8f3c6;
+  background: rgba(0, 0, 0, 0.6); pointer-events: none;
+}
+.dbg-stats[hidden] { display: none; }
+@media (max-height: 500px) { .cheat-body { padding: 10px 36px 14px; gap: 4px 28px; } .cheat-guns { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); } }

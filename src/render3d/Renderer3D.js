@@ -1282,6 +1282,7 @@ export class Renderer3D {
       const zz = this._camZone(run, p) || {};
       let want = (TOUCH && zz.zoomTouch) || zz.zoom || 1; // (D149: a phone sees less — its own zoom)
       if (run.chase) want = (TOUCH ? 1.5 : 1.35) + Math.min(0.45, run.chase.speed / 1000); // D177: the faster, the further out
+      want *= this.cheatZoom || 1; // D180: the debug panel's camera (CHEATS builds only)
       this.zoom += (want - this.zoom) * Math.min(1, frameDt * 2.2);
       if (Math.abs(this.zoom - this.rig.zoom) > 0.002) { this.rig.setZoom(this.zoom); this._fitShadow(); }
     }

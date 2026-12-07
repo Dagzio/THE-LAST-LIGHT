@@ -43,7 +43,7 @@ export class Searchlights {
         const a = D.from + (D.to - D.from) * k;
         L.x = D.x + Math.cos(a) * D.reach; L.y = D.y + Math.sin(a) * D.reach;
       }
-      const inLight = p.alive && Math.hypot(p.x - L.x, p.y - L.y) <= L.r && !this._sheltered(p.x, p.y);
+      const inLight = p.alive && !p.ghost && Math.hypot(p.x - L.x, p.y - L.y) <= L.r && !this._sheltered(p.x, p.y);
       L.exposure = inLight ? L.exposure + dt : Math.max(0, L.exposure - dt * 1.5);
       L.hot = Math.min(1, L.exposure / D.spot);
       if (D.kind === 'heli') {

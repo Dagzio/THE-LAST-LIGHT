@@ -334,7 +334,8 @@ export class MissionTasks {
     // his eyes: his cone, no wall nor passer-by between
     let rate = 0;
     const a = Math.atan2(dy, dx) - c.faceAngle, off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
-    if (d <= C.range && off <= (C.fov * Math.PI) / 360 && w.clear(c.x, c.y, p.x, p.y, null, p.lowProfile ? BLOCK.SIGHT | BLOCK.LOW : BLOCK.SIGHT) && !this._crowdBetween(c, p)) {
+    if (p.ghost) rate = 0; // (D180: the test cheat)
+    else if (d <= C.range && off <= (C.fov * Math.PI) / 360 && w.clear(c.x, c.y, p.x, p.y, null, p.lowProfile ? BLOCK.SIGHT | BLOCK.LOW : BLOCK.SIGHT) && !this._crowdBetween(c, p)) {
       rate = d < C.near ? C.seeNear : C.see;
       if (Math.hypot(p.vx || 0, p.vy || 0) > 80 && p.stance !== 'crouch') rate *= C.running;
     } else if (d < C.feel) rate = C.feelRate;

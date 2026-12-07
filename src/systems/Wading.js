@@ -35,7 +35,7 @@ export class Wading {
     const runAt = (PLAYER.moveSpeed || 95) * 0.8;
     const r = p.stance === 'crouch' ? C.sneak : sp >= runAt ? C.run : C.walk;
     run.noise(p.x, p.y, r, 'quiet');
-    if (!run.ai.stealth) { // (QA D176: a story mission has no stealth hearing — the guards near come to look all the same)
+    if (!run.ai.stealth && !p.ghost) { // (QA D176: a story mission has no stealth hearing — the guards near come to look all the same)
       const w = run.levelWorld.world;
       for (const e of run.enemies) {
         if (!e.alive || e.civilian || e.tail || e.drive || e.harmless || e.ai.mode === 'combat') continue;

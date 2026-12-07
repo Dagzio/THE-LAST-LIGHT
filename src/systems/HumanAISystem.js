@@ -87,7 +87,7 @@ export class HumanAISystem {
 
   // ---------------- perception ----------------
   _sees(e, p) {
-    if (!p.alive) return false;
+    if (!p.alive || p.ghost) return false; // (D180: the test cheat)
     const V = e.type.view, dx = p.x - e.x, dy = p.y - e.y, d2 = dx * dx + dy * dy;
     const tracking = e.ai.mode === 'combat';
     // D149 (user): a sneaking hero (C / the touch button) is seen nearer and never felt from behind — until a fight
@@ -113,7 +113,7 @@ export class HumanAISystem {
     const dt = Number.isFinite(ai.thoughtAt) ? Math.min(0.5, time - ai.thoughtAt) : 0;
     ai.thoughtAt = time;
     let seen = false, rate = 0;
-    if (p.alive && this._onScreen(e)) { // (D161: off the screen he notices nothing)
+    if (p.alive && !p.ghost && this._onScreen(e)) { // (D161: off the screen he notices nothing; D180: the ghost cheat)
       const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy);
       const busy = e.busy && ai.mode === 'idle';
       const search = this.searching(time);
@@ -189,6 +189,7 @@ export class HumanAISystem {
 
   /** D85: a noise in stealth (running steps, a silenced / loud shot, a takedown) — heard within r, half through walls. */
   hearStealth(enemies, x, y, r, kind, time) {
+    if (this.ghost) return; // D180: the test cheat
     const S = this.stealth;
     for (const e of enemies) {
       if (!e.alive || e.ai.mode === 'combat' || e.ai.mode === 'grabbed') continue;
@@ -478,6 +479,7 @@ export class HumanAISystem {
 
   /** A shot / blast heard at (x, y) with this loudness (units). */
   hear(enemies, x, y, noise, time) {
+    if (this.ghost) return; // D180: the test cheat
     if (this.weather && this.weather.open(x, y)) noise *= this.weather.noise; // D165: the blizzard covers it
     for (const e of enemies) {
       if (!e.alive || e.ai.mode === 'combat') continue;

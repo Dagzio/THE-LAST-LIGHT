@@ -57,6 +57,8 @@ export class Player {
     this.poisonEvery = 1;
     this.lastHitAt = -Infinity; // presentation: hurt flash
     this.damageTakenMult = 1;   // permanent ARMOR upgrade (−2% per rank), set from the loadout
+    this.god = false;           // D180: test cheats (CHEATS builds only, systems/Cheats.js): no damage
+    this.ghost = false;         // D180: …the enemies neither see nor hear him
   }
 
   isInvulnerable(time) { return time < this.invulnerableUntil; }
@@ -77,6 +79,7 @@ export class Player {
    */
   applyDamage(amount, time, hitInvulnerability = PLAYER.hitInvulnerability, ignoreInvulnerability = false) {
     if (!this.alive || !(amount > 0) || !Number.isFinite(amount)) return 0;
+    if (this.god) return 0; // D180: the test cheat
     if (!ignoreInvulnerability && this.isInvulnerable(time)) return 0; // D62: poison ticks go through it
     const reduced = amount * (this.damageTakenMult > 0 ? this.damageTakenMult : 1);
     // D89: the training ground never kills him (minHp — the ambush only hurts; D128: then the wounds heal by themselves)

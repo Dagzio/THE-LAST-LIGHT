@@ -20,6 +20,7 @@ import { ScopeView } from './ui/ScopeView.js';
 import { preloadIcons } from './data/icons.js';
 import { openAirMap, openAirDistance } from './core/openAir.js';
 import { initDebugOverlay } from './ui/DebugOverlay.js';
+import { CheatPanel } from './ui/CheatPanel.js';
 
 const ENEMY_SHOT_SFX = { enemy_pistol: 'pistol.shot', enemy_rifle: 'assault_rifle.shot', enemy_heavy: 'assault_rifle.shot', enemy_sniper: 'assault_rifle.shot', enemy_shotgun: 'assault_rifle.shot' }; // (D165: TODO the shotgun's own file)
 
@@ -199,6 +200,7 @@ new ScopeView(game); // D174 / D175: the sniper rifle's scope — a magnifier ×
 
   if (DEBUG_ENABLED) initDebugOverlay(game); // H5: off in the project (constant false)
   if (DEBUG_MODELS || CHEATS) window.__game = game; // the dev viewer / the test builds read the live game (never in a release)
+  if (CHEATS) new CheatPanel(game, ui); // D180: the debug panel with the test cheats (never in a release)
   if (DEBUG_MODELS) import('./dev/debug-models.js').then((m) => m.initModelViewer()).catch((e) => console.error(e));
 
   game.start();
