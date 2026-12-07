@@ -1385,7 +1385,7 @@ export class Renderer3D {
     if (!gAim) this.gAimAt = undefined;
     h.update(p.alive ? dt : (this.frameDt || 0), {
       speed: p.dodging ? 0 : Math.min(speed, 200),
-      moveRel: speed > 1 ? moveDir - this.bodyYaw : 0,
+      moveRel: speed > 1 ? moveDir - (this.bodyYaw - (p.stance === 'crouch' && !p.cover ? h.aimYaw || 0 : 0)) : 0, // (D183: the sneak — by the model's own facing, its kept aim turn counted)
       aim: run.heroAiming,
       reload: w.reloading ? w.reloadProgress(time) : -1,
       reloadClip: pistolReloadOf(w.reloadStartedAt), // D84: one of the user's two pistol reloads, per reload
@@ -1398,6 +1398,7 @@ export class Renderer3D {
       dodge: p.dodging ? Math.min(1, Math.max(0, (time - p.dodgeStartAt) / Math.max(0.01, p.dodgeEndsAt - p.dodgeStartAt))) : -1, // D82: the roll clip
       dodgeClip: dodgeOf(p).clip,                                                                                                 // D83: which roll
       cover: p.alive && p.cover ? p.cover.kind : null,                                                                            // D83: cover poses
+      hero: true, // (D183: the hero's own rules — his sneak keeps its aim turn)
       crouch: p.alive && !p.cover && p.stance === 'crouch',                                                                        // D85: stealth crouch
       peek: p.alive && p.peek ? p.peek.k : 0,                                                                                       // D87: leaning out of the corner
       peekSide: p.peek ? p.peek.side : 0,                                                                                           // D90: +1 his right, −1 his left

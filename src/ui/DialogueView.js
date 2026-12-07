@@ -35,7 +35,7 @@ export class DialogueView {
     ev.on('mapStarted', () => { this._reset(); this._levelEvent('start'); });
     ev.on('pickup', (kind) => this._levelEvent(kind));
     ev.on('copyDone', () => this._levelEvent('copy'));
-    ev.on('dialogue', (id) => this.open(id));
+    ev.on('dialogue', (id, always) => this.open(id, !!always)); // (D183: `always` — the player's own questioning: even if seen)
     ev.on('mapDefeat', () => this._reset());
     ev.on('mapVictory', () => this._reset());
     game.sm.onChange(() => { if (!game.sm.inMap) this._reset(); });
@@ -59,16 +59,16 @@ export class DialogueView {
     this.openMany([].concat(set[kind]));
   }
 
-  /** Opens a dialogue by id (once per run); another one open → it waits. */
-  open(id) { return this.openMany([id]); }
+  /** Opens a dialogue by id (once per run); another one open → it waits. `always` — even if seen before (D183). */
+  open(id, always = false) { return this.openMany([id], always); }
 
   /** D120: several dialogues as one conversation (their lines in order; SKIP closes all of it). */
-  openMany(ids) {
+  openMany(ids, always = false) {
     const lines = [], took = [];
     for (let id of ids) {
       if (!DIALOGUES[id] || this.played.has(id)) continue;
       // D128 (user): a dialogue read or skipped once (any run before) never plays again
-      if (this.game.isDialogueSeen && this.game.isDialogueSeen(id)) continue;
+      if (!always && this.game.isDialogueSeen && this.game.isDialogueSeen(id)) continue;
       this.played.add(id);
       took.push(id);
       if (this.game.touchMode && DIALOGUES[`${id}.touch`]) id = `${id}.touch`; // D93: the phone's own variant

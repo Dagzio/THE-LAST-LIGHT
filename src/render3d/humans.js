@@ -912,7 +912,11 @@ export class HumanView {
     const tk = ease('tied', st.tied && !dead ? 1 : 0, 0.5);
     if (tk > 0.01) this._tied(tk); else if (this._tie) this._tie.visible = false;
     // D86: eased — the leftover sway of the stride no longer rocks the whole body from side to side
-    this.aimYaw += (yawNow * aimW - this.aimYaw) * Math.min(1, Math.max(0, dt) * A.aimYawRate);
+    // D183 (user: the crouched hero turned to the sides by himself): sneaking along (the stealth crouch, aiming, not in
+    // cover) the kneeling aim's turn is kept — it was dropped at every step and taken again at every stop (the torso
+    // swung ~25°, the legs stepped ~45° after it, and back); the legs walk by the model's own facing (Renderer3D moveRel)
+    const sneakHold = !!st.hero && !!st.crouch && !st.cover && !!st.aim && sp >= 10 && !dead;
+    if (!sneakHold) this.aimYaw += (yawNow * aimW - this.aimYaw) * Math.min(1, Math.max(0, dt) * A.aimYawRate);
   }
 
   /** The barrel's yaw relative to the body's facing (sim convention: + = to the right). */

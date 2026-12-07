@@ -476,7 +476,9 @@ export class MissionTasks {
       this.searching = null;
       if (!input.consumePressed('interact') || pk.o !== o) return;
       if (o.type === 'capture') { this.capture(pk.e); run.stats.captures = (run.stats.captures || 0) + 1; return; }
-      if (o.dialogue) run.events.emit('dialogue', o.dialogue);
+      // D183 (user: INTERROGATE showed nothing on a second play — its words were seen once): the questioning always plays
+      // its conversation (SKIP closes it) — the player asked for it
+      if (o.dialogue) run.events.emit('dialogue', o.dialogue, true);
       if (o.gives) run.give(o.gives, time);
       if (o.done) run.has[o.done] = true;
       return;
