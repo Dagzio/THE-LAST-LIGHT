@@ -265,7 +265,8 @@ export class HUD {
       key = `gun:${run.slotHolder(it.item) ? 'swap' : 'take'}:${it.item}`; x = it.def.x; y = it.def.y; h = 44;
     } else if (running && it && it.def.kind === 'photo') { // D165: "E · PHOTO" over the hero / "FOCUSING 40%" / "NO SHOT"
       const s = m.searching;
-      key = s && s.pk === it ? (s.blocked ? `photo:no:${s.reason || 'hud.photoNoShot'}` : `photo:${Math.floor(s.progress * 100)}`) : 'photo'; // (D173: why not) x = run.player.x; y = run.player.y; h = 78;
+      key = s && s.pk === it ? (s.blocked ? `photo:no:${s.reason || 'hud.photoNoShot'}` : `photo:${Math.floor(s.progress * 100)}`) : 'photo'; // (D173: why not)
+      x = run.player.x; y = run.player.y; h = 78; // (D184, user: no PHOTO prompt — D173 left this behind its comment: the label stood at the map's 0, 0)
     } else if (running && it && (it.def.kind === 'search' || it.def.kind === 'inspect' || it.def.kind === 'plant')) { // D141: "E · SEARCH" / "SEARCHING 60%" over the spot (D148: "E · EXAMINE"; D165: "E · PLANT CHARGE")
       const s = m.searching, ins = it.def.kind === 'inspect' ? 'inspect' : it.def.kind === 'plant' ? 'plant' : null;
       key = s && s.pk === it ? `${ins ? `${ins}ing` : 'searching'}:${Math.floor(s.progress * 100)}` : ins || 'search'; x = it.def.x; y = it.def.y; h = (it.def.h || 48) + 10;

@@ -380,8 +380,9 @@ export const FACTORY = {
     // D173 (the audits: shot from the walkway 47 m off — Mirek 8-20 px, nobody near the spot; on a small phone not at all):
     // two spots by the deal — behind the conveyor (19 m: the marker's) and in the glass office behind its desk (12 m,
     // under the guard's nose); each frames the deal; within `maxDist`, the targets in sight, nobody near suspicious,
-    // Mirek at his work (the hold waits while he walks)
-    { id: 'photo', type: 'photo', targets: [{ tag: 'mirek', atWork: true }, [2238, 541]], maxDist: 760, watch: 700,
+    // Mirek at his work (the hold waits while he walks). D184 (user): a fight while the deal is on — it falls through:
+    // mandatory stealth (a guard who saw him / heard the shots radios it — the alarm → failure 'dealBroken')
+    { id: 'photo', type: 'photo', noAlarm: true, alarmFail: 'dealBroken', targets: [{ tag: 'mirek', atWork: true }, [2238, 541]], maxDist: 760, watch: 700,
       spots: [{ rect: [1636, 510, 1690, 690], zoom: 1.4, zoomTouch: 1.8, look: [2250, 620, 0], lookK: 0.6 }, { rect: [2300, 150, 2400, 190], zoom: 1.25, zoomTouch: 1.6, look: [2260, 600, 0] }],
       textKey: 'obj.ee.photo', target: [1663, 600], done: 'photo', startDialogue: 'fac.hall' },
     { id: 'charges', type: 'plant', textKey: 'obj.ee.plant', done: 'planted', startDialogue: 'fac.photo' },
