@@ -77,6 +77,15 @@ const PROP_LIGHTS = {
   // cistern's few work lamps
   ib_wall_lantern_on: [['lamp', 14, 0, 1.2, 1.1]], ib_pendant_on: [['dim', 0, 0, 0.6, 0.6]], ib_globe_on: [['dim', 0, 0, 0.55, 0.55]], // (D181: a soft warm glow — white blobs in the sunset before)
   ib_table_lamp_on: [['desk', 0, 0, 0.9, 0.9]], ib_utility_lantern_on: [['lamp', 12, 0, 1.4, 1.3]],
+  // D185: Istanbul, level 7 — the station: the garden's lamps and the gate's lanterns, the walls' sconces, the windows'
+  // warm glow on the garden, the desks' lamps and screens, the security room's bank of screens and rack, the radio sets,
+  // the yard's floodlights, the booth, Lyra's headlights
+  rs_garden_lamp_lit: [['lamp', 0, 0, 1.2, 1.2]], rs_gate_lantern_lit: [['lamp', 0, 0, 1, 1]], rs_ground_uplight_lit: [['led', 0, 0, 0.6, 0.6]],
+  rs_exterior_sconce_lit: [['lamp', 14, 0, 1.1, 1.0]], rs_interior_sconce_lit: [['wall', 12, 0, 1.1, 0.9]],
+  rs_front_window_lit: [['led', 12, 0, 1.0, 0.7]], rs_rear_window_lit: [['led', 10, 0, 0.7, 0.6]], rs_floor_lamp_lit: [['lamp', 0, 0, 0.9, 0.9]],
+  rs_desk_lamp_lit: [['desk', 0, 0, 1, 1]], rs_chief_terminal_on: [['screen', 4, 0, 1, 0.8]], rs_cctv_desk_on: [['screen', 14, 0, 2.4, 1.0]],
+  rs_server_rack_on: [['rack', 16, 0, 1, 1]], rs_radio_rack_on: [['rack', 14, 0, 1.2, 1]], rs_wall_floodlight_lit: [['flood', 40, 0, 0.7, 0.6]],
+  rs_pole_floodlight_lit: [['flood', 0, 0, 0.8, 0.8]], rs_booth_window_lit: [['lamp', 10, 0, 0.7, 0.6]], rs_garage_strip_lit: [['cool', 14, 0, 1.2, 0.7]],
 };
 
 /**
@@ -91,6 +100,8 @@ export const LAMP_GLOWS = {
   mt_fence_lantern: [7, 0, 57, 26, 'lamp'], mt_caged_lantern: [6, 0, 61, 24, 'lamp'], mt_gooseneck: [8, 0, 59, 26, 'lamp'],
   mf_alley_lantern: [8, 0, 63, 28, 'lamp'], mf_entry_lantern: [8, 0, 58, 28, 'lamp'], mf_roof_lantern: [5, 0, 57, 20, 'lamp'],
   ib_wall_lantern_on: [7, 0, 62, 24, 'lamp'], ib_utility_lantern_on: [6, 0, 58, 22, 'lamp'], // D176
+  rs_garden_lamp_lit: [0, 0, 66, 26, 'lamp', true], rs_gate_lantern_lit: [0, 0, 92, 24, 'lamp'], rs_exterior_sconce_lit: [6, 0, 68, 22, 'lamp'], // D185
+  rs_pole_floodlight_lit: [0, 0, 148, 40, 'flood', true],
 };
 
 /**

@@ -230,7 +230,7 @@ export const CHASE = {
   nameKey: 'level.chase.name',
   descKey: 'level.chase.desc',
   location: 'istanbul',
-  requires: 'bazaar',
+  requires: 'station', // (D185: after level 7 — the station's gate is where it starts)
   preview: 'assets/ui/previews/chase.webp',
   width: 22600,
   height: 6000,

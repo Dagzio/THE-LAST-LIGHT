@@ -8,11 +8,12 @@ import { TERMINAL } from './terminal.js';
 import { FACTORY } from './factory.js';
 import { MANSION } from './mansion.js';
 import { BAZAAR } from './bazaar.js';
+import { STATION } from './station.js';
 import { CHASE } from './chase.js';
 import { EE_PROTO4, EE_PROTO5 } from './eeProto.js';
 
 // D88: the training ground first (always open), then the office
-export const LEVELS = [TRAINING, OFFICE, FLAT, TERMINAL, FACTORY, MANSION, BAZAAR, CHASE]; // D148: + Marseille levels 2–3; D169 / D170: + Eastern Europe levels 4–5; D176: + Istanbul level 6; D177: + level 8 (level 7 — after the user's decision on its references)
+export const LEVELS = [TRAINING, OFFICE, FLAT, TERMINAL, FACTORY, MANSION, BAZAAR, STATION, CHASE]; // D148: + Marseille levels 2–3; D169 / D170: + Eastern Europe levels 4–5; D176: + Istanbul level 6; D177: + level 8; D185: + level 7 (the station)
 
 /** D165: grey mock-ups to play new mechanics on (never in the campaign: a cheat build opens them by ?dev=<id>). */
 export const DEV_LEVELS = [EE_PROTO4, EE_PROTO5];

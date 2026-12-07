@@ -71,6 +71,13 @@ const FLOORS = {
   // D177: level 8 — the chase: the city's roads, the bridge's deck, the pavements, the Bosphorus, the ferry's deck
   ch_road: ['istanbul/asphalt_road.webp', 120], ch_bridge: ['istanbul/asphalt_dark.webp', 120], ch_walk: ['istanbul/paving_grey.webp', 72],
   ch_concrete: ['istanbul/concrete_light.webp', 120], ch_deck: ['istanbul/wood_planks_dark.webp', 54], ch_water: ['istanbul/water_bosphorus.webp', 160],
+  // D185: level 7 — the station: the garden's cream paving, lawn and the plaza's star tiles, the hall's veined marble, the
+  // offices' walnut, the corridors' marble blocks, the kitchen's worn tiles, the security room's and the yard's concrete /
+  // asphalt, the radio room's dark planks
+  rs_paving: ['istanbul/marble_tile_cream.webp', 72], rs_lawn: ['istanbul/grass_lawn.webp', 120], rs_star: ['istanbul/star_tile_blue.webp', 60],
+  rs_marble: ['istanbul/marble_veined.webp', 90], rs_walnut: ['istanbul/wood_walnut.webp', 66], rs_blocks: ['istanbul/marble_white_blocks.webp', 90],
+  rs_tile: ['istanbul/stone_tile_worn.webp', 72], rs_concrete: ['istanbul/concrete_smooth.webp', 120], rs_asphalt: ['istanbul/asphalt_dark.webp', 120],
+  rs_planks: ['istanbul/wood_planks_dark.webp', 54],
 };
 const WALLS = {
   ext: ['concrete_blue', 130], int: ['plaster_cool', 110], warm: ['plaster_warm', 110], acoustic: ['acoustic', 80],
@@ -104,18 +111,22 @@ const WALLS = {
   ch_quay: ['istanbul/stone_wall_grey.webp', 90], ch_concrete: ['istanbul/concrete_smooth.webp', 120], ch_ferry: ['istanbul/plaster_white.webp', 60],
   // D181 (the audit: the chase's houses were blank boxes): facades with the shuttered windows (tools/build-chase-facades.py)
   ch_facade_w: ['istanbul/facade_white.webp', 192], ch_facade_c: ['istanbul/facade_cream.webp', 192], ch_facade_o: ['istanbul/facade_ochre.webp', 192],
+  // D185: the station — its marble front, the lime plaster inside, the chief's floor's cream stucco, the yard's grey stone,
+  // the garden's ashlar wall, the yard's low back wall (its fence on it: props)
+  rs_marble: ['istanbul/marble_white_blocks.webp', 90], rs_plaster: ['istanbul/plaster_lime.webp', 96], rs_stucco: ['istanbul/stucco_cream.webp', 96],
+  rs_stone: ['istanbul/stone_wall_grey.webp', 90], rs_garden: ['istanbul/limestone_ashlar.webp', 90], rs_low: ['istanbul/limestone_ashlar.webp', 90],
 };
 /** D145: a texture of a story location — made on demand (its level only), not with the start-up set. */
 const isLocationTex = (file) => file.startsWith('marseille/') || file.startsWith('europe/') || file.startsWith('istanbul/'); // (D169: Eastern Europe; D176: Istanbul)
 /** D88: wall styles drawn as a row of the user's sprites instead of a box (collision: data in core/LevelWorld.js). */
 const SPRITE_WALLS = { fence: 'mesh_fence', rail: 'guard_rail', banister: 'mf_balustrade' }; // D148: rail — the roofs' / the watch platform's railing; D149: banister — the stairs' wooden balustrade
 /** D148: low walls — the roofs' parapets, the quay's edge, the ship's bulwark — stand this tall; the rest H. */
-const WALL_H = { parapet: 30, bulwark: 34 };
+const WALL_H = { parapet: 30, bulwark: 34, rs_low: 54, rs_garden: 44 }; // (D185: the station yard's low back wall — its fence on top; the garden's wall under its piers and lanterns)
 /** D148: an edge that is never drawn — a roof's drop, the water's edge (it only stops walkers: core/LevelWorld.js). */
 const HIDDEN_WALLS = new Set(['edge', 'cfence', 'balustrade', 'ironfence']); // (D170: the mansion's terrace balustrade / garden railing — drawn by their props) // (D169: cfence — the plant's concrete fence: a solid wall drawn by its panels, data/props ee_fence)
 
 /** D176: wall styles capped in pale stone (outdoor walls — the bazaar, the cistern; the dark cap is the indoor plan's). */
-const STONE_CAPS = new Set(['bz_ashlar', 'bz_stucco', 'bz_brick', 'cistern', 'ch_plaster', 'ch_ochre', 'ch_quay']);
+const STONE_CAPS = new Set(['bz_ashlar', 'bz_stucco', 'bz_brick', 'cistern', 'ch_plaster', 'ch_ochre', 'ch_quay', 'rs_marble', 'rs_stone', 'rs_garden', 'rs_low']); // (D185: the station's)
 
 /** D148: the ground height of a point in a zone (a raised platform: `elev`; a stair: `steps` rising along its axis). */
 export function zoneElev(z, x, y) {

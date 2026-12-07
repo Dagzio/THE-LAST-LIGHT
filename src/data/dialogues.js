@@ -78,6 +78,14 @@ export const DIALOGUES = {
   'bz.call': [K('dlg.bz.10'), H('dlg.bz.11'), K('dlg.bz.12')],              // [ЗВОНОК] Kane cuts Lyra off
   'bz.ambush': [K('dlg.bz.13')],                                            // [ЗАСАДА] torches in the dark
   // ---- D177: Istanbul level 8 — the Bosphorus chase (Lyra back: she drives)
+  // ---- D185: Istanbul level 7 — the station (Kane alone: Lyra off his line since the cistern; she waits at the end)
+  'st.start': [K('dlg.st.1'), K('dlg.st.2')],                              // the front street: our own people — no kills, the cameras
+  'st.inside': [K('dlg.st.3')],                                            // inside: the password on a desk
+  'st.password': [K('dlg.st.4')],                                          // found: upstairs
+  'st.log': [K('dlg.st.5'), K('dlg.st.6')],                                // [СЦЕНА] the access log — Vance
+  'st.safe': [K('dlg.st.7')],                                              // the safe: the photo — Elliot
+  'st.alarm': [K('dlg.st.8'), K('dlg.st.9')],                              // the safe's alarm: out unseen
+  'st.lyra': [H('dlg.st.10'), K('dlg.st.11'), H('dlg.st.12')],             // the back street: Lyra's car (the key moment)
   'ch.start': [H('dlg.ch.1'), K('dlg.ch.2')],                               // out of the station's gate
   'ch.shore': [H('dlg.ch.3')],                                              // the waterfront: the SUVs
   'ch.elliot': [E('dlg.ch.4'), H('dlg.ch.5'), E('dlg.ch.6'), K('dlg.ch.7')], // the bridge: Elliot on Sokol's phone
@@ -131,6 +139,7 @@ export const LEVEL_DIALOGUES = {
   factory: { mission: { start: 'fac.start' } }, // D169
   mansion: { mission: { start: 'man.start' } }, // D170
   bazaar: { mission: { start: 'bz.start' } }, // D176
+  station: { mission: { start: 'st.start' } }, // D185
   chase: { mission: { start: 'ch.start' } }, // D177
 };
 

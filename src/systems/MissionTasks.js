@@ -55,6 +55,11 @@
 //                    (he is gone down the stairs: `goneTo` — where he waits out of everyone's sight).
 //   level.water    — ankle-deep water: slower walkers, the hero's steps heard (systems/Wading.js).
 //   `comms: 'off'` (any objective) — from its start the handler is off the line (run.has.commsOff: the HUD's mark).
+// D185 (Istanbul, level 7 — the station):
+//   level.noKill   — [СТЕЛС! без убийств] a failure's reason: an enemy killed by anything but a takedown (a knock-out).
+//   `spotFail` (any objective) — [СТЕЛС! на тревоге] an armed enemy fighting the hero (he was seen) → that failure (the
+//                    cameras too: systems/Searchlights.js). `alert` { range, fov } — at its start every guard's eyes
+//                    widen (× those) — they search for him (with `alarm: true`: the siren at its start).
 // D177 (Istanbul, level 8 — the chase: systems/Chase.js):
 //   type 'drive'   — [ПОГОНЯ] the car on its road from `from` (the phase's start: a restart puts it there) until `until`
 //                    (its distance along the road) → `done`; its `calls` — [s, dialogue] said as the car passes s. A
@@ -150,6 +155,7 @@ export class MissionTasks {
       run.events.on('kill', (e) => { if (e && e.capture && !e.captured && !run.over) run._setDefeat('targetKilled'); }),
       run.events.on('kill', (e) => { if (e && e.protect && !run.over) run._setDefeat('protectedKilled'); }), // D165
       run.events.on('kill', (e) => { if (e && e.civilian && run.level.noCivilianKills && !run.over) run._setDefeat('civilianKilled'); }), // QA D176
+      run.events.on('kill', (e) => { if (e && run.level.noKill && e.killedBy !== 'takedown' && !e.harmless && !run.over) run._setDefeat(run.level.noKill); }), // D185
     ];
   }
 
@@ -670,6 +676,7 @@ export class MissionTasks {
     if (!this.blackoutDone && time >= this.blackoutAt + (o.duration || TASKS.blackout.duration)) this._afterBlackout(o, time); // D165
     this._alarmUpdate(time); // D146
     if (run.over) return; // (D165: a mandatory-stealth objective failed)
+    if (o.spotFail && this._fighting()) { run._setDefeat(o.spotFail); return; } // D185: seen on the alarm
     if (this.lights) this.lights.update(dt, time); // D148
     if (this.pending.length) this._pendingUpdate(time); // D150
     // D145: 'reach' — done once the hero is in its room (the parking crossed: on the service stairs)
@@ -706,6 +713,22 @@ export class MissionTasks {
       }
     }
     if (this.holdProgress >= o.duration && o.gives) run.give(o.gives, time);
+  }
+
+  /** D185: an armed enemy fighting the hero now (he was seen). */
+  _fighting() {
+    for (const e of this.run.enemies) if (e.alive && !e.harmless && !e.captured && e.ai.mode === 'combat') return true;
+    return false;
+  }
+
+  /** D185: the guards search for him — every one's eyes wider (his own copy of his type's view). */
+  _alert(a) {
+    for (const e of this.run.enemies) {
+      if (!e.alive || e.harmless || e.alerted) continue;
+      const V = e.type.view;
+      e.type = { ...e.type, view: { ...V, range: V.range * (a.range || 1), fov: Math.min(360, V.fov * (a.fov || 1)) } };
+      e.alerted = true;
+    }
   }
 
   /** The HUD arrow / the marker: a search outside its room → its point; inside — none; a hold → its computer until started. */
@@ -778,6 +801,7 @@ export class MissionTasks {
     this.timerEnd = o.timer > 0 ? run.lastTime + o.timer : Infinity; // D165: its time limit (again on a restart)
     if (o.type === 'blackout') { this.blackoutAt = run.lastTime; this.blackoutDone = false; run.events.emit('blackout', o.id); } // D165
     if (o.alarm && this.alarm === null && run.level.alarm) this._raiseAlarm(run.lastTime); // D165: the siren at its start
+    if (o.alert) this._alert(o.alert); // D185: they search for him (its spawn too)
     if (o.type === 'call' && o.dialogue) run.events.emit('dialogue', o.dialogue);
     if (o.startDialogue) run.events.emit('dialogue', o.startDialogue);
     if (o.type === 'defend') this.nextWaveAt = run.lastTime + o.waves.first;

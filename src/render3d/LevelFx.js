@@ -11,8 +11,10 @@ import { propGeometry, viewTextureOf } from './propViews.js';
 const MAX_CONES = 24, MAX_LIGHTS = 8, MAX_LASERS = 5; // (D173: + the hero's)
 // D173: the police light bars — their height (units), the strobes' offset across the roof, a strobe's glow size, the
 // blue light's disc on the ground round the car
-const MAX_STROBES = 8;
+const MAX_STROBES = 16;
 const FLASHERS = { mf_police_car: { h: 49, across: 11, size: 34, pool: 230 }, mf_police_van: { h: 75, across: 14, size: 38, pool: 260 } };
+// D185: the station's alarm lamps — a red pulse on each and its red light on the floor in front, while the alarm rings
+const ALARM_LAMPS = { rs_wall_alarm_off: { h: 70.5, size: 30, pool: 170, ahead: 46 }, rs_wall_alarm_on: { h: 70.5, size: 30, pool: 170, ahead: 46 } };
 // D173: fires — the flames' foot height, their size, the light's disc on the ground (units)
 const MAX_FIRES = 6, MAX_FLAMES = 18;
 const FIRES = { ee_brazier: { h: 30, size: 16, pool: 210 } };
@@ -156,8 +158,20 @@ export class LevelFx {
   _strobes(run, time, faceCam, onScreen) {
     let n = 0, pools = 0;
     const props = run.level && run.level.props;
+    const alarm = !!(run.mode && run.mode.alarmOn); // D185
     if (props && run.has) {
       for (const p of props) {
+        const A = alarm ? ALARM_LAMPS[p.type] : null;
+        if (A && n < MAX_STROBES && pools < MAX_STROBES && onScreen(p.x, p.y)) { // D185: the alarm lamps
+          const k = Math.pow(0.5 + 0.5 * Math.sin(time * 7.5 + (p.x % 5)), 2), r = (p.rot | 0) & 3;
+          const fx = [0, -1, 0, 1][r], fy = [1, 0, -1, 0][r];
+          P.set(p.x + fx * 3, (p.elev || 0) + A.h, p.y + fy * 3); S.setScalar(A.size * (0.6 + 0.8 * k)); M.compose(P, faceCam, S); this.strobes.setMatrixAt(n, M);
+          C.setRGB(1, 0.18 + 0.2 * k, 0.12).multiplyScalar(0.35 + 1.2 * k); this.strobes.setColorAt(n, C); n++;
+          P.set(p.x + fx * A.ahead, 0.9 + (p.elev || 0), p.y + fy * A.ahead); Q.identity(); S.set(A.pool, 1, A.pool);
+          M.compose(P, Q, S); this.strobePools.setMatrixAt(pools, M);
+          C.setRGB(1, 0.12, 0.08).multiplyScalar(0.15 + 0.75 * k); this.strobePools.setColorAt(pools, C); pools++;
+          continue;
+        }
         const F = FLASHERS[p.type];
         if (!F || (p.when && run.has[p.when] !== true) || n + 2 > MAX_STROBES || !onScreen(p.x, p.y)) continue;
         const along = ((p.rot | 0) & 1) === 1, ax = along ? 0 : 1, ay = along ? 1 : 0; // (the bar runs across the car)

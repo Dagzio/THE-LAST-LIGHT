@@ -77,6 +77,8 @@ export class MissionTakedown {
 
   /** D148: the searchlights of the level (the renderer draws them), or null. */
   get searchlights() { return this.tasks && this.tasks.lights ? this.tasks.lights.list : null; }
+  /** D185: the security cameras (their cones: render3d/StealthOverlay.js), or null. */
+  get cameras() { return this.tasks && this.tasks.lights ? this.tasks.lights.cameras : null; }
 
   /**
    * The takedown's timeline (the stealth run's). D148: the man to be taken alive — the blow lands, he goes down on his

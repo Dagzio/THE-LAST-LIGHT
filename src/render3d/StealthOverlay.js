@@ -10,6 +10,7 @@
 // D161 (user, the audit — a story level): `mission` — fainter sectors only for the guards not fighting (their real
 // sector: the torch's light is narrower), as far as they see the hero now (sneaking: SNEAK.rangeMult); the meter's bar;
 // the red bar of a radio call to the alarm (run.mode.radioCall); no sector for the sniper (his laser warns).
+// D185: the security cameras (run.mode.cameras — shaped like a guard) get their cones and meters the same way.
 import * as THREE from '../../lib/three.module.js';
 import { BLOCK } from '../systems/Collision.js';
 import { STEALTH } from '../data/stealth.js';
@@ -99,6 +100,8 @@ export class StealthOverlay {
       if (!e.alive || e.ai.mode === 'grabbed' || e.noCone || e.captured || !onScreen(e.x, e.y)) continue;
       list.push(e);
     }
+    const cams = md && md.cameras; // D185
+    if (cams) for (const c of cams) if (c.alive && onScreen(c.x, c.y)) list.push(c);
     list.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
     const n = Math.min(MAX_CONES, list.length);
     let v = 0, bars = 0, recasts = 0;
@@ -129,7 +132,7 @@ export class StealthOverlay {
       const half = this._half(e);
       // D161: a story level — no sector while he fights (or for the sniper), fainter when calm
       const cone = !mission || !(state === 'combat' || ai.mode === 'assault' || ai.mode === 'flee' || ai.mode === 'cast' || e.type.sniper);
-      const baseA = mission ? 0.26 + 0.12 * c.bright : 0.34 + 0.08 * c.bright;
+      const baseA = e.camera ? 0.46 + 0.14 * c.bright : mission ? 0.26 + 0.12 * c.bright : 0.34 + 0.08 * c.bright; // (D185: a camera's eye — plain to see: it never turns to look)
       if (cone) v = this._fan(v, c, at.x, at.y, e.faceAngle, half, 1, c.col, baseA);
       if (cone && c.s > 0.02) v = this._fan(v, c, at.x, at.y, e.faceAngle, half, Math.min(1, c.s), c.col, 0.6);
       // the suspicion bar over his head; D88: a guard who spotted the hero — his radio call (red, fills to the alarm)

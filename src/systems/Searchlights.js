@@ -5,19 +5,34 @@
 //                  at him (rounds from the helicopter's side — walls and shelters stop them like any rounds).
 //   kind 'sweep' — a tower's lamp: its circle swings between two angles round the tower (`arc`, `period` s) at `reach`;
 //                  the hero in it `spot` s → the level's alarm (MissionTasks._raiseAlarm), once.
+//   kind 'camera' — D185 (the station, level 7): a security camera on a pole / a wall at (x, y), `h` up: its view cone
+//                  (`range`, `fov`°) swings `face` ± `sweep` (rad) over `period` s; the hero in it — in sight (no wall
+//                  between), nearer when he sneaks (STEALTH.missionSneak) — fills its meter in `spot` s (faster close);
+//                  full → the level's alarm (once); while an objective's `spotFail` is on (the alarm already up) — that
+//                  failure. Drawn as a guard's cone (render3d/StealthOverlay.js: `cameras`).
 // `during` — the objectives it works in (none: always). Shelters: level.shelters (rects — awnings, the stair huts),
 // where the light does not see. Pure simulation on the game clock; the renderer draws `list` (x, y, r, on, hot).
+import { BLOCK } from './Collision.js';
+import { STEALTH } from '../data/stealth.js';
+
 const inRect = (r, x, y) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
+const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
+let camIds = 0;
 
 export class Searchlights {
   /** @param {import('../core/MissionRun.js').MissionRun} run  @param {import('./MissionTasks.js').MissionTasks} tasks */
   constructor(run, tasks) {
     this.run = run;
     this.tasks = tasks;
-    this.list = run.level.searchlights.map((def) => {
+    this.list = run.level.searchlights.filter((def) => def.kind !== 'camera').map((def) => {
       const start = def.kind === 'heli' ? def.path[0] : [def.x + Math.cos(def.from) * def.reach, def.y + Math.sin(def.from) * def.reach];
       return { def, x: start[0], y: start[1], r: def.radius, on: false, hot: 0, exposure: 0, wp: 1, chaseUntil: -Infinity, nextBurstAt: 0, burstLeft: 0, nextShotAt: 0, raised: false };
     });
+    // D185: the cameras — shaped like a guard for the cone overlay (alive while on; ai: its meter; type.view: its eyes)
+    this.cameras = run.level.searchlights.filter((def) => def.kind === 'camera').map((def) => ({
+      def, camera: true, id: `cam${++camIds}`, x: def.x, y: def.y, prevX: def.x, prevY: def.y, elev: def.h || 80, faceAngle: def.face, alive: false, exposure: 0, raised: false,
+      ai: { mode: 'idle', suspicion: 0 }, type: { view: { range: def.range, fov: def.fov, near: 0 }, scale: 1.3 },
+    }));
   }
 
   _active(L) {
@@ -32,6 +47,7 @@ export class Searchlights {
 
   update(dt, time) {
     const run = this.run, p = run.player;
+    for (const C of this.cameras) this._camera(C, dt, time); // D185
     for (const L of this.list) {
       const D = L.def;
       L.on = this._active(L) && !run.over;
@@ -55,6 +71,27 @@ export class Searchlights {
         this.tasks._raiseAlarm(time);
       }
     }
+  }
+
+  /** D185: a camera — its swing, the hero in its cone (in sight) filling its meter; full — the alarm (or the failure). */
+  _camera(C, dt, time) {
+    const D = C.def, run = this.run, p = run.player;
+    C.alive = this._active(C) && !run.over;
+    if (!C.alive) { C.exposure = 0; C.ai.suspicion = 0; C.ai.mode = 'idle'; return; }
+    C.faceAngle = D.face + D.sweep * Math.sin((time / D.period) * Math.PI * 2);
+    const range = D.range * (p.stance === 'crouch' ? STEALTH.missionSneak.rangeMult : 1);
+    const dx = p.x - C.x, dy = p.y - C.y, d = Math.hypot(dx, dy);
+    const seen = p.alive && !p.ghost && !run.transit && d <= range && Math.abs(angDiff(Math.atan2(dy, dx), C.faceAngle)) <= (D.fov * Math.PI) / 360
+      && run.levelWorld.world.clear(C.x, C.y, p.x, p.y, null, BLOCK.SIGHT);
+    C.exposure = seen ? C.exposure + dt * (1 + (1 - d / range)) : Math.max(0, C.exposure - dt * 0.5);
+    C.ai.suspicion = Math.min(1, C.exposure / D.spot);
+    C.ai.mode = C.ai.suspicion >= 1 ? 'combat' : 'idle';
+    if (C.exposure < D.spot || C.raised) return;
+    C.raised = true;
+    run.events.emit('spotted', null);
+    const o = this.tasks.objective;
+    if (o && o.spotFail) { run._setDefeat(o.spotFail); return; }
+    if (this.tasks._alarmWatch()) this.tasks._raiseAlarm(time);
   }
 
   /** The helicopter: its round (path) or after the hero (seen lately) — the circle glides, never jumps. */
