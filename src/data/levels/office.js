@@ -245,7 +245,7 @@ export const OFFICE = {
   ],
   // D83: extra lights (render3d/officeLights.js kinds); the rooms' ceiling lights and the props' own glow come by themselves
   lights: [
-    { x: 1850, y: 300, kind: 'red' }, { x: 2110, y: 300, kind: 'red' }, { x: 1960, y: 1180, kind: 'red' },
+    { x: 1850, y: 345, kind: 'red' }, { x: 2110, y: 345, kind: 'red' }, // (D181: inside the server room — the glow spilled past its walls) { x: 1960, y: 1180, kind: 'red' },
     { x: 1975, y: 920, kind: 'red', sx: 0.8, sz: 0.6 },
     ...PARKING.lights, // D145
   ],

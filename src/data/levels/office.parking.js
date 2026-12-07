@@ -76,9 +76,9 @@ export const PARKING = {
     // --- the ramp: cones at its foot
     { type: 'traffic_cone', x: 1990, y: 2400 }, { type: 'traffic_cone', x: 2110, y: 2400 },
     // --- the north row: cars nose to the wall, wheel stops, an empty bay or two (D173, user: no columns in the parking)
-    { type: 'car_sedan_dark', x: 800, y: 2075, rot: 2 }, { type: 'wheel_stop_yellow', x: 800, y: 2012 },
+    { type: 'car_sedan_dark', x: 800, y: 2083, rot: 2 }, { type: 'wheel_stop_yellow', x: 800, y: 2004 },
     { type: 'wheel_stop_yellow', x: 900, y: 2012 },
-    { type: 'car_hatch', x: 1100, y: 2084, rot: 2 }, { type: 'wheel_stop_gray', x: 1100, y: 2012 },
+    { type: 'car_hatch', x: 1100, y: 2084, rot: 2 }, { type: 'wheel_stop_gray', x: 1100, y: 2004 }, // (D181: clear of the hatch's nose)
     { type: 'car_wagon', x: 1200, y: 2073, rot: 0 }, { type: 'wheel_stop_gray', x: 1200, y: 2012 },
     { type: 'wheel_stop_yellow', x: 1400, y: 2012 },
     { type: 'car_sedan_silver', x: 1500, y: 2073, rot: 2 }, { type: 'wheel_stop_yellow', x: 1500, y: 2012 },
@@ -92,12 +92,13 @@ export const PARKING = {
     { type: 'case_light', x: 520, y: 2575 }, { type: 'case_dark', x: 500, y: 2600 }, { type: 'storage_tote', x: 535, y: 2602 },
     // --- the south side: racks on the west wall, a utility cabinet, pallets and boxes on the south wall
     { type: 'storage_rack', x: 272, y: 2680, rot: 3 }, { type: 'cargo_rack', x: 274, y: 2740, rot: 3 },
-    { type: 'case_gray', x: 285, y: 2800 }, { type: 'case_olive', x: 290, y: 2828 }, { type: 'case_dark', x: 312, y: 2832 },
-    { type: 'utility_cabinet', x: 560, y: 2835, rot: 2 },
-    { type: 'pallet', x: 760, y: 2832, rot: 2 },
-    { type: 'carton', x: 751, y: 2830, elev: 4 }, { type: 'carton', x: 769, y: 2830, elev: 4 }, { type: 'carton', x: 760, y: 2830, elev: 17 },
-    { type: 'cargo_box', x: 860, y: 2834 }, { type: 'cargo_box', x: 878, y: 2834 }, { type: 'cargo_box', x: 869, y: 2834, elev: 13 },
-    { type: 'equipment_crate', x: 950, y: 2836 }, { type: 'lidded_bin', x: 1010, y: 2838 },
+    // (D181, the audit: hidden behind the tall south wall — only their tops showed over it: 40 off it now)
+    { type: 'case_gray', x: 285, y: 2770 }, { type: 'case_olive', x: 290, y: 2788 }, { type: 'case_dark', x: 312, y: 2792 },
+    { type: 'utility_cabinet', x: 560, y: 2795, rot: 2 },
+    { type: 'pallet', x: 760, y: 2792, rot: 2 },
+    { type: 'carton', x: 751, y: 2790, elev: 4 }, { type: 'carton', x: 769, y: 2790, elev: 4 }, { type: 'carton', x: 760, y: 2790, elev: 17 },
+    { type: 'cargo_box', x: 860, y: 2794 }, { type: 'cargo_box', x: 878, y: 2794 }, { type: 'cargo_box', x: 869, y: 2794, elev: 13 },
+    { type: 'equipment_crate', x: 950, y: 2796 }, { type: 'lidded_bin', x: 1010, y: 2798 },
     { type: 'equipment_stand', x: 1240, y: 2836 },
     { type: 'drain_grate', x: 1060, y: 2340 }, { type: 'drain_grate', x: 1360, y: 2340 },
     { type: 'drain_grate', x: 900, y: 2700 },

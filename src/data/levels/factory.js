@@ -214,7 +214,7 @@ export const FACTORY = {
     ...WAGONS.map(([type, x, t]) => ({ type, x, y: TRACK[t], rot: x % 2 ? FACE_S : FACE_N })),
     // the watchtowers at the north track's ends, their searchlights (systems/Searchlights.js sweeps their beams)
     { type: 'ee_tower', x: 179, y: TRACK[0] }, { type: 'ee_tower', x: 3316, y: TRACK[0] },
-    { type: 'ee_searchlight', x: 200, y: TRACK[0] + 20, elev: 262, rot: FACE_E, yaw: 0.45 }, { type: 'ee_searchlight', x: 3295, y: TRACK[0] + 20, elev: 262, rot: FACE_W, yaw: -0.45 },
+    { type: 'ee_searchlight', x: 200, y: TRACK[0] + 20, elev: 270, rot: FACE_E, yaw: 0.45 }, { type: 'ee_searchlight', x: 3295, y: TRACK[0] + 20, elev: 270, rot: FACE_W, yaw: -0.45 }, // (D181: on the tower's top — it sank 8 in)
     // braziers, stacks of blocks / pipes / sleepers, drums (the reference's)
     at(Y1, 'ee_brazier', 1055, 201), at(Y1, 'ee_brazier', 392, 662),
     // (D173, user: "a model in the air" — the top block stood 66 units off the one under it, 60 wide: on it now, a little
@@ -243,8 +243,8 @@ export const FACTORY = {
     { type: 'ee_barrier', x: 2690, y: 2690, rot: FACE_S }, { type: 'ee_beacon', x: 2598, y: 2702.7, rot: FACE_S, elev: -30 } /* (D172, the audit: it faced into the fence — on its outer face) */,
     // the guard booth (brick, on the fence): the desk under the lamp — the phone, the papers, a mug — the chair, the
     // locker, the shelf, the cabinet; its window, its lamp
-    { type: 'ee_desk', x: 3170, y: 2541.5, rot: FACE_S }, { type: 'ee_desk_lamp', x: 3140, y: 2536, elev: 22.8 }, { type: 'ee_phone', x: 3192, y: 2538, elev: 22.8 },
-    { type: 'ee_papers', x: 3170, y: 2544, elev: 22.8, yaw: 0.3 }, { type: 'ee_mug', x: 3205, y: 2548, elev: 22.8 },
+    { type: 'ee_desk', x: 3170, y: 2541.5, rot: FACE_S }, { type: 'ee_desk_lamp', x: 3152, y: 2536, elev: 22.8 }, { type: 'ee_phone', x: 3186, y: 2538, elev: 22.8 }, // (D181: on the desk — off its ends before)
+    { type: 'ee_papers', x: 3170, y: 2544, elev: 22.8, yaw: 0.3 }, { type: 'ee_mug', x: 3184, y: 2548, elev: 22.8 },
     { type: 'ee_chair_plain', x: 3170, y: 2582, rot: FACE_N, yaw: 0.4 }, { type: 'ee_locker', x: 3272, y: 2610, rot: FACE_W },
     { type: 'ee_cabinet', x: 3271, y: 2552, rot: FACE_W }, { type: 'ee_shelf', x: 3026, y: 2548, rot: FACE_E },
     { type: 'ee_stool', x: 3100, y: 2650 }, { type: 'ee_bin', x: 3240, y: 2668 },
@@ -256,14 +256,14 @@ export const FACTORY = {
     // the walkway along the west wall: its deck, railing, trestles; the two stairs
     ...[260, 380, 500, 620, 740, 860, 940].map((y) => ({ type: 'ee_walkway', x: 872, y, rot: FACE_W, elev: 61, solid: false })),
     ...[260, 380, 500, 620, 740, 860, 940].map((y) => ({ type: 'ee_railing', x: 903, y, rot: FACE_W, elev: 70, solid: false })),
-    ...[240, 460, 680, 900].map((y) => ({ type: 'ee_trestle', x: 880, y, rot: FACE_W, solid: false })),
+    ...[240, 460, 680, 900].map((y) => ({ type: 'ee_trestle', x: 880, y, rot: FACE_W, solid: false, h: 61 })), // (D181: up to the walkway — it rose 41 through it)
     // (D173, user: "the steps run into the wall" — the model is 150 deep and 120 high, the flights 110 × 70: sized to them)
     { type: 'ee_stair', x: 872, y: 145, rot: FACE_S, solid: false, d: 108, h: 72 }, { type: 'ee_stair', x: 872, y: 1055, rot: FACE_N, solid: false, d: 108, h: 72 },
     // the machines: the enclosed mill, the drill press, the lathe; drums, crates, pallets, the control boxes
     at(H2, 'ee_mill', 620, 130), at(H2, 'ee_drill', 523, 319), at(H2, 'ee_lathe', 521, 525),
     at(H2, 'ee_drum_red', 416, 295), at(H2, 'ee_drum_red', 440, 303),
     at(H2, 'ee_box', 404, 602), at(H2, 'ee_box', 441, 601), at(H2, 'ee_box', 627, 356), at(H2, 'ee_box', 483, 96),
-    at(H2, 'ee_pallet', 407, 614), at(H2, 'ee_pallet', 483, 107), at(H2, 'ee_pallet', 829, 158),
+    at(H2, 'ee_pallet', 407, 614), at(H2, 'ee_pallet', 483, 107), at(H2, 'ee_pallet', 863, 158), // (D181: under its two boxes)
     at(H2, 'ee_box', 852, 155, { elev: 4.5 }), at(H2, 'ee_box', 875, 155, { elev: 4.5 }),
     at(H2, 'ee_control_box', 647, 353), at(H2, 'ee_control_box', 751, 212), at(H2, 'ee_control_box', 752, 674),
     // the roller conveyor down the middle (north–south)
@@ -275,8 +275,8 @@ export const FACTORY = {
     at(H2, 'ee_forklift', 1093, 546, { rot: FACE_E }), at(H2, 'ee_servers', 1183, 545),
     // (D173, the audits: the deal spread over 10 x 20 m, the table 9 m off the crates — one scene now: the table by them,
     // the open crate's lid on the floor by it)
-    { type: 'ee_table', x: 2330, y: 640 }, { type: 'ee_laptop', x: 2340, y: 631, elev: 22.5, yaw: -0.26 }, { type: 'ee_papers', x: 2306, y: 642, elev: 22.5, yaw: -0.38 },
-    { type: 'ee_mug', x: 2352, y: 636, elev: 22.5 }, { type: 'ee_flask', x: 2296, y: 634, elev: 22.5 }, { type: 'ee_case', x: 2372, y: 690 }, { type: 'ee_box', x: 2398, y: 672 },
+    { type: 'ee_table', x: 2330, y: 640 }, { type: 'ee_laptop', x: 2340, y: 631, elev: 22.5, yaw: -0.26 }, { type: 'ee_papers', x: 2312, y: 642, elev: 22.5, yaw: -0.38 },
+    { type: 'ee_mug', x: 2352, y: 636, elev: 22.5 }, { type: 'ee_flask', x: 2310, y: 634, elev: 22.5 }, { type: 'ee_case', x: 2372, y: 690 }, { type: 'ee_box', x: 2398, y: 672 },
     { type: 'ee_crate_lid', x: 2286, y: 580, yaw: 0.4 },
     at(H2, 'ee_box', 1066, 306), at(H2, 'ee_reel', 1092, 322), at(H2, 'ee_coil', 1126, 328),
     // the glass office: the desk, its lamp, the papers, the chair, the bookcase

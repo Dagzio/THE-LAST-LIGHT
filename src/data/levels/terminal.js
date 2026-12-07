@@ -253,7 +253,7 @@ export const TERMINAL = {
     { type: 'mt_gate_leaf', x: 360, y: 2490, rot: FACE_E, yaw: -0.6 }, { type: 'mt_gate_ped', x: 1978, y: 2490, rot: FACE_S, yaw: 0.9 },
     { type: 'mt_gate_leaf', x: 975, y: 1346, rot: FACE_S, yaw: 0.7 }, { type: 'mt_gate_leaf', x: 1086, y: 1346, rot: FACE_S, yaw: -0.7 },
     ...[600, 1400, 1800].map((x) => ({ type: 'mt_fence_lantern', x, y: 1340, rot: FACE_S })),
-    ...[1600, 2000].map((y) => ({ type: 'mt_fence_lantern', x: 310, y, rot: FACE_E })),
+    ...[1600, 2000].map((y) => ({ type: 'mt_fence_lantern', x: 301, y, rot: FACE_E })), // (D181: on the fence — it floated 10 off)
     { type: 'mt_hazard_strip', x: 430, y: 2484, rot: FACE_S }, { type: 'mt_drain', x: 1100, y: 2420 },
     // D159 (user: a better stealth level): low cover at the aisles' container ends — places to crouch out of sight
     ...[[1250, 2378], [1650, 1641], [940, 1943], [1530, 2094], [2040, 2440]].map(([x, y]) => ({ type: 'mt_crate', x, y })),
@@ -278,8 +278,9 @@ export const TERMINAL = {
     { type: 'mt_container_red_20', x: 3080, y: 700, rot: FACE_E }, { type: 'mt_container_blue_20', x: 3080, y: 700, rot: FACE_W, elev: 78, solid: false },
     { type: 'mt_crate', x: 2990, y: 1290 }, { type: 'mt_crate', x: 3030, y: 1294 }, { type: 'mt_crate', x: 3010, y: 1292, elev: 32.4, solid: false },
     { type: 'mt_drum_striped', x: 3100, y: 1300 }, { type: 'mt_drum_blue', x: 3122, y: 1296 }, { type: 'mt_cage_empty', x: 3170, y: 1290 },
-    { type: 'mt_boat', x: 3060, y: 2020, rot: FACE_E, yaw: 0.3, solid: false }, { type: 'mt_boat', x: 2880, y: 2290, rot: FACE_E, yaw: -0.2, solid: false }, // (D162: off the road — in the water by it)
-    { type: 'mt_boat', x: 260, y: 300, rot: FACE_E, yaw: -0.15, solid: false },
+    // (D181: the hulls sunk a third in the water)
+    { type: 'mt_boat', x: 3060, y: 2020, rot: FACE_E, yaw: 0.3, solid: false, elev: -16 }, { type: 'mt_boat', x: 2880, y: 2290, rot: FACE_E, yaw: -0.2, solid: false, elev: -16 }, // (D162: off the road — in the water by it)
+    { type: 'mt_boat', x: 260, y: 300, rot: FACE_E, yaw: -0.15, solid: false, elev: -16 },
     // ===================== the office (L03-1, right) =====================
     // the control room: the bookcase, the window, the back door; the L-desk — two screens, the radio, the phone, the
     // laptop — the chair pushed back, boxes of files, the shelf; a strip light, damp
@@ -292,8 +293,8 @@ export const TERMINAL = {
     { type: 'mt_port_plan', x: 2372, y: 2070.8, rot: FACE_S }, { type: 'mt_wall_clock', x: 2229, y: 2070.8, rot: FACE_S },
     { type: 'mt_control_desk', x: 2366, y: 2099, rot: FACE_S }, { type: 'mt_window_side', x: 2409.3, y: 2150, rot: FACE_W },
     { type: 'mt_monitor_blue', x: 2346, y: 2083, elev: 23.1, rot: FACE_S }, { type: 'mt_monitor_cyan', x: 2382, y: 2086, elev: 23.1, rot: FACE_S, yaw: -0.35 },
-    { type: 'mt_keyboard', x: 2350, y: 2103, elev: 23.1 }, { type: 'mt_mouse', x: 2366, y: 2105, elev: 23.1 }, { type: 'mt_laptop', x: 2396, y: 2112, elev: 23.1, yaw: -0.6 },
-    { type: 'mt_radio', x: 2332, y: 2090, elev: 23.1 }, { type: 'mt_receiver', x: 2330, y: 2104, elev: 23.1 }, { type: 'mt_mic', x: 2340, y: 2110, elev: 23.1 },
+    { type: 'mt_keyboard', x: 2350, y: 2095, elev: 23.1 }, { type: 'mt_mouse', x: 2366, y: 2096, elev: 23.1 }, // (D181: on the desk — they floated in its knee space) { type: 'mt_laptop', x: 2396, y: 2112, elev: 23.1, yaw: -0.6 },
+    { type: 'mt_radio', x: 2332, y: 2090, elev: 23.1 }, { type: 'mt_receiver', x: 2397, y: 2122, elev: 23.1 }, { type: 'mt_mic', x: 2343, y: 2096, elev: 23.1 },
     { type: 'mt_desk_accessory', x: 2398, y: 2088, elev: 23.1 }, { type: 'mt_task_chair', x: 2398, y: 2156, rot: FACE_N, yaw: 0.7 },
     // the workshop: the lockers, the shelf of parts bins, the alarm's panel on its back wall; the workbench (tools, a
     // case, a tin) under its lamp; crates and boxes in the corner, the hose
@@ -308,7 +309,7 @@ export const TERMINAL = {
     { type: 'mt_carton', x: 2328, y: 2294, elev: 4.5 }, { type: 'mt_carton', x: 2345, y: 2300, elev: 4.5 }, { type: 'mt_carton', x: 2336, y: 2297, elev: 17.4 },
     // its front (to the road): two windows, the lamp over the door standing open, the hose reel, the downpipes, the stains
     { type: 'mt_window_warm', x: 2165, y: 2380.8, rot: FACE_S }, { type: 'mt_window_warm', x: 2362, y: 2380.8, rot: FACE_S },
-    { type: 'mt_caged_lantern', x: 2265, y: 2385, rot: FACE_S }, { type: 'mt_hose', x: 2404, y: 2384.3, rot: FACE_S },
+    { type: 'mt_caged_lantern', x: 2265, y: 2385, rot: FACE_S }, { type: 'mt_hose', x: 2396, y: 2384.3, rot: FACE_S },
     { type: 'mt_downpipe', x: 2116, y: 2382.1, rot: FACE_S }, { type: 'mt_downpipe', x: 2414, y: 2382.1, rot: FACE_S },
     { type: 'mt_brick_runoff', x: 2205, y: 2380.8, rot: FACE_S }, { type: 'mt_brick_runoff', x: 2320, y: 2380.8, rot: FACE_S },
     { type: 'mt_door_entry', x: 2310, y: 2392, rot: FACE_E, yaw: 0.6 }, { type: 'mt_drain', x: 2265, y: 2392 },
@@ -324,14 +325,14 @@ export const TERMINAL = {
     ...[1700, 1880].map((y) => ({ type: 'mt_fender', x: 2386, y, rot: FACE_E })), { type: 'mt_drain', x: 2300, y: 1840 },
     { type: 'mt_pile', x: 2392, y: 1412 }, { type: 'mt_pile', x: 2552, y: 1412 }, { type: 'mt_pile', x: 2552, y: 1508 }, { type: 'mt_pile', x: 2470, y: 1508 },
     { type: 'mt_jetty_lantern', x: 2396, y: 1428 }, { type: 'mt_jetty_lantern', x: 2548, y: 1428 }, { type: 'mt_hawser', x: 2500, y: 1462 },
-    { type: 'mt_boat', x: 2680, y: 1560, rot: FACE_E, yaw: 0.25, solid: false }, { type: 'mt_outboard', x: 2780, y: 1590, solid: false },
+    { type: 'mt_boat', x: 2680, y: 1560, rot: FACE_E, yaw: 0.25, solid: false, elev: -16 }, { type: 'mt_outboard', x: 2780, y: 1590, solid: false },
     { type: 'mt_boat_fender', x: 2650, y: 1515 }, { type: 'mt_boat_fender', x: 2720, y: 1525 },
 
     // ===================== the pier (L03-2) =====================
     // the gantry crane at the water (its cab over the water: the sniper), its rails, its lifting gear
     { type: 'mt_crane', x: 760, y: 560 }, { type: 'mt_crane_cab', x: 625, y: 440, elev: 228, rot: FACE_S }, // (D151: the sniper on its walkway; D168: the cab on its own platform west of it — he stands in the open)
     { type: 'mt_spreader', x: 820, y: 360, elev: 150 }, { type: 'mt_hoist', x: 820, y: 360, elev: 200 },
-    ...[560, 650, 740, 830, 920, 1010, 1100, 1190, 1280].map((y) => ({ type: 'mt_rails', x: 760, y })),
+    ...[690, 830].flatMap((x) => [560, 650, 740, 830, 920, 1010, 1100, 1190, 1280].map((y) => ({ type: 'mt_rails', x, y }))), // (D181: under both of the crane's legs)
     ...[1170, 1260].map((y) => ({ type: 'mt_rails', x: 1905, y })), { type: 'mt_safety_post', x: 1860, y: 1210 }, { type: 'mt_safety_post', x: 1950, y: 1210 },
     { type: 'mt_hazard_strip', x: 1905, y: 1315, rot: FACE_S },
     // containers: a stack by the crane, two on the east of the pier
@@ -356,11 +357,12 @@ export const TERMINAL = {
     { type: 'mt_case', x: 1462, y: 862, elev: 70 }, { type: 'mt_case', x: 1558, y: 862, elev: 70 },
     // ===================== the ship "Meridian" (L03-2, top) =====================
     { type: 'mt_hatch_cover', x: 1300, y: 270, elev: 40 }, { type: 'mt_hatch_cover', x: 1640, y: 270, elev: 40 }, { type: 'mt_hatch_cover', x: 1980, y: 270, elev: 40 },
-    at(P2, 'mt_winch', 486, 151, { rot: FACE_W, elev: 40 }), at(P2, 'mt_winch', 496, 107, { rot: FACE_W, elev: 40 }), at(P2, 'mt_capstan', 435, 138, { elev: 40 }),
-    at(P2, 'mt_nav_mast', 526, 147, { elev: 40 }), { type: 'mt_radome', x: 2620, y: 200, elev: 112 },
+    // (D181: on the hatch cover's top, 60.7 — they were sunk 20 into it)
+    at(P2, 'mt_winch', 486, 151, { rot: FACE_W, elev: 60.7 }), at(P2, 'mt_winch', 496, 107, { rot: FACE_W, elev: 60.7 }), at(P2, 'mt_capstan', 435, 138, { elev: 60.7 }),
+    at(P2, 'mt_nav_mast', 526, 147, { elev: 60.7 }), { type: 'mt_radome', x: 2620, y: 200, elev: 112 },
     { type: 'mt_wheelhouse', x: 2735, y: 378, elev: 112, rot: FACE_S, solid: false }, { type: 'mt_radar_mast', x: 2735, y: 371, elev: 307, rot: FACE_S, solid: false }, // (D151: at the block's quay edge — seen over the quay)
     { type: 'mt_radome', x: 2820, y: 180, elev: 112 }, at(P2, 'mt_deck_post', 387, 133, { elev: 40 }), at(P2, 'mt_fairlead', 392, 128, { elev: 40 }),
-    { type: 'mt_deck_post', x: 1240, y: 440, elev: 40 }, { type: 'mt_deck_post', x: 2380, y: 440, elev: 40 }, { type: 'mt_vent', x: 2470, y: 420, elev: 40 },
+    { type: 'mt_deck_post', x: 1240, y: 440, elev: 60.7 }, { type: 'mt_deck_post', x: 2380, y: 440, elev: 40 }, { type: 'mt_vent', x: 2470, y: 420, elev: 40 },
     { type: 'mt_vent', x: 1100, y: 420, elev: 40 }, { type: 'mt_box', x: 1630, y: 440, elev: 40 },
     // the bridge house's front: its windows, lifebuoys, the warning plates, rust
     { type: 'mt_bridge_window', x: 2640, y: 490.8, rot: FACE_S, elev: 50 }, { type: 'mt_bridge_window', x: 2830, y: 490.8, rot: FACE_S, elev: 50 },

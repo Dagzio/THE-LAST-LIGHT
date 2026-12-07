@@ -27,7 +27,8 @@ const CISTERN_ZONES = ['c_w', 'c_m', 'c_e', 'c_f', 'c_ne', 'c_pump', 'c_se'];
 // the halls' masses (render: walls inside their collision walls, their terracotta roofs), the city round the bazaar
 const HALL = (rect, ridge = 'x') => ({ rect, h: 95.5, wall: 'bz_ashlar', roof: 'gable', ridge, rise: 30, tiles: 'bz_tiles' }); // (D176 audit: tiled roofs, not flat slabs)
 const SLAB = (rect, h, top = 'cs_stone') => ({ rect, h, wall: 'bz_ashlar', roof: 'flat', top, lip: false });
-const CITY = (rect, h = 112) => ({ rect, h, wall: 'bz_stucco', roof: 'flat', top: 'bz_roof' });
+// (D181, the audit: the city's flat terracotta tops read as tiled floors — tiled gable roofs, the ridge along the block)
+const CITY = (rect, h = 112) => { const w = rect[2] - rect[0], d = rect[3] - rect[1]; return { rect, h, wall: 'bz_stucco', roof: 'gable', ridge: w >= d ? 'x' : 'y', rise: Math.min(90, Math.min(w, d) / 4), tiles: 'bz_tiles' }; };
 // the walkways over the water: wooden decks, iron grating, stone landings (render: low slabs; walked on — dry)
 const DECK = (rect) => ({ rect, h: 6, wall: 'cs_wood', roof: 'flat', top: 'cs_planks', lip: false });
 const GRATE = (rect) => ({ rect, h: 5, wall: 'cs_steel', roof: 'flat', top: 'cs_grating', lip: false });
@@ -177,7 +178,8 @@ export const BAZAAR = {
     { type: 'ib_planter_square', x: 140, y: 1150 }, { type: 'ib_olive', x: 140, y: 1150, elev: 14 },
     // the cistern's two shut doors of the pump room (its west one stands open: the gap); the stair's doors are drawn as
     // the stairs' own leaves
-    { type: 'ib_service_door_closed', x: 2450, y: 2915.75, rot: 0 }, { type: 'ib_service_door_closed', x: 2465, y: 3372.25, rot: 2 },
+    // (D181: as wide as their doorways — slits either side before; on the pump room's floor, a step up)
+    { type: 'ib_service_door_closed', x: 2450, y: 2915.75, rot: 0, w: 60, h: 66, elev: 8 }, { type: 'ib_service_door_closed', x: 2465, y: 3372.25, rot: 2, w: 70, h: 66, elev: 8 },
   ],
   solids: BAZAAR_SOLIDS,
 
@@ -208,7 +210,7 @@ export const BAZAAR = {
     { id: 'insp_phone', kind: 'inspect', task: 'body', x: 1408, y: 3452, h: 10, dialogue: 'bz.phone' },
     { id: 'ammo_platform', kind: 'crate', item: 'ammo', count: 2, x: 1490, y: 3560 },
     { id: 'grenades_pump', kind: 'crate', item: 'grenades', count: 2, x: 2640, y: 3330 },
-    { id: 'ammo_bazaar', kind: 'crate', item: 'ammo', count: 1, x: 120, y: 1290 },
+    { id: 'ammo_bazaar', kind: 'crate', item: 'ammo', count: 1, x: 165, y: 1330 }, // (D181: out of the pile of barrels and crates)
   ],
 
   // the courier's lookouts radio the alarm (the tail lost — its restart)

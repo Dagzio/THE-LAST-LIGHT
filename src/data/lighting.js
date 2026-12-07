@@ -75,7 +75,7 @@ const PROP_LIGHTS = {
   em_window_mansion_glass_warm: [['led', 10, 0, 1.2, 0.8]],
   // D176: Istanbul, level 6 — the bazaar's brass lanterns, the shops' pendants and globes, the café's table lamps, the
   // cistern's few work lamps
-  ib_wall_lantern_on: [['lamp', 14, 0, 1.2, 1.1]], ib_pendant_on: [['desk', 0, 0, 1.2, 1.2]], ib_globe_on: [['desk', 0, 0, 1.1, 1.1]],
+  ib_wall_lantern_on: [['lamp', 14, 0, 1.2, 1.1]], ib_pendant_on: [['dim', 0, 0, 0.6, 0.6]], ib_globe_on: [['dim', 0, 0, 0.55, 0.55]], // (D181: a soft warm glow — white blobs in the sunset before)
   ib_table_lamp_on: [['desk', 0, 0, 0.9, 0.9]], ib_utility_lantern_on: [['lamp', 12, 0, 1.4, 1.3]],
 };
 

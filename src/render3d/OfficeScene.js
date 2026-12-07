@@ -67,7 +67,7 @@ const FLOORS = {
   bz_rose: ['istanbul/stone_slab_rose.webp', 90], cobble: ['istanbul/cobble_basalt.webp', 60],
   bz_roof: ['istanbul/roof_terracotta.webp', 54], bz_marble: ['istanbul/marble_veined.webp', 90],
   cs_water: ['istanbul/water_teal.webp', 150], cs_stone: ['istanbul/stone_tile_worn.webp', 72],
-  cs_planks: ['istanbul/wood_planks_dark.webp', 54], cs_grating: ['istanbul/grating_rust.webp', 24],
+  cs_planks: ['istanbul/wood_planks_dark.webp', 54], cs_grating: ['istanbul/grating_rust.webp', 64],
   // D177: level 8 — the chase: the city's roads, the bridge's deck, the pavements, the Bosphorus, the ferry's deck
   ch_road: ['istanbul/asphalt_road.webp', 120], ch_bridge: ['istanbul/asphalt_dark.webp', 120], ch_walk: ['istanbul/paving_grey.webp', 72],
   ch_concrete: ['istanbul/concrete_light.webp', 120], ch_deck: ['istanbul/wood_planks_dark.webp', 54], ch_water: ['istanbul/water_bosphorus.webp', 160],
@@ -102,6 +102,8 @@ const WALLS = {
   // D177: the chase's city — white and cream stucco houses, the kerbs, the quay, the bridge's concrete, the ferry's hull
   ch_plaster: ['istanbul/plaster_white.webp', 96], ch_ochre: ['istanbul/stucco_cream.webp', 96], ch_kerb: ['istanbul/kerb_stone_grey.webp', 60],
   ch_quay: ['istanbul/stone_wall_grey.webp', 90], ch_concrete: ['istanbul/concrete_smooth.webp', 120], ch_ferry: ['istanbul/plaster_white.webp', 60],
+  // D181 (the audit: the chase's houses were blank boxes): facades with the shuttered windows (tools/build-chase-facades.py)
+  ch_facade_w: ['istanbul/facade_white.webp', 192], ch_facade_c: ['istanbul/facade_cream.webp', 192], ch_facade_o: ['istanbul/facade_ochre.webp', 192],
 };
 /** D145: a texture of a story location — made on demand (its level only), not with the start-up set. */
 const isLocationTex = (file) => file.startsWith('marseille/') || file.startsWith('europe/') || file.startsWith('istanbul/'); // (D169: Eastern Europe; D176: Istanbul)

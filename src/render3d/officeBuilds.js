@@ -8,6 +8,9 @@
 // it into the office atlas mesh (one draw call, the baked lights, the shadows).
 import * as THREE from '../../lib/three.module.js';
 import { VEHICLE_HULLS } from '../data/vehicleHulls.js';
+import { CAMERA } from '../config/camera.js';
+
+const LEAN = Math.PI / 2 - (CAMERA.tilt * Math.PI) / 180; // (a card turned to the camera — as the sprites)
 
 /** uv rect [u0, v0 (bottom), u1, v1 (top)] of a region in the atlas. */
 function uvOf(ctx, reg) {
@@ -394,11 +397,16 @@ export const OFFICE_BUILDS = {
     const P = VEHICLE_HULLS[ctx.key];
     if (!P) return;
     const R = P.lathe, n = R.length - 1, foot = P.foot * H, seg = 16;
-    if (foot > 0.2) box(ctx, out, 0, 0, 0, W * 0.96, foot, D * 0.96, { top: ['top', 0, 0, 1, 1], all: ['front', 0, 1 - P.foot, 1, 1], bottom: null });
+    // (D181, the audit: the cistern columns' plates showed the whole top picture — a pale ring on a black square: the
+    // plate's top now its own band of the front picture)
+    if (foot > 0.2) box(ctx, out, 0, 0, 0, W * 0.96, foot, D * 0.96, { top: ['front', 0.1, 1 - P.foot, 0.9, 1 - P.foot * 0.6], all: ['front', 0, 1 - P.foot, 1, 1], bottom: null });
     const j0 = foot > 0.2 ? Math.max(1, Math.round(P.foot * n)) : 0;
     const pts = [];
     for (let j = j0; j <= n; j++) pts.push(new THREE.Vector2(Math.max(0.05, R[j] * W), (j / n) * H));
-    pts.push(new THREE.Vector2(0.01, H));
+    // its top: the top picture on a disc (D181: the front picture's top rows smeared to the middle — a cracked log end)
+    const rt = Math.max(0.05, R[n] * W);
+    if (rt > 0.6) out.push(disc(ctx, 0, H, 0, rt, ['top', Math.max(0, 0.5 - R[n]), Math.max(0, 0.5 - R[n] * W / D), Math.min(1, 0.5 + R[n]), Math.min(1, 0.5 + R[n] * W / D)], 18));
+    else pts.push(new THREE.Vector2(0.01, H));
     const g = new THREE.LatheGeometry(pts, seg).toNonIndexed();
     g.computeVertexNormals();
     const p = g.attributes.position, uv = g.attributes.uv;
@@ -506,6 +514,128 @@ Object.assign(OFFICE_BUILDS, {
       }
       out.push(geoOf(pos, nor, uvs));
     }
+  },
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// D181 (the third audit of the environment models — 200+ close-ups over all levels): the objects still drawn as one box
+// of their pictures rebuilt from parts.
+Object.assign(OFFICE_BUILDS, {
+  /**
+   * A lean-to awning (the bazaar's, the chase's street): its canvas — the top picture — sloping from the wall (its back,
+   * −z) at the top down to its front edge; the valance (the front picture's lower band: the canvas' edge, the fringe)
+   * hanging under that edge; the struts (the side pictures) at its two ends. (Was a flat-topped coloured box.)
+   */
+  awning(ctx, out, W, D, H) {
+    const yF = H * 0.42, Hv = H * 0.38, pos = [], nor = [], uvs = [];
+    const a = [-W / 2, H, -D / 2], b = [W / 2, H, -D / 2], c = [W / 2, yF, D / 2], d = [-W / 2, yF, D / 2];
+    projFace(ctx, pos, nor, uvs, 'top', a, d, c, W, D, H);
+    projFace(ctx, pos, nor, uvs, 'top', a, c, b, W, D, H);
+    out.push(geoOf(pos, nor, uvs));
+    const v = quad(ctx, ['front', 0, 0.58, 1, 1], W, Hv);
+    v.translate(0, yF - Hv / 2 + 0.5, D / 2);
+    out.push(v);
+    for (const s of [-1, 1]) {
+      const g = quad(ctx, [s < 0 ? 'left' : 'right', 0, 0, 1, 1], D, H);
+      g.rotateY(s < 0 ? -Math.PI / 2 : Math.PI / 2);
+      g.translate(s * (W / 2 - 0.3), H / 2, 0);
+      out.push(g);
+    }
+  },
+
+  /**
+   * A seat from its pictures (`m.seat`: [the seat's top, the back rest's depth, an arm's width, the arms' top (fractions
+   * of the height / depth / width), solid]): the seat slab (the top picture's seat, the front picture's band at its
+   * height), four legs (the front picture's lower corners) or a solid base, the back rest at the back (the pictures above
+   * the seat), the arms. (The dining / desk / club chairs, the sofas were boxes: the seat picture at the back's height.)
+   */
+  seat(ctx, out, W, D, H) {
+    const [st, bk, aw = 0, at = 0, solid = false] = ctx.m.seat;
+    const ys = H * st, T = Math.max(1, H * 0.07), y0 = solid ? H * 0.07 : ys - T, zb = -D / 2 + D * bk, ax = W * aw;
+    const fy = (y) => Math.min(1, Math.max(0, 1 - y / H));
+    const band = (view, x0, x1, ya, yb) => [view, x0, fy(yb), x1, fy(ya)];
+    // the seat
+    box(ctx, out, 0, y0, (zb + D / 2) / 2, W - 2 * ax, ys - y0, D / 2 - zb, {
+      top: ['top', aw, bk, 1 - aw, 1], front: band('front', aw, 1 - aw, y0, ys), back: null,
+      side: aw > 0 ? null : band('left', bk, 1, y0, ys), bottom: solid ? null : ['top', aw, bk, 1 - aw, 1],
+    });
+    // under it: four legs, or the base and its feet
+    if (!solid) {
+      const lw = Math.max(1.1, Math.min(W, D) * 0.08);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const col = sx < 0 ? [0, 0.1] : [0.9, 1];
+        box(ctx, out, sx * (W / 2 - lw / 2), 0, sz * (D / 2 - lw / 2), lw, y0, lw, { all: band('front', col[0], col[1], 0, y0), top: null, bottom: null });
+      }
+    } else {
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(ctx, out, sx * (W / 2 - 2), 0, sz * (D / 2 - 2), 3, y0, 3, { all: band('front', sx < 0 ? 0.02 : 0.9, sx < 0 ? 0.1 : 0.98, 0, y0), top: null, bottom: null });
+      box(ctx, out, 0, y0, 0, W * 0.98, 0.01, D * 0.98, { bottom: ['top', 0, 0, 1, 1], top: null, front: null, back: null, side: null });
+    }
+    // the back rest (its front: the pictures above the seat; its back: the back picture)
+    const yb = solid ? y0 : ys - T;
+    box(ctx, out, 0, yb, (-D / 2 + zb) / 2, W, H - yb, zb + D / 2, {
+      top: ['top', 0, 0, 1, bk], front: band('front', 0, 1, ys, H), back: band('back', 0, 1, yb, H),
+      left: band('left', 0, bk, yb, H), right: band('right', 1 - bk, 1, yb, H), bottom: null,
+    });
+    // the arms
+    if (aw > 0) for (const sx of [-1, 1]) {
+      box(ctx, out, sx * (W / 2 - ax / 2), y0, (zb + D / 2) / 2, ax, H * at - y0, D / 2 - zb, {
+        top: ['top', sx < 0 ? 0 : 1 - aw, bk, sx < 0 ? aw : 1, 1], front: band('front', sx < 0 ? 0 : 1 - aw, sx < 0 ? aw : 1, y0, H * at),
+        side: band(sx < 0 ? 'left' : 'right', bk, 1, y0, H * at), back: null, bottom: null,
+      });
+    }
+  },
+
+  /**
+   * A figure on a base (`m.figure`: [the base's height (fraction), the figure's columns x0, x1 of the front picture, the
+   * base top's region or null — the top picture]): the base (a plinth, a basin) — its outline walls up to that height,
+   * its top; the figure (a statue, the fountain's tier) — the front picture above it as a card turned to the camera.
+   * (A statue was a grey box with its silhouette on the lid; the fountain's tier a black bar — a card seen edge-on.)
+   */
+  figure(ctx, out, W, D, H) {
+    const [split, fx0 = 0, fx1 = 1, topReg = null] = ctx.m.figure, hb = H * split, fh = H - hb;
+    if (ctx.outline && ctx.outline.length) for (const loop of ctx.outline) out.push(ctx.outlineWalls(loop, W, D, H, ctx.item, ctx.A, hb));
+    else box(ctx, out, 0, 0, 0, W, hb, D, { all: ['front', 0, 1 - split, 1, 1], top: null, bottom: null });
+    const top = quad(ctx, topReg || ['top', 0, 0, 1, 1], W, D);
+    top.rotateX(-Math.PI / 2); top.translate(0, hb, 0);
+    out.push(top);
+    const fw = W * (fx1 - fx0), g = quad(ctx, ['front', fx0, 0, fx1, 1 - split], fw, fh);
+    g.translate((fx0 + fx1 - 1) * W / 2, fh / 2, 0);
+    g.rotateX(-LEAN);
+    g.rotateY(((ctx.p.rot | 0) & 3) * Math.PI / 2 + (ctx.p.yaw || 0)); // (turned back: the prop's own turn undone — it faces the camera)
+    g.translate(0, hb, 0);
+    out.push(g);
+  },
+
+  /**
+   * A glass house without its roof (the roof is its own prop on it): its four walls — the whole pictures (the glazing
+   * see-through by their alpha) — and its floor inside (the top picture laid low). (The greenhouse: its top picture —
+   * the paving — at the roof's height, flickering through it.)
+   */
+  shell(ctx, out, W, D, H) {
+    box(ctx, out, 0, 0, 0, W, H, D, { front: ['front', 0, 0, 1, 1], back: ['back', 0, 0, 1, 1], left: ['left', 0, 0, 1, 1], right: ['right', 0, 0, 1, 1], top: null, bottom: null });
+    const f = quad(ctx, ['top', 0, 0, 1, 1], W * 0.98, D * 0.98);
+    f.rotateX(-Math.PI / 2); f.translate(0, 0.5, 0);
+    out.push(f);
+  },
+
+  /**
+   * Two storeys (`m.stack`: [the lower block's height, the upper block's x0, x1 (of the width), z0, z1 (of the depth),
+   * its roof's height] — fractions): the lower block over the whole footprint (the lower bands of its pictures, the top
+   * picture on its deck), the upper one on it (the upper bands, the top picture's part as its roof). (The ship's
+   * wheelhouse: one flat slab with a window card at its back.)
+   */
+  stack(ctx, out, W, D, H) {
+    const [split, x0, x1, z0, z1, top = 1] = ctx.m.stack, h1 = H * split, Ht = H * top;
+    const fy = (y) => Math.min(1, Math.max(0, 1 - y / H));
+    box(ctx, out, 0, 0, 0, W, h1, D, {
+      top: ['top', 0, 0, 1, 1], front: ['front', 0, fy(h1), 1, 1], back: ['back', 0, fy(h1), 1, 1],
+      left: ['left', 0, fy(h1), 1, 1], right: ['right', 0, fy(h1), 1, 1], bottom: null,
+    });
+    const uw = W * (x1 - x0), ud = D * (z1 - z0), cx = (x0 + x1 - 1) * W / 2, cz = (z0 + z1 - 1) * D / 2;
+    box(ctx, out, cx, h1, cz, uw, Ht - h1, ud, {
+      top: ['top', x0, z0, x1, z1], front: ['front', x0, fy(Ht), x1, fy(h1)], back: ['back', 1 - x1, fy(Ht), 1 - x0, fy(h1)],
+      left: ['left', z0, fy(Ht), z1, fy(h1)], right: ['right', 1 - z1, fy(Ht), 1 - z0, fy(h1)], bottom: null,
+    });
   },
 });
 

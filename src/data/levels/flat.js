@@ -324,13 +324,13 @@ export const FLAT = {
     A.p('mf_bath_panel_down', 86, 44, { yaw: 0.35, when: 'stash' }),
     A.p('mf_toilet', 18, 40, { rot: FACE_E }), A.p('mf_sink', 15, 72, { rot: FACE_E }),
     A.p('mf_bidet', 15.4, 102, { rot: FACE_E }), A.p('mf_basket_small', 104, 124),
-    A.p('mf_window_bath', 62, 7.75, { rot: FACE_S }), A.p('mf_sconce', 22, 10.2, { rot: FACE_S }), A.p('mf_cloth', 30, 74, { elev: 26 }),
+    A.p('mf_window_bath', 62, 7.75, { rot: FACE_S }), A.p('mf_sconce', 22, 10.2, { rot: FACE_S }), A.p('mf_cloth', 15, 74, { elev: 26 }), // (D181: on the sink — it floated 20 off it)
     // the stair hall: the well going down, its balustrade, a lamp, a trunk, the flat's door standing open
     A.p('mf_newel', 238, 80), A.p('mf_sconce', 265, 10.2, { rot: FACE_S }), A.p('mf_portrait', 150, 7.75, { rot: FACE_S }),
     A.p('mf_plaster_patch', 222, 7.75, { rot: FACE_S }), A.p('mf_trunk', 196, 13.6, { rot: FACE_S }), A.p('mf_basket', 226, 24),
     A.p('mf_sconce', 130, 10.2, { rot: FACE_S }),
     // the kitchen: the L-shaped counter (hob, sink, board, bottles), the fridge, the pan rail
-    A.p('mf_kitchen', 50, 178, { rot: FACE_S }), A.p('mf_fridge', 102, 153, { rot: FACE_S }), A.p('mf_pan_rail', 44, 143.7, { rot: FACE_S }),
+    A.p('mf_kitchen', 50, 178, { rot: FACE_S }), A.p('mf_fridge', 90, 153, { rot: FACE_S }), // (D181: clear of the front door's open leaf) A.p('mf_pan_rail', 44, 143.7, { rot: FACE_S }),
     A.p('mf_hob', 76, 152, { elev: 27.3 }), A.p('mf_sink_double', 20, 196, { elev: 27.3, rot: FACE_E }), A.p('mf_board', 56, 151, { elev: 27.3 }),
     A.p('mf_bottle', 30, 150, { elev: 27.3 }), A.p('mf_jar', 16, 160, { elev: 27.3 }), A.p('mf_plates', 17, 212, { elev: 27.3 }),
     A.p('mf_pan', 88, 151, { elev: 27.3 }), A.p('mf_basket_small', 103, 230), A.p('mf_moss', 60, 142.75, { rot: FACE_S }),
@@ -352,7 +352,7 @@ export const FLAT = {
     A.p('mf_trunk', 238, 339.4, { rot: FACE_N }), A.p('mf_crate', 238, 339, { elev: 12.3 }), A.p('mf_case', 276, 322, { rot: FACE_W }),
     A.p('mf_case', 162, 341), A.p('mf_plant', 136, 334),
     // the street front
-    ...facade(A, [52, 146, 240], 353, [A.p('mf_downpipe', 6, 362.4, { rot: FACE_S }), A.p('mf_damp', 100, 360.75, { rot: FACE_S }), A.p('mf_bollard', 60, 381), A.p('mf_bollard', 230, 381),
+    ...facade(A, [52, 146, 240], 353, [A.p('mf_downpipe', 6, 362.4, { rot: FACE_S }), A.p('mf_bollard', 60, 381), A.p('mf_bollard', 230, 381),
       A.p('mf_ac', 196, 365, { rot: FACE_S, solid: false })]), // (D173: the street front's life)
 
     // ======================= B — the 3rd floor (L02-1, middle) =======================
@@ -394,7 +394,7 @@ export const FLAT = {
     // the hall: the mailboxes, lamps, the potted tree, the bicycle on the wall, the runner at the stairs' foot
     C.p('mf_mailboxes', 72, 9.9, { rot: FACE_S }), C.p('mf_mailboxes', 100, 9.9, { rot: FACE_S }), C.p('mf_sconce', 28, 10.2, { rot: FACE_S }),
     C.p('mf_sconce', 128, 10.2, { rot: FACE_S }), C.p('mf_tree_pot', 26, 200), C.p('mf_bicycle', 15.1, 282, { rot: FACE_E }),
-    C.p('mf_runner_lobby', 162, 300), C.p('mf_damp', 60, 7.75, { rot: FACE_S }),
+    C.p('mf_runner_lobby', 162, 300), // (D181: the damp streak — a black dithered blot under the alpha test: left out)
     C.p('mf_newel', 136, 245),
     // the mailboxes' corner (the annex): baskets, the meters' cabinet; the side door to the alley standing open
     C.p('mf_basket', 245, 300), C.p('mf_basket_small', 247, 330), C.p('mf_service_cabinet', 250, 200, { rot: FACE_W }),
@@ -412,8 +412,8 @@ export const FLAT = {
 
     // ======================= the roofs (L02-2) =======================
     // the west roof: the open hatch (out), the clothesline and its washing, the air conditioner, pots, a lamp
-    R.p('mf_hatch', 130, 560, { rot: FACE_S }), R.p('mf_clothesline', 150, 330), R.p('mf_sheet', 135, 331, { elev: 14 }),
-    R.p('mf_linen', 160, 331, { elev: 18 }), R.p('mf_towel', 178, 331, { elev: 16 }), R.p('mf_ac', 21, 380, { rot: FACE_E }),
+    R.p('mf_hatch', 130, 560, { rot: FACE_S }), R.p('mf_clothesline', 150, 330), R.p('mf_sheet', 135, 331, { elev: 24.5 }), // (D181: hung from the line, not 10 under it)
+    R.p('mf_linen', 160, 331, { elev: 30.5 }), R.p('mf_towel', 178, 331, { elev: 30.5 }), R.p('mf_ac', 21, 380, { rot: FACE_E }),
     R.p('mf_pot', 30, 310), R.p('mf_pot', 280, 610), R.p('mf_drain', 200, 640), R.p('mf_pipe', 200, 420),
     R.p('mf_roof_lantern', 250, 291, { rot: FACE_S }), R.p('mf_window_narrow', 80, 287.75, { rot: FACE_S }), R.p('mf_neon_pink', 190, 287.75, { rot: FACE_S }),
     R.p('mf_planks', 350, 500),

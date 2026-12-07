@@ -457,7 +457,8 @@ const BUILD = {
   wall_clock(b) { b.cyl('black', 7, 7, 1.6, 0, 55, 0, 16, { rx: Math.PI / 2 }); b.quad('decal', TILE.clock, 13, 13, 0, 55, 1.75); },
 
   stairs(b) {
-    for (let k = 0; k < 6; k++) b.box('concrete', 120, 1 + k * 0.2, 11, 0, 0, -30 + k * 11.6, { tile: 40 });
+    // (D181, the audit: a flat slab with 6 lines — a real flight now: 6-unit risers, up away from the stairwell's door)
+    for (let k = 0; k < 6; k++) b.box('concrete', 120, 6 + k * 6, 11.6, 0, 0, -30 + k * 11.6, { tile: 40 });
     b.box('lightstrip', 120, 0.6, 1.2, 0, 0.8, -35);
   },
 };

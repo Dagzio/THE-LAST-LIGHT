@@ -33,7 +33,7 @@ export class ChaseVehicles {
   }
 
   /** A car body of an atlas' hull (null when the atlas or its hull is not there). */
-  _hull(key, tint) {
+  _hull(key, tint, lift = 1) {
     const [atlas, view] = key.split('/'), A = VIEW_ATLASES[atlas], item = A && A.items[view];
     if (!item) return null;
     let g = this.geos.get(key);
@@ -44,30 +44,42 @@ export class ChaseVehicles {
       g = { geo: out[0], len: W };
       this.geos.set(key, g);
     }
-    const mk = `${key}|${tint}`;
+    const mk = `${key}|${tint}|${lift}`;
     let m = this.mats.get(mk);
-    if (!m) { m = new THREE.MeshLambertMaterial({ map: propViewTexture(4, atlas), color: tint, alphaTest: 0.5 }); this.mats.set(mk, m); }
+    if (!m) { m = new THREE.MeshLambertMaterial({ map: propViewTexture(4, atlas), color: tint, alphaTest: 0.5 }); m.color.multiplyScalar(lift); this.mats.set(mk, m); }
     const mesh = new THREE.Mesh(g.geo, m);
     mesh.castShadow = true;
     return mesh;
   }
 
-  /** A bike: a dark body on two wheels, a headlight (its length along +x). */
+  /**
+   * A bike (its length along +x, 66 long — a real one ~2 m): D181 (the audit: a black brick on fat toy wheels) — a red
+   * tank and frame, a black seat, the engine block, a fork and the handlebar, thin tyres on grey rims, the head / tail
+   * lights.
+   */
   _bike() {
     if (!this._bikeGeo) {
-      const parts = [], col = (geo, c) => { const n = geo.attributes.position.count, a = new Float32Array(n * 3), cc = new THREE.Color(c); for (let i = 0; i < n; i++) { a[i * 3] = cc.r; a[i * 3 + 1] = cc.g; a[i * 3 + 2] = cc.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(geo.toNonIndexed ? geo : geo); };
-      const wheel = () => new THREE.CylinderGeometry(9, 9, 6, 12).rotateX(Math.PI / 2);
-      col(new THREE.BoxGeometry(44, 12, 11).translate(0, 16, 0).toNonIndexed(), 0x2a2d33);
-      col(new THREE.BoxGeometry(16, 7, 13).translate(8, 24, 0).toNonIndexed(), 0x3a3f48);
-      col(new THREE.BoxGeometry(3, 3, 24).translate(19, 28, 0).toNonIndexed(), 0x15171a);
-      col(wheel().translate(-19, 9, 0).toNonIndexed(), 0x0b0b0c);
-      col(wheel().translate(21, 9, 0).toNonIndexed(), 0x0b0b0c);
-      col(new THREE.BoxGeometry(2, 4, 6).translate(26, 22, 0).toNonIndexed(), 0xfff2c8);
+      const parts = [], col = (geo, c) => { const n = geo.attributes.position.count, a = new Float32Array(n * 3), cc = new THREE.Color(c); for (let i = 0; i < n; i++) { a[i * 3] = cc.r; a[i * 3 + 1] = cc.g; a[i * 3 + 2] = cc.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(geo); };
+      const B = (w, h, d, x, y, z, c) => col(new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed(), c);
+      for (const x of [-23, 24]) {
+        col(new THREE.CylinderGeometry(10, 10, 3.2, 18).rotateX(Math.PI / 2).translate(x, 10, 0).toNonIndexed(), 0x17181b); // the tyre
+        col(new THREE.CylinderGeometry(6.2, 6.2, 3.8, 14).rotateX(Math.PI / 2).translate(x, 10, 0).toNonIndexed(), 0xa9afb8); // the rim
+      }
+      B(30, 9, 11, 4, 24, 0, 0x9c2027);      // the tank
+      B(40, 4, 6, 0, 17, 0, 0x7d1a20);       // the frame under it
+      B(17, 11, 10, -1, 12, 0, 0x5c6168);    // the engine
+      B(20, 4.5, 11, -13, 29, 0, 0x1d1e21);  // the seat
+      B(10, 3, 9, -22, 24, 0, 0x9c2027);     // the tail
+      for (const z of [-4, 4]) B(2.4, 18, 2.4, 22, 19, z, 0xb7bdc6); // the fork
+      B(3, 3, 26, 19, 33, 0, 0x2a2c30);      // the handlebar
+      B(2, 5, 7, 29, 27, 0, 0xfff1c2);       // the headlight
+      B(1.6, 3, 7, -27.5, 26, 0, 0xff3b30);  // the tail light
       this._bikeGeo = mergeGeos(parts);
       this._bikeMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     }
     const m = new THREE.Mesh(this._bikeGeo, this._bikeMat);
     m.castShadow = true;
+    m.rotation.order = 'YXZ'; // (its heading about y first; a wreck rolls about its own length)
     return m;
   }
 
@@ -95,18 +107,20 @@ export class ChaseVehicles {
       seen.add(e.id);
       let v = this.views.get(e.id);
       if (!v) {
-        v = e.vehicle === 'suv' ? this._hull(this.def.suv || 'europe_l05/suv_green_lights_on', 0x5a5f69) : this._bike();
+        // (D181: the SUV was a black slab — its dark green picture × a grey tint × the dusk: its own colour, lit up)
+        v = e.vehicle === 'suv' ? this._hull(this.def.suv || 'europe_l05/suv_green_lights_on', 0xffffff, 2.2) : this._bike();
         if (!v) continue;
+        v.rotation.order = 'YXZ';
         this.views.set(e.id, v);
         this.group.add(v);
       }
       const at = posOf(e);
-      v.position.set(at.x, 0, at.y);
+      v.position.set(at.x, v.userData.wreck && e.vehicle === 'bike' ? 6 : 0, at.y);
       v.rotation.y = -(e.driveHeading ?? e.faceAngle);
-      if (!e.alive && !v.userData.wreck) { // a wreck: dark, tilted a little where it stopped
+      if (!e.alive && !v.userData.wreck) { // a wreck: darker, where it stopped — a bike on its side, an SUV sagging
         v.userData.wreck = true;
-        v.traverse((o) => { if (o.material && o.material.color) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.35); } });
-        v.rotation.z = e.vehicle === 'bike' ? 1.35 : 0;
+        v.traverse((o) => { if (o.material && o.material.color) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.55); } });
+        v.rotation.x = e.vehicle === 'bike' ? 1.35 : 0.09; // (D181: rolled about its length — was pitched nose-up into the ground)
       }
     }
     for (const [id, v] of this.views) if (!seen.has(id)) { this.group.remove(v); this.views.delete(id); }
