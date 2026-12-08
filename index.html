@@ -240,6 +240,8 @@
         <span class="hud-reload"><span class="hud-reload-label" data-i18n="hud.reloading"></span><i class="hud-reload-bar"><i id="hudReloadFill"></i></i></span>
         <span class="hud-slots" id="hudSlots"></span>
       </button>
+      <!-- D190: the chase — the car's gear and speed -->
+      <div class="hud-car" id="hudCar"><b class="hud-gear" id="hudGear">1</b><span class="hud-kmh" id="hudKmh">0</span><i data-i18n="hud.kmh"></i></div>
       <div class="hud-plate">
         <span class="hud-name"><span class="hud-lv" id="hudLevelName"></span></span>
         <span class="hud-items" id="hudItems"></span>
@@ -252,6 +254,15 @@
     <!-- Touch controls (touch devices only, decision D12) -->
     <div class="touch-controls" id="touchControls">
       <div class="touch-stick" id="touchStick"><div class="touch-knob" id="touchKnob"></div></div>
+      <!-- D190 (user: "a steering wheel on the left, as in racing games — turned, not the stick"): the chase's wheel -->
+      <div class="touch-wheel" id="touchWheel" data-i18n-aria="aria.wheel" role="slider">
+        <svg viewBox="0 0 100 100">
+          <circle class="wheel-rim" cx="50" cy="50" r="42"/>
+          <path class="wheel-spoke" d="M10 46 Q50 38 90 46 L90 56 Q62 54 57 62 L55 90 L45 90 L43 62 Q38 54 10 56 Z"/>
+          <circle class="wheel-hub" cx="50" cy="52" r="12"/>
+          <rect class="wheel-mark" x="47" y="3.5" width="6" height="9" rx="1.5"/>
+        </svg>
+      </div>
       <!-- D93: the trigger zone (the right part of the screen) — shown only when a lesson lights it up -->
       <div class="touch-fire-zone" id="touchFireZone"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.4"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg></div>
       <div class="touch-actions">
@@ -269,6 +280,10 @@
           <!-- D149 (user): sneak on / off in the story missions (lit while sneaking) — a man stooped, stepping softly -->
           <button class="neon-btn neon-small sneak-neon" id="sneakBtn" data-touch-action="crouch" data-nosfx data-i18n-aria="aria.sneak">
             <svg class="ico" viewBox="0 0 24 24"><circle class="fill" cx="13.5" cy="4.6" r="2.2"/><path d="M12.4 7.6L9.4 12.2L12.6 14.4L11.4 19.6M9.4 12.2L6.4 15.6L3.6 15.8M12 8.6L16.2 11.2M14.2 19.6H10.6"/></svg>
+          </button>
+          <!-- D190: the chase — the brake pedal (held; standing: reverse) in the sneak button's place -->
+          <button class="neon-btn neon-small brake-neon" id="brakeBtn" data-touch-action="brake" data-nosfx data-i18n-aria="aria.brake">
+            <svg class="ico" viewBox="0 0 24 24"><rect x="6" y="3.5" width="12" height="15" rx="2.2"/><path d="M9 7.5h6M9 11h6M9 14.5h6"/><path d="M12 18.5v2.5"/></svg>
           </button>
         </div>
         <div class="touch-col">

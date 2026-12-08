@@ -148,9 +148,11 @@ export class ChaseVehicles {
       this.carYaw.rotation.y = -hd;
       const kk = Math.min(1, dt * 7);
       // (pulled to its right in a right turn — the body leans out of it, to its left; the nose dips under the brakes)
-      this.roll += (Math.max(-0.085, Math.min(0.085, -ch.latAcc * 0.00016)) - this.roll) * kk;
-      this.pitch += (Math.max(-0.07, Math.min(0.055, ch.lonAcc * 0.00011)) - this.pitch) * kk;
+      // (D190: the body's own sway on its springs — systems/Chase.js `roll` / `pitch`; eased over the frames)
+      this.roll += ((ch.roll ?? 0) - this.roll) * Math.min(1, dt * 30);
+      this.pitch += ((ch.pitch ?? 0) - this.pitch) * Math.min(1, dt * 30);
       this.carBody.rotation.set(this.roll, 0, this.pitch);
+      void kk;
       for (const w of this.wheels) w.rotation.y = -(ch.wheel || 0);
       this._lights(hero.x, hero.y, hd, this.car.userData.size, 1, ch.braking ? 1 : 0.35, true);
       if (ch.speed < -15) for (const sd of [-1, 1]) this.glows.put(hero.x - ch_c * 69 - ch_s * sd * 11, 22 + (ch.air || 0), hero.y - ch_s * 69 + ch_c * sd * 11, 9, 1, 1, 0.95, 0.8); // (reversing: its white lamps)

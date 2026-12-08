@@ -104,7 +104,8 @@ const TOWER = 1050;                               // the bridge's towers from it
 // ------------------------------------------------------------------------------------------------ the land ----------
 // (axis-aligned rooms — the floors; the road's ribbon is drawn over them: render3d/ChaseRoad.js)
 const minX = Math.min(...PATH.map((p) => p[0])), minY = Math.min(...PATH.map((p) => p[1])), maxY = Math.max(...PATH.map((p) => p[1]));
-const HILL_X0 = Math.round(SRB.x0 - 520); // (the serpentine and the hill's terraces — on the grass)
+const HILL_X0 = Math.round(SRB.x0 - 1050); // (the serpentine and the hill's terraces — on the grass; D190, the visual audit: the
+// grass's straight edge against the city's paving stood in view by the hairpins — further west, out of the camera's)
 const CITY_Y1 = Math.round(maxY + 620);
 const zones = [
   { id: 'city_w', rect: [minX - 900, minY - 900, HILL_X0, CITY_Y1], floor: 'ch_walk', light: 'dark', wallLights: false },
@@ -233,7 +234,7 @@ function put(type, s, off, r, face = true, more = null) {
 for (let s = 240, k = 0; s < S_JUMP - 60; s += 300, k++) {
   const side = k % 2 ? 1 : -1, onBridge = s > S_BRIDGE - 20 && s < S_FAR + 20, onPier = s > S_PIER + 200;
   if (onBridge || onPier) { const p = roadAt(s, side * (HALF + 4)); props.push({ type: 'street_light', x: Math.round(p.x), y: Math.round(p.y), rot: 0, yaw: Math.round((side > 0 ? p.h : p.h + PI) * 1000) / 1000 }); continue; }
-  if (!put('street_light', s, side * (HALF + 30), 14)) put('street_light', s + 40, side * (HALF + 30), 14);
+  if (!put('street_light', s, side * (HALF + 30), 26)) put('street_light', s + 40, side * (HALF + 30), 26); // (26: a tree's crown not on its post)
 }
 // the stalls under their awnings on the avenue's and the upper street's pavements (against the houses), their counters,
 // crates and barrels before them; cafe tables, benches, planters between
@@ -247,6 +248,8 @@ for (const [s0, s1, sides] of [[S_AV + 60, S_CORNER - 60, [1, -1]], [S_UPPER + 8
         if (put('ib_cafe_table', s, side * (HALF + WALK - 34), 14, false)) { put('ib_cafe_chair', s - 25, side * (HALF + WALK - 34), 8); put('ib_cafe_chair', s + 25, side * (HALF + WALK - 34), 8); }
         continue;
       }
+      // (D190, the visual audit: a stall only before a house — an awning stood alone on the hill's grass)
+      { const b = roadAt(s, side * (HALF + WALK + 70)); if (!inHouse(b.x, b.y, 30)) continue; }
       if (!put(AWN[kk % AWN.length], s, side * (HALF + WALK - 18), 0, true, { elev: 62 })) continue; // (a canopy overhead: its counter stands under it)
       put(GOODS[kk % GOODS.length], s, side * (HALF + WALK - 44), 22);
       put(kk % 2 ? 'ib_crate_closed' : 'ib_barrel_closed', s + 46, side * (HALF + WALK - 40), 12, false);
@@ -305,9 +308,15 @@ const LOOKS = { sedan: ['marseille_l01/dark_gray_sedan', 'marseille_l01/black_se
   hatch: ['marseille_l01/silver_hatchback', 'marseille_l01/red_compact'], wagon: ['marseille_l01/blue_wagon'], van: ['marseille_l01/white_van', 'istanbul_l07/van_white_off'] };
 const KINDS = ['sedan', 'hatch', 'sedan', 'wagon', 'van', 'sedan', 'hatch'];
 const traffic = [];
+let carN = 0;
 /** A car on the road — only where none stands yet (D189: they began in one another). */
 const car = (s, d, v, k, more = null) => {
   if (traffic.some((t) => Math.abs(t.s - s) < 190 && Math.abs(t.d - d) < 62)) return false;
+  // (QA D190: a phase's restart point — the car put in our lane at 260: nothing in that lane right ahead, no oncoming
+  // car on the road's middle there)
+  if (!more && [S_SHORE, S_FAR].some((st) => s > st - 200 && s < st + 900 && d > -110 && d < 80)) return false;
+  // D190 (user: "very hard — 60 % less traffic"): two of every five of the road's own cars stay (the roadblocks' all)
+  if (!more && (carN++ % 5) % 3 !== 0) return false;
   const kind = (more && more.kind) || KINDS[k % KINDS.length], L = LOOKS[kind];
   traffic.push({ s: Math.round(s), d, v, kind, look: L[k % L.length], ...(more || {}) });
   return true;
@@ -316,8 +325,9 @@ const BLOCK_LOOK = 'istanbul_l07/sedan_black_off';
 // D189: the roadblocks — the agency's black cars askew across the lanes (a gap left to thread), its men in the road
 const roadblocks = [S_UPPER + 1900, S_SHORE + 1750, S_FAR + 820];
 for (const s of roadblocks) {
-  car(s, -118, 0, 0, { kind: 'sedan', look: BLOCK_LOOK, turn: 0.95 });
-  car(s + 30, 112, 0, 0, { kind: 'sedan', look: BLOCK_LOOK, turn: -1.05 });
+  // (QA D190: the gap between them ~110 wide — the car is 58; it was ~80: a clean pass 30 units of the road's width)
+  car(s, -130, 0, 0, { kind: 'sedan', look: BLOCK_LOOK, turn: 0.8 });
+  car(s + 30, 126, 0, 0, { kind: 'sedan', look: BLOCK_LOOK, turn: -0.85 });
 }
 // the city: parked by the kerbs (the right one mostly), going our way slower, oncoming
 for (let s = 760, k = 0; s < S_SERP - 200; s += 400, k++) {
@@ -343,7 +353,7 @@ traffic.sort((a, b) => a.s - b.s);
 // D189: cones before the roadblocks
 const debris = [];
 const thing = (s, d, kind, rot = 0) => {
-  if (traffic.some((t) => Math.abs(t.s - s) < 120 && Math.abs(t.d - d) < 62) || debris.some((o) => Math.abs(o.s - s) < 30 && Math.abs(o.d - d) < 30)) return;
+  if (traffic.some((t) => Math.abs(t.s - s) < (t.turn ? 130 : 120) && Math.abs(t.d - d) < (t.turn ? 110 : 62)) || debris.some((o) => Math.abs(o.s - s) < 30 && Math.abs(o.d - d) < 30)) return; // (a roadblock's car stands askew: wider)
   debris.push({ s: Math.round(s), d, kind, rot });
 };
 for (const [s0, s1] of [[S_AV + 120, S_CORNER - 80], [S_UPPER + 60, S_SERP - 120]]) {
@@ -398,6 +408,7 @@ export const CHASE = {
     bridge: [S_BRIDGE, S_FAR], // (the road's ribbon: its deck there; the water's edges round it)
     noWalk: [[S_BRIDGE - 20, S_FAR + 20], [S_PIER + 60, S_END + 40]], // (no pavements on the bridge, on the pier)
     noRoad: [[S_JUMP + 4, S_END + 40]], // (the jump: over the water onto the ferry)
+    slow: roadblocks.map((s) => [s, 250]), // QA D190: the driver's foot slows for the roadblocks (systems/Chase.js _autoSpeed)
     rails: [[S_SERP - 60, S_SHORE + 200]], // D189: guard rails along the serpentine's edges (render3d/ChaseRoad.js)
     jump: [S_JUMP, S_END, 34, 70],     // D186: the jump — from s, to s, the ferry's deck's height, the arc's height
     debris,
@@ -436,9 +447,9 @@ export const CHASE = {
   pickups: [],
   objectives: [
     // (`keys` — the PC's driving keys shown with the first one: the HUD's chips)
-    { id: 'city', type: 'drive', from: 0, until: S_SHORE, textKey: 'obj.ch.city', done: 'cityDone', keys: ['W', 'A', 'S', 'D', 'SHIFT', 'key.space'] },
+    { id: 'city', type: 'drive', from: 0, until: S_SHORE, textKey: 'obj.ch.city', done: 'cityDone', keys: ['A', 'D', 'W', 'S', 'SHIFT', 'key.space'] }, // (D190: the wheel first — she has the pedals)
     { id: 'bridge', type: 'drive', from: S_SHORE, until: S_FAR, calls: [[S_BRIDGE + 600, 'ch.elliot']], textKey: 'obj.ch.bridge', done: 'bridgeDone', startDialogue: 'ch.shore' },
-    { id: 'ferry', type: 'drive', from: S_FAR, until: S_END, timer: 30, timerFail: 'ferryMissed', textKey: 'obj.ch.ferry', done: 'ferryDone', startDialogue: 'ch.ferry' },
+    { id: 'ferry', type: 'drive', from: S_FAR, until: S_END, timer: 36, timerFail: 'ferryMissed', textKey: 'obj.ch.ferry', done: 'ferryDone', startDialogue: 'ch.ferry' },
     { id: 'exit', textKey: 'obj.ch.jump', target: 'exit', startDialogue: 'ch.jump' },
   ],
   exit: { rect: [P_END.x - 70, P_END.y - HALF, P_END.x + 250, P_END.y + HALF], x: P_END.x + 60, y: P_END.y }, // (D186: on the ferry — after the jump; D189: its roll-out too)

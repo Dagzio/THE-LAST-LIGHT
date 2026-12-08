@@ -671,7 +671,7 @@ export class MissionTasks {
     if (!o || run.over || !p.alive) return;
     if (this.snow) this.snow.update(dt, time); // D165
     if (this.water) this.water.update(dt, time); // D176
-    if (time >= this.timerEnd) { this._timeOut(o); return; } // D165
+    if (time >= this.timerEnd && !(this.chase && (this.chase.inAir || this.chase.landed))) { this._timeOut(o); return; } // D165 (QA D190: not in the air over the water — the jump is made)
     if (time >= this.fuseAt) this._breach(o, time); // D165
     if (!this.blackoutDone && time >= this.blackoutAt + (o.duration || TASKS.blackout.duration)) this._afterBlackout(o, time); // D165
     this._alarmUpdate(time); // D146

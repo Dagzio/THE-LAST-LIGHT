@@ -454,7 +454,8 @@ export class HumanAISystem {
   _drive(e, p, dt, time) {
     const ch = this.chase, D = e.drive, ai = e.ai, C = TASKS.chase;
     if (!ch) { e.vx = 0; e.vy = 0; return; }
-    if (D.ram && time >= D.nextRam) { D.ramUntil = time + 1.6; D.nextRam = time + this._rand(5, 8.5); }
+    // (QA D190: not on the pier's last stretch — a ramming SUV pulled up across the ramp's approach)
+    if (D.ram && time >= D.nextRam && !(ch.def && ch.def.jump && ch.s > ch.def.jump[0] - 900)) { D.ramUntil = time + 1.6; D.nextRam = time + this._rand(5, 8.5); }
     const ramming = D.ram && time < (D.ramUntil || 0);
     // D186: his station beside the car (not off the road's middle — the car is driven across it now): `side` of it by
     // a body and a half; no room that side — the other

@@ -1,23 +1,27 @@
 // D177 (Istanbul, level 8 "The chase" — STORY_DESIGN_D133.md §6): Lyra drives, Kane shoots. The car's health is the
 // hero's (the HUD's bar, no healing on the move): below `smoke` it smokes, below `fire` it burns, below `slow` it loses
 // speed; at 0 — wrecked (the failure; the restart from the phase's start — its objective's restart point).
-// D189 (user: "free driving, no auto-driving — a realistic car: its speed building up, its slides, a light drift"):
-// the car is a free body on the plane — its place, its nose's heading, its speed (any way: it slides), its turning.
-// The engine pulls along its nose (the less the faster it goes), the brakes and the rolling hold it back, the front
-// wheels are turned (the keys: W the gas, S the brake / reverse, A / D the wheel, Shift the hand brake; the phone's
-// stick: pushed where to go — the wheel and the gas follow it); each axle's tyres hold a sideways pull by their slip
-// angle up to their grip — beyond it they slide: the nose pushes wide in a corner taken too fast, the tail steps out
-// on the gas at the limit and under the hand brake (the drift; the marks and the smoke — the renderer). The road
-// (level.chase.path — its middle line) is where it drives: its kerbs knock it back (by the corner that hit: it
-// turns along them), the traffic (level.chase.traffic: parked, going our way, oncoming, the bridge's jam) and the
-// chasers are bodies it knocks by the closing speed (hit off their middle they spin; it turns too), a man on foot in
-// its way goes down. Its place along the road (`s`) and across it (`d`) are read off its place each step (the
-// phases, the chasers' stations, the traffic coming in). The pier's end is a ramp: the car flies onto the ferry.
+// D189 (user: "free driving — a realistic car: its speed building up, its slides, a light drift") / D190 (user: "it
+// drives on by itself with a dynamic speed — the pick-up, the gear changes, the slowing of a real car; re-check its
+// physics: a feel of its weight"): the car is a free body on the plane — its place, its nose's heading, its speed (any
+// way: it slides), its turning — with a real sedan's numbers (TASKS.chase.drive). The pedals are Lyra's: the engine
+// through its five gears on the rear wheels, flat out on the straights, off the gas and braked before a bend. The
+// wheel is the player's (A / D — the car's own left and right; the phone's steering wheel), with the brake (S), the
+// hand brake (Shift) and the gas kept down (W). Each axle's tyres hold what its share of the weight lets them — the
+// weight moves under the brakes and on the gas — along and sideways together: beyond it they slide (the nose pushes
+// wide braking, the tail steps out on the gas in a low gear, under the hand brake; the marks and the smoke — the
+// renderer). The road (level.chase.path — its middle line) is where it drives: its kerbs knock it back (by the corner
+// that hit: it turns along them), the traffic (level.chase.traffic: parked, going our way, oncoming, the bridge's
+// jam) and the chasers are bodies it knocks by the closing speed (hit off their middle they spin; it turns too), a
+// man on foot in its way goes down. Its place along the road (`s`) and across it (`d`) are read off its place each
+// step (the phases, the chasers' stations, the traffic coming in). The pier's end is a ramp: the car flies onto the
+// ferry.
 // The chasers are men in vehicles (Human + `vehicle`: 'bike' | 'suv'; HumanAISystem._drive): each keeps a station by
 // the car (`gap` along the road from it, `lane` across it), fires from there; an SUV now and then swerves into the
 // car — a hit (TASKS.chase.ram), a jolt, a shove. Spawned by the road's `spawns` (at a distance s: behind the car, off
 // the screen). Pure simulation, game clock only; the renderer reads `x`, `y`, `heading`, `wheel`, `slip`, `slipF`,
-// `slipR`, `braking`, `latAcc`, `lonAcc`, `air`, `hits` (the knocks of this step: sparks, the shake).
+// `slipR`, `braking`, `roll`, `pitch`, `air`, `hits` (the knocks of this step: sparks, the shake); the HUD — `gear`,
+// `speed`.
 import { TASKS } from '../data/tasks.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -25,7 +29,7 @@ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)); // a −
 /** A vehicle's body by its kind (units: length along its way, width). */
 const BODY = { suv: [150, 64], bike: [66, 24], sedan: [142, 56], hatch: [118, 52], van: [158, 62], compact: [112, 50], wagon: [140, 54] };
 /** …its weight against the car's (1): how a knock is shared. */
-const MASS = { suv: 1.5, bike: 0.22, sedan: 0.8, hatch: 0.7, van: 1.25, compact: 0.65, wagon: 0.85 };
+const MASS = { suv: 0.9, bike: 0.14, sedan: 0.8, hatch: 0.7, van: 1.25, compact: 0.65, wagon: 0.85 }; // (a chaser's: less than its size — it gives way, it is there to be rammed)
 const STATION_STEPS = [0, 90, 180, 270, 360, -90, 450, -180, 540]; // D186: a taken station — tried further ahead / back by these (units)
 let trafficIds = 0;
 
@@ -71,7 +75,9 @@ export class Chase {
     this.braking = false;      // the brake lights
     this.latAcc = 0; this.lonAcc = 0; // (the body's roll / pitch — the renderer; latAcc + — pulled to its right)
     this.stick = { x: 0, y: 0 };
-    this.analog = false; this.handKey = false;
+    this.analog = false; this.handKey = false; this.brakeKey = false;
+    this.gear = 1; this.shiftT = 0; this.rpm = 0; this.engBrake = 0; this.wheelspin = 0; this.autoWant = 0; // the box, the revs (0…1 of the gear)
+    this.roll = 0; this.rollV = 0; this.pitch = 0; this.pitchV = 0; // the body on its springs (rad; + roll — to its right, + pitch — its nose up)
     this.ctl = { gas: 0, brake: 0, rev: 0, hand: false };
     this.reversing = false;
     this.unstickUntil = -Infinity; this.blocked = 0;
@@ -108,6 +114,7 @@ export class Chase {
     input.getMove(this.stick);
     this.analog = !!(input.analogActive && input.analogActive());
     this.handKey = !!(input.isDown && input.isDown('run'));
+    this.brakeKey = !!(input.isDown && input.isDown('brake')); // (the phone's brake pedal)
     if (input.consumePressed('dash')) this.boostAsk = true; // D186: the ram's lunge (the hero's roll is off in the car)
     if (!Number.isFinite(this.stick.x) || !Number.isFinite(this.stick.y)) { this.stick.x = 0; this.stick.y = 0; }
     if (this._in && this._inOf === input) return this._in;
@@ -167,6 +174,7 @@ export class Chase {
     this.vx = Math.cos(q.a) * v; this.vy = Math.sin(q.a) * v;
     this.yawRate = 0; this.steer = 0; this.wheel = 0; this.slip = 0; this.slipF = 0; this.slipR = 0;
     this.inAir = false; this.landed = false; this.air = 0; this.reversing = false;
+    this.gear = this._gearFor(v); this.shiftT = 0; this.roll = this.rollV = this.pitch = this.pitchV = 0;
     this.traffic.length = 0; this.trafficNext = 0; // (the traffic of the stretch comes in again)
     this.debris.length = 0; this.debrisNext = 0;
     this._locate();
@@ -229,51 +237,83 @@ export class Chase {
   /** The front wheels' lock at a speed: all of it at a crawl; at speed — what the grip can take and a little past the tyres' peak. */
   _lock(u) {
     const D = TASKS.chase.drive;
-    return Math.min(D.lock, (D.grip * D.lockGrip * D.wheelbase) / (u * u + 1) + D.slipPeak * D.lockOver);
+    return Math.min(D.lock, (D.mu * D.g * D.lockGrip * D.wheelbase) / (u * u + 1) + D.slipPeak * D.lockOver);
+  }
+
+  /** The engine's pull by the revs (0…1 of the gear): from idle up to its peak, falling off to the red line, cut beyond it. */
+  _torque(r) {
+    const D = TASKS.chase.drive;
+    if (r <= D.torquePeak) return D.torqueLow + (1 - D.torqueLow) * Math.sin((Math.PI / 2) * Math.max(0, r) / D.torquePeak);
+    if (r <= 1) { const k = (r - D.torquePeak) / (1 - D.torquePeak); return 1 - (1 - D.torqueTop) * k * k; }
+    return Math.max(0, D.torqueTop * (1 - (r - 1) / 0.05));
+  }
+
+  /** The gear a speed is driven in (a start rolling, a restart). */
+  _gearFor(u) {
+    const G = TASKS.chase.drive.gears;
+    for (let i = 0; i < G.length; i++) if (u < G[i][0] * TASKS.chase.drive.shiftUp) return i + 1;
+    return G.length;
+  }
+
+  /** The speed Lyra's foot wants now: flat out — but for a bend ahead, braked for in time (by its radius, the tyres' grip). */
+  _autoSpeed(top) {
+    const D = TASKS.chase.drive, r = this._pt;
+    // (driven the wrong way / across the road — she crawls)
+    if (Math.cos(this.heading - r.a) < 0.2) return Math.min(top, 190);
+    let want = top;
+    for (let ds = 40; ds <= D.autoLook; ds += 40) {
+      const kap = Math.abs(this.curvature(this.s + ds));
+      if (kap < 2e-4) continue;
+      const vb = Math.sqrt((D.mu * D.g * D.autoGrip) / kap), v = Math.sqrt(vb * vb + 2 * D.autoBrake * Math.max(0, ds - 60));
+      if (v < want) want = v;
+    }
+    // (QA D190: …and for the road's slow points — the roadblocks' gaps: she came to them flat out)
+    for (const [ss, v0] of this.def.slow || []) {
+      const ds = ss - this.s;
+      if (ds < -80 || ds > D.autoLook) continue;
+      const v = Math.sqrt(v0 * v0 + 2 * D.autoBrake * Math.max(0, ds - 60));
+      if (v < want) want = v;
+    }
+    return want;
   }
 
   /**
-   * The pedals and the wheel from the input. The keys ('car'): up — the gas, down — the brake (standing: reverse),
-   * left / right — the wheel. The stick (and the keys as 'screen'): pushed where to go — the wheel turns the nose to
-   * it, the gas by its push (a light push: it rolls on, slowing); pushed across and back — round that way under the
-   * brakes; pulled straight back — the brakes, standing — reverse.
-   * The wheel let go follows the front's own way (the caster: a slide straightens). The lunge — when its ring is full.
+   * The pedals and the wheel. D190 (user: "it drives on by itself — the pick-up, the gear changes, the slowing of a
+   * real car"): the pedals are Lyra's (`_autoSpeed`: the gas to the speed she wants, the brakes when over it) — the
+   * player's keys over them: up — the gas kept down (through a bend too), down — the brakes (standing: reverse), the
+   * run key — the hand brake. The wheel is his: left / right (the keys: turned at its own rate; the phone's wheel: as
+   * it is turned), the car's own left and right. Let go, it follows the front's own way (the caster: a slide
+   * straightens). Its nose against a kerb / a car with the gas doing nothing — it backs off a moment by itself, its
+   * nose swung back along the road. The lunge — when its ring is full.
    */
   _controls(live, dt, time) {
     const C = TASKS.chase, D = C.drive, B = C.boost, p = this.run.player, c = this.ctl, m = this.stick;
-    const mag = live ? Math.hypot(m.x, m.y) : 0, u = this.speed;
+    const u = this.speed, top = D.gears[D.gears.length - 1][0] * (this.stage === 3 ? C.slowMult : 1);
+    const gasKey = live && m.y < -0.3, brakeKey = live && (m.y > 0.3 || this.brakeKey);
     c.gas = 0; c.brake = 0; c.rev = 0; c.hand = live && this.handKey;
-    let turn = 0, rate = D.steerRate, held = false;
-    if (!live) { c.brake = this.landed ? 1.25 : 0.45; this.reversing = false; } // (wrecked / on the ferry: it rolls to a stand)
-    else if (this.analog || D.keys === 'screen') {
-      if (mag > 0.18) {
-        const diff = angDiff(Math.atan2(m.y, m.x), this.heading), ad = Math.abs(diff), k = Math.min(1, mag);
-        if (this.reversing) { if (ad < 1.75) this.reversing = false; }
-        else if (ad > 2.6 && u < 40) this.reversing = true;
-        // (its nose against a kerb / a car, the gas doing nothing: it backs off a moment by itself, its nose swung to
-        // the stick — the stick has no reverse gear to find)
-        if (time < this.unstickUntil) { c.rev = 1; turn = -Math.sign(diff || 1); }
-        else if (this.reversing) { c.rev = k; turn = -Math.sign(diff) * clamp((Math.PI - ad) * D.pointGain, 0, 1); } // (its tail to the stick)
-        else if (ad <= 1.75) { turn = clamp(diff * D.pointGain, -1, 1); c.gas = k * (ad > 1.2 ? 0.6 : 1); }
-        else if (ad <= 2.6) { turn = Math.sign(diff); if (u > 110) c.brake = k * 0.8; else c.gas = k * 0.5; } // (pushed across and back: round, slowing)
-        else if (u > 40) c.brake = k; // (pulled straight back: the brakes)
-        rate = D.steerRate * 2.2; held = true;
-      } else this.reversing = false;
-    } else {
-      if (m.y < -0.3) c.gas = 1;
-      else if (m.y > 0.3) { if (u > 25) c.brake = 1; else c.rev = 1; }
-      if (m.x > 0.3) turn = 1; else if (m.x < -0.3) turn = -1;
-      held = turn !== 0;
+    let turn = 0, rate = D.steerBack, held = false;
+    if (!live) { c.brake = this.landed ? 1.25 : 0.45; this.reversing = false; this.floored = false; } // (wrecked / on the ferry: it rolls to a stand)
+    else {
+      if (this.analog) { turn = clamp(m.x, -1, 1); held = Math.abs(turn) > 0.03; rate = D.wheelRate; }
+      else if (m.x > 0.3) { turn = 1; held = true; rate = D.steerRate; } else if (m.x < -0.3) { turn = -1; held = true; rate = D.steerRate; }
+      const want = gasKey ? top : this._autoSpeed(top);
+      this.autoWant = want; this.floored = gasKey;
+      const off = angDiff(this._pt.a, this.heading); // (the road's way from its nose's)
+      if (time < this.unstickUntil) { c.rev = 1; turn = -Math.sign(off || 1); held = true; rate = D.wheelRate; } // (backing off: its nose round to the road's way)
+      else if (brakeKey) { if (u > 25) c.brake = 1; else c.rev = 1; }
+      else if (!c.hand) {
+        c.gas = clamp((want - u) / 30, 0, 1);
+        if (u > want + 14) c.brake = clamp((u - want - 14) / 70, 0, 0.7);
+        // (…and on again after it: the wheel no one holds brings its nose to the road's way)
+        if (!held && time < this.unstickUntil + 1.6 && Math.abs(off) > 0.25) { turn = Math.sign(off); held = true; rate = D.wheelRate; }
+      }
       this.reversing = c.rev > 0;
     }
-    this.driven = mag > 0.18;
-    const going = Math.hypot(this.vx, this.vy);
-    this.blocked = c.gas > 0.3 && going < 14 ? (this.blocked || 0) + dt : 0;
-    if (this.blocked > 0.4 && (this.analog || D.keys === 'screen') && !(time < this.unstickUntil)) { this.unstickUntil = time + 0.85; this.blocked = 0; }
-    if (!held) {
-      rate = D.steerBack;
-      if (u > 60) turn = clamp(Math.atan2(this.side + (D.wheelbase / 2) * this.yawRate, u) / this._lock(u), -1, 1) * D.caster;
-    }
+    this.driven = held || gasKey || brakeKey || c.hand;
+    // (QA D190: by its going along its nose — wedged at a kerb it shook sideways at 20–70 units/s and never counted as stuck)
+    this.blocked = c.gas > 0.3 && Math.abs(u) < 16 ? (this.blocked || 0) + dt : 0;
+    if (this.blocked > 0.8 && !(time < this.unstickUntil)) { this.unstickUntil = time + 1.1; this.blocked = 0; }
+    if (!held && u > 60) turn = clamp(Math.atan2(this.side + D.wheelbase * (1 - D.frontShare) * this.yawRate, u) / this._lock(u), -1, 1) * D.caster;
     this.steer += clamp(turn - this.steer, -rate * dt, rate * dt);
     if (this.boostAsk) {
       this.boostAsk = false;
@@ -283,40 +323,81 @@ export class Chase {
   }
 
   /**
-   * The car's body a step on (in `substeps` parts — the tyres are stiff): the engine / the brakes along its nose; each
-   * axle's tyres against their own sideways going (the front's wheels turned), up to their grip — the weight on the
-   * front under the brakes, the rear's grip spent on the gas and under the hand brake; their pull moves it and turns
-   * it about its middle.
+   * The gear box: reverse while backing; else up at the revs' top (the gas on), down when the speed falls well into
+   * the lower gear's; a change takes `shiftTime` without pull. → the engine's pull now (units/s², along its nose).
+   */
+  _engine(dt) {
+    const C = TASKS.chase, D = C.drive, B = C.boost, c = this.ctl, G = D.gears, u = this.speed;
+    this.shiftT = Math.max(0, this.shiftT - dt);
+    if (c.rev > 0 && u < 30) {
+      this.gear = -1; this.shiftT = 0;
+      this.rpm = clamp(-u / D.revTop, 0, 1);
+      return -c.rev * D.revPull * clamp(1 + u / D.revTop, 0, 1.2);
+    }
+    if (this.gear < 1) this.gear = 1;
+    let r = Math.abs(u) / G[this.gear - 1][0];
+    if (this.shiftT <= 0) {
+      // (the gas floored — the player's: it holds the gear to the red line and kicks down into the lower one's pull)
+      const up = this.floored ? D.kickUp : D.shiftUp, down = this.floored ? D.kickDown : D.shiftDown;
+      // (QA D190: a change the other way not at once after one — the box hunted in the bends)
+      this.shiftHold = Math.max(0, (this.shiftHold || 0) - dt);
+      if (this.gear < G.length && ((r > up && c.gas > 0.1 && !(this.shiftHold > 0 && this.shiftWas < 0)) || r > 1.03)) { this.gear++; this.shiftT = D.shiftTime; this.shiftHold = 0.7; this.shiftWas = 1; this.run.events.emit('chaseShift', this.gear, 1); }
+      else if (this.gear > 1 && Math.abs(u) < G[this.gear - 2][0] * down && !(this.shiftHold > 0 && this.shiftWas > 0 && Math.abs(u) > G[this.gear - 2][0] * D.shiftDown)) { this.gear--; this.shiftT = D.shiftTime * 0.6; this.shiftHold = 0.7; this.shiftWas = -1; this.run.events.emit('chaseShift', this.gear, -1); }
+      r = Math.abs(u) / G[this.gear - 1][0];
+    }
+    this.rpm = clamp(r, 0, 1.05);
+    const boost = this.boosting && u < G[G.length - 1][0] * B.mult ? B.accel : 0; // (the lunge: its own push, whatever the gear)
+    if (this.shiftT > 0) { this.engBrake = 0; return boost; }
+    const k = this.stage === 3 ? C.slowMult : 1; // (a wrecked engine pulls less)
+    // (off the gas the engine holds it back: more at high revs, in a low gear)
+    this.engBrake = c.gas < 0.05 ? D.engineBrake * r * (0.35 + 0.65 * G[this.gear - 1][1] / G[0][1]) : 0;
+    return (u >= -5 ? c.gas * G[this.gear - 1][1] * this._torque(r) * k : c.gas * G[0][1] * 0.8) + boost;
+  }
+
+  /**
+   * The car's body a step on (in `substeps` parts — the tyres are stiff). Along its nose: the engine's pull on the rear
+   * wheels (as much as they hold — more spins them), the brakes, the rolling, the air. The weight: on the nose under
+   * the brakes, on the tail on the gas (by its centre's height over the wheelbase). Each axle's tyres hold mu × g ×
+   * their weight, along and sideways together: what the drive / the brakes take is not there sideways — against their
+   * own sideways going (the front's wheels turned) by their slip angle. Their pull moves it and turns it about its
+   * middle. The body leans and dips on its springs (what is seen).
    */
   _physics(dt) {
-    const C = TASKS.chase, D = C.drive, B = C.boost, c = this.ctl;
-    const n = Math.max(1, D.substeps | 0), h = dt / n, a = D.wheelbase / 2, k2 = D.inertia;
-    const top = D.top * (this.stage === 3 ? C.slowMult : 1), u0 = this.speed;
-    let sf = 0, sr = 0, lat = 0;
+    const D = TASKS.chase.drive, c = this.ctl;
+    const n = Math.max(1, D.substeps | 0), h = dt / n, L = D.wheelbase, a = L * (1 - D.frontShare), b = L * D.frontShare, k2 = D.inertia, g = D.g;
+    const u0 = this.speed, pull = this._engine(dt);
+    const sens = 1 - D.loadLoss * Math.min(1.5, (this.latAcc / g) * (this.latAcc / g));
+    let sf = 0, sr = 0, lat = 0, spin = 0;
     for (let i = 0; i < n; i++) {
       const cs = Math.cos(this.heading), sn = Math.sin(this.heading);
       let u = this.vx * cs + this.vy * sn;
-      const v = -this.vx * sn + this.vy * cs, w = this.yawRate;
+      const v = -this.vx * sn + this.vy * cs, w = this.yawRate, su = Math.sign(u) || 1;
       const dl = this.steer * this._lock(u), cd = Math.cos(dl), sd = Math.sin(dl);
-      let pull = 0;
-      if (c.gas > 0) pull = c.gas * D.accel * clamp(1 - u / top, 0, 1.25);
-      if (this.boosting && u < top * B.mult) pull += B.accel;
-      if (c.rev > 0) pull -= c.rev * D.revAccel * clamp(1 + u / D.revTop, 0, 1.25);
-      const dec = (D.roll + D.dragK * Math.abs(u)) * (1 - Math.min(1, c.gas + c.rev)) + c.brake * D.brake + (c.hand ? D.handBrake : 0); // (the rolling's drag: the gas let go)
+      const moving = Math.abs(u) > 4, brakeDec = moving ? c.brake * D.brake : 0;
+      // the weight along it: to the tail on the gas, to the nose under the brakes
+      const tf = clamp(((pull - su * brakeDec) * D.cgHeight) / (L * g), -0.28, 0.28) * su;
+      const lf = D.frontShare - tf, lr = 1 - lf;
+      const Cf = D.mu * g * lf * sens, Cr = D.mu * g * lr * sens * D.rearBias;
+      // the drive on the rear wheels: what they hold of it (the rest spins them)
+      let drive = pull;
+      const cap = Cr * D.driveUse;
+      if (Math.abs(drive) > cap) { spin = Math.max(spin, Math.abs(drive) - cap); drive = Math.sign(drive) * cap; }
+      // the grip's circle: what is left sideways
+      const useF = Math.min(Cf * 0.97, brakeDec * D.brakeFront * D.brakeUse), useR = Math.min(Cr * 0.97, Math.abs(drive) + brakeDec * (1 - D.brakeFront) * D.brakeUse);
+      const capF = Math.sqrt(Cf * Cf - useF * useF), capR = c.hand ? Cr * D.handGrip : Math.sqrt(Cr * Cr - useR * useR);
       // the tyres: each axle's going in its wheels' own frame → its slip angle → its sideways pull
-      const fl = u * cd + (v + a * w) * sd, fv = -u * sd + (v + a * w) * cd, rv = v - a * w;
+      const fl = u * cd + (v + a * w) * sd, fv = -u * sd + (v + a * w) * cd, rv = v - b * w;
       const af = Math.atan2(fv, Math.abs(fl) + D.slipEps), ar = Math.atan2(rv, Math.abs(u) + D.slipEps);
-      const shift = clamp((c.brake * D.brake * Math.sign(u) - pull) / D.brake, -0.6, 1) * D.transfer;
-      const xr = ar / D.slipPeak;
-      const gf = D.grip * 0.5 * (1 + shift);
-      const gr = D.grip * 0.5 * D.rearBias * (1 - shift) * (c.hand ? D.handGrip : 1) * (1 - D.powerSlide * c.gas * Math.min(1, Math.abs(xr)));
-      const Ff = -gf * tyre(af / D.slipPeak, D.slideGrip), Fr = -gr * tyre(xr, D.slideGrip);
-      const ax = pull - Ff * sd, ay = Ff * cd + Fr;
-      let wd = (a * Ff * cd - a * Fr) / k2;
-      if (u > 80 && !c.hand) { const beta = Math.atan2(v, u), over = Math.abs(beta) - D.maxDrift; if (over > 0) wd += Math.sign(beta) * over * D.driftHold; } // (a slide held: it does not spin round — but for the hand brake's)
+      const Ff = -capF * tyre(af / D.slipPeak, D.slideGrip), Fr = -capR * tyre(ar / D.slipPeak, D.slideGrip);
+      const ax = drive - Ff * sd, ay = Ff * cd + Fr;
+      let wd = (a * Ff * cd - b * Fr) / k2;
+      // (a slide held: its nose is pulled back to the way it goes — it does not spin round and end up going backwards,
+      // knocked round too; but for the hand brake's own swing, and backing — reverse is its own way)
+      if (!c.hand && c.rev === 0 && u * u + v * v > 6400 && (u > 0 || u < -D.revTop - 30 || Math.abs(v) > 60)) { const beta = Math.atan2(v, u), over = Math.abs(beta) - D.maxDrift; if (over > 0) wd += (Math.abs(w) < 2 || Math.sign(w) !== Math.sign(beta) ? Math.sign(beta) * Math.min(1.2, over) * D.driftHold : 0) - (Math.sign(w) === -Math.sign(beta) ? w * D.driftDamp : 0); }
       this.vx += (ax * cs - ay * sn) * h; this.vy += (ax * sn + ay * cs) * h;
-      // the brakes, the rolling: against its going along its nose — never past a stand
+      // the brakes, the rolling, the air, the engine off the gas: against its going along its nose — never past a stand
       u = this.vx * cs + this.vy * sn;
+      const dec = D.roll + D.drag * u * u + (this.engBrake || 0) + c.brake * D.brake + (c.hand ? D.handBrake : 0);
       const du = Math.min(Math.abs(u), dec * h) * Math.sign(u);
       this.vx -= du * cs; this.vy -= du * sn;
       this.yawRate = clamp(w + wd * h, -3.6, 3.6);
@@ -324,22 +405,29 @@ export class Chase {
       this.x += this.vx * h; this.y += this.vy * h;
       sf = Math.max(sf, Math.abs(af)); sr = Math.max(sr, Math.abs(ar)); lat += ay / n;
     }
-    if (c.gas === 0 && c.rev === 0 && !this.boosting && Math.hypot(this.vx, this.vy) < 6 && Math.abs(this.yawRate) < 0.3) { this.vx = 0; this.vy = 0; this.yawRate = 0; } // (standing: no creep)
+    if (pull === 0 && Math.hypot(this.vx, this.vy) < 6 && Math.abs(this.yawRate) < 0.3) { this.vx = 0; this.vy = 0; this.yawRate = 0; } // (standing: no creep)
     this.heading = Math.atan2(Math.sin(this.heading), Math.cos(this.heading));
     const cs = Math.cos(this.heading), sn = Math.sin(this.heading);
     this.speed = this.vx * cs + this.vy * sn; this.side = -this.vx * sn + this.vy * cs;
     this.wheel = this.steer * this._lock(this.speed);
     const going = Math.hypot(this.vx, this.vy) > 70;
     this.slipF = going ? sf / D.slipPeak : 0; this.slipR = going ? sr / D.slipPeak : 0;
-    // the slide: an axle well past its peak, the hand brake, the brakes locked at speed — the marks, the smoke
+    this.wheelspin = spin; // (the rear wheels spun by the gas: the smoke at a start)
+    // the slide: an axle well past its peak, the hand brake, the brakes locked at speed, the wheels spun — the marks, the smoke
     const lock = c.brake >= 1 && this.speed > 150;
-    const slide = Math.max(0, Math.max(this.slipF, this.slipR) - 1.15) / 1.3 + (c.hand && going ? 0.7 : 0) + (lock ? Math.min(0.6, this.speed / 600) : 0);
+    const slide = Math.max(0, Math.max(this.slipF, this.slipR) - 1.15) / 1.3 + (c.hand && going ? 0.7 : 0) + (lock ? Math.min(0.6, this.speed / 600) : 0) + Math.min(0.6, spin / 50);
     this.slip += (Math.min(1, slide) - this.slip) * Math.min(1, dt * 9);
     this.sliding = this.slip > 0.3;
     this.lockup = lock;
-    this.braking = (c.brake > 0.4 || c.hand) && Math.abs(this.speed) > 8;
+    this.braking = (c.brake > 0.25 || c.hand) && Math.abs(this.speed) > 8;
     this.lonAcc += ((this.speed - u0) / dt - this.lonAcc) * Math.min(1, dt * 8);
     this.latAcc += (lat - this.latAcc) * Math.min(1, dt * 8);
+    // the body on its springs: leaning out of the bend, the nose down under the brakes, up on the gas
+    const lon = clamp((this.speed - u0) / dt, -500, 500);
+    const om = 2 * Math.PI * D.bodyFreq, zeta = D.bodyDamp;
+    this.rollV += (om * om * (-(lat / g) * D.rollPerG - this.roll) - 2 * zeta * om * this.rollV) * dt; this.roll += this.rollV * dt;
+    this.pitchV += (om * om * ((lon / g) * D.pitchPerG - this.pitch) - 2 * zeta * om * this.pitchV) * dt; this.pitch += this.pitchV * dt;
+    this.roll = clamp(this.roll, -0.16, 0.16); this.pitch = clamp(this.pitch, -0.12, 0.12);
   }
 
   /**
@@ -454,7 +542,7 @@ export class Chase {
       const t = T[this.trafficNext++];
       if (t.s < this.s - TT.behind) continue;
       const [len, wide] = BODY[t.kind] || BODY.sedan;
-      this.traffic.push({ id: ++trafficIds, kind: t.kind, look: t.look, s: t.s, d: t.d, lane: t.d, v: t.v || 0, v0: t.v || 0, dir: t.dir || (t.v < 0 ? -1 : 1), w: 0, spin: 0, turn: t.turn || 0, turn0: t.turn || 0, len, wide, el: len, ew: wide, hp: 1, dead: false, x: 0, y: 0, a: 0 });
+      this.traffic.push({ id: ++trafficIds, kind: t.kind, look: t.look, s: t.s, d: t.d, lane: t.d, v: t.v || 0, v0: t.v || 0, dir: t.dir || (t.v < 0 || (!t.v && !t.turn && t.d > 0) ? -1 : 1), w: 0, spin: 0, turn: t.turn || 0, turn0: t.turn || 0, len, wide, el: len, ew: wide, hp: 1, dead: false, x: 0, y: 0, a: 0 });
     }
     for (let i = this.traffic.length - 1; i >= 0; i--) {
       const c = this.traffic[i];
@@ -468,7 +556,8 @@ export class Chase {
       if (!c.dead) c.turn = c.turn0 + (c.turn - c.turn0) * Math.exp(-1.5 * dt); // (back along its lane — or as it was parked: a roadblock's car askew)
       { const ct = Math.abs(Math.cos(c.turn)), st = Math.abs(Math.sin(c.turn)); c.el = ct * c.len + st * c.wide; c.ew = st * c.len + ct * c.wide; } // (its room along / across the road, turned)
       if (c.dead) c.v *= Math.exp(-1.8 * dt);
-      c.d = clamp(c.d, -this.half + Math.min(c.ew, c.len) / 2, this.half - Math.min(c.ew, c.len) / 2);
+      { const lim = this.half - Math.min(c.ew, c.len) / 2; if (Math.abs(c.d) > lim) { c.d = Math.sign(c.d) * lim; if (c.w * c.d > 0) c.w = 0; } } // (at the kerb its going into it is gone)
+      c.w = clamp(c.w, -320, 320); c.v = clamp(c.v, -560, 560);
       const q = this.at(c.s, this._q2);
       c.x = q.x + q.nx * c.d; c.y = q.y + q.ny * c.d;
       c.a = q.a + (c.dir < 0 ? Math.PI : 0) + c.turn;
@@ -477,6 +566,17 @@ export class Chase {
     }
     // D189 (user: cars stood in one another): two of them never in one another — a knocked one shoves the next
     const T2 = this.traffic;
+    // QA D190: a car coming up on the hero's in its lane slows to it as to any other (a crawling oncoming car pushed it
+    // back down the road for good — its own speed came back with no limit)
+    for (const c of T2) {
+      if (c.dead || !c.v0) continue;
+      const ds = this.s - c.s;
+      if (Math.sign(c.v0) !== Math.sign(ds) || Math.abs(c.d - this.d) >= (c.ew + TASKS.chase.drive.wide) / 2 + 6) continue;
+      const gap = Math.abs(ds) - (c.el + TASKS.chase.drive.len) / 2;
+      if (gap > 230) continue;
+      const lead = Math.sign(this.us) === Math.sign(c.v0) ? this.us : 0, k = clamp((gap - 40) / 190, 0, 1), want = lead + (c.v0 - lead) * k;
+      if (Math.abs(want) < Math.abs(c.vt ?? c.v0)) c.vt = want;
+    }
     for (let i = 0; i < T2.length; i++) {
       const a = T2[i];
       for (let j = i + 1; j < T2.length; j++) {
@@ -523,6 +623,15 @@ export class Chase {
     for (let i = this.debris.length - 1; i >= 0; i--) {
       const o = this.debris[i];
       if (!o.hit) {
+        // (D190, the visual audit: the traffic drove through the crates — a moving car knocks them too)
+        for (const c of this.traffic) {
+          if (Math.abs(c.v) < 40 || Math.abs(c.s - o.s) > c.el / 2 + o.size / 2 || Math.abs(c.d - o.d) > c.ew / 2 + o.size / 2) continue;
+          const q = this.at(c.s, this._q2), sd = Math.sign(o.d - c.d) || 1;
+          o.hit = true; o.vx = Math.cos(q.a) * c.v * 1.1 + q.nx * sd * 110; o.vy = Math.sin(q.a) * c.v * 1.1 + q.ny * sd * 110; o.vz = 150; o.spin = sd * 9;
+          this.run.events.emit('chaseDebris', o.x, o.y, o.kind);
+          break;
+        }
+        if (o.hit) continue;
         const rx = o.x - this.x, ry = o.y - this.y, fw = rx * cs + ry * sn, rt = -rx * sn + ry * cs;
         if (!this.inAir && sp > 25 && Math.abs(fw) < D.len / 2 + o.size / 2 && Math.abs(rt) < D.wide / 2 + o.size / 2) {
           o.hit = true;
@@ -624,13 +733,21 @@ export class Chase {
       // (`drove`: the car's own speed into it — a chaser gives way before a swerve as fast as its station moves: the
       // closing speed alone would be nothing)
       let mine, drove = 0;
-      if (Math.abs(nd) >= Math.abs(ns)) { const sd = Math.sign(nd), ew = (evx * rq.nx + evy * rq.ny) * sd; drove = this.w * sd; mine = drove > 40 && drove > -ew; }
+      if (Math.abs(nd) >= Math.abs(ns)) { const sd = Math.sign(nd), ew = (evx * rq.nx + evy * rq.ny) * sd; drove = this.w * sd; mine = drove > D.ramSide && drove > -ew; }
       else if (ns > 0) { drove = this.us - (evx * rtx + evy * rty); mine = drove > 25; }
       else { drove = -this.us; mine = drove > 25; }
-      const R = mine ? this._bump(hit, evx, evy, MASS[e.vehicle] || 1, e.vehicle === 'bike' ? 0.08 : 0.3) : this._bump(hit, this.vx, this.vy, 1, e.vehicle === 'bike' ? 0.05 : 0.15);
-      e.x += hit.nx * R.push; e.y += hit.ny * R.push;
       e.drive.touchX = -hit.nx; e.drive.touchY = -hit.ny; e.drive.touchAt = time; // (the way from it to the car)
-      if (!mine) { if (into > 25 && time - (e.drive.sparkAt || -9) > 0.3) { e.drive.sparkAt = time; this._hit(hit.cx, hit.cy, Math.min(into, 160), 0, e.vehicle); } continue; }
+      if (!mine) { // its own doing: only put apart (most of the way its own) — no knock on the car (D190: a spinning car was thrown about by them, faster each touch)
+        const share = e.vehicle === 'bike' ? 0.05 : 0.15;
+        this.x -= hit.nx * hit.pen * share; this.y -= hit.ny * hit.pen * share;
+        e.x += hit.nx * hit.pen * (1 - share); e.y += hit.ny * hit.pen * (1 - share);
+        if (into > 25 && time - (e.drive.sparkAt || -9) > 0.3) { e.drive.sparkAt = time; this._hit(hit.cx, hit.cy, Math.min(into, 160), 0, e.vehicle); }
+        continue;
+      }
+      // (the car's doing: the knock by the car's own going — the chaser's going into the car left out of it)
+      const en = Math.min(0, evx * hit.nx + evy * hit.ny);
+      const R = this._bump(hit, evx - en * hit.nx, evy - en * hit.ny, MASS[e.vehicle] || 1, e.vehicle === 'bike' ? 0.08 : 0.3);
+      e.x += hit.nx * R.push; e.y += hit.ny * R.push;
       const close = Math.max(R.close, drove);
       if (R.close > 0) { e.drive.kvx = (e.drive.kvx || 0) + R.dvx; e.drive.kvy = (e.drive.kvy || 0) + R.dvy; }
       else { const kv = drove * (e.vehicle === 'bike' ? 1.2 : 0.6); e.drive.kvx = (e.drive.kvx || 0) + hit.nx * kv; e.drive.kvy = (e.drive.kvy || 0) + hit.ny * kv; } // (thrown aside all the same)
@@ -647,7 +764,7 @@ export class Chase {
         else run.events.emit('hit', e.x, e.y, dmg, false, e, 0);
         this._hurt(close * 0.45, time);
       }
-      this._hit(hit.cx, hit.cy, close, 0, e.vehicle);
+      if (rammed || time - (e.drive.sparkAt || -9) > 0.3) { e.drive.sparkAt = time; this._hit(hit.cx, hit.cy, close, 0, e.vehicle); } // (QA D190: not every step of a held touch)
     }
     void dt;
   }
@@ -814,15 +931,18 @@ export class Chase {
         const ps = (l + c.el) / 2 - Math.abs(ds), pd = (w + c.ew) / 2 + 3 - Math.abs(dd);
         if (ps <= 0 || pd <= 0) continue;
         const sd = Math.sign(dd) || -(Math.sign(c.d) || 1);
-        e.x -= A.rnx * sd * pd * 0.85; e.y -= A.rny * sd * pd * 0.85; A.rd -= sd * pd * 0.85;
-        c.d += sd * pd * 0.15; c.w += sd * 30;
+        e.x -= A.rnx * sd * pd; e.y -= A.rny * sd * pd; A.rd -= sd * pd;
+        // (QA D190: a shove each step — `c.w += 30` — pumped a brushed car's sideways speed to 600–2000: it stood at the
+        // kerb with it and threw the hero's car on a touch. No speed is given: the chaser gives way, back onto the road)
+        const over = Math.abs(A.rd) - (this.half - w / 2);
+        if (over > 0) { const k = Math.sign(A.rd) * over; e.x -= A.rnx * k; e.y -= A.rny * k; A.rd -= k; }
       }
     }
   }
 
   /** D186: a chaser down on the road — its vehicle slides on, spinning, slows to a stop (an SUV goes up in flames). */
   _wreck(e, close, nx, ny) {
-    e.wreck = { vx: this.vx * 0.6 + nx * close * 0.6, vy: this.vy * 0.6 + ny * close * 0.6, spin: (Math.random() < 0.5 ? -1 : 1) * (2 + close / 120), boomAt: this.run.lastTime + 0.7 + Math.random() * 0.5 };
+    e.wreck = { vx: this.vx * 0.6 + nx * close * 0.6, vy: this.vy * 0.6 + ny * close * 0.6, spin: (e.id % 2 ? -1 : 1) * (2 + close / 120), boomAt: this.run.lastTime + 0.7 + ((Math.abs(e.id) * 37) % 50) / 100 }; // (QA D190: by its id, no Math.random — its blast is heard by the AI: the run was not the same twice)
   }
 
   /** The wrecks slide to a stop; an SUV's goes up (the blast's look and sound — no hurt: the FX only). */
@@ -869,13 +989,13 @@ export class Chase {
     const cs = Math.cos(this.heading), sn = Math.sin(this.heading), rx = e.x - this.x, ry = e.y - this.y;
     const along = rx * cs + ry * sn, side = Math.sign(-rx * sn + ry * cs) || 1;
     this.vx += sn * side * C.ramShove; this.vy -= cs * side * C.ramShove;
-    this.yawRate = clamp(this.yawRate - ((side * clamp(along, -60, 60) * C.ramShove) / D.inertia) * 0.5, -3.6, 3.6);
+    this.yawRate = clamp(this.yawRate - ((side * clamp(along, -60, 60) * C.ramShove) / D.inertia) * 0.3, -3.6, 3.6);
     this._hit((this.x + e.x) / 2, (this.y + e.y) / 2, 380, side, 'ram');
     this.run.events.emit('ram', e);
     return true;
   }
 }
 
-const OFF = new Set(['dash', 'cover', 'takedown', 'interact', 'crouch', 'sneak', 'run']);
+const OFF = new Set(['dash', 'cover', 'takedown', 'interact', 'crouch', 'sneak', 'run', 'brake']);
 
 function lerpA(a, b, t) { const d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + d * t; }

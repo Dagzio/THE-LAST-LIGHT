@@ -8,6 +8,7 @@ import { STATES } from '../core/GameStateMachine.js';
 import { gunIcon } from '../data/icons.js';
 import { slotOf, weaponTitle } from '../data/weapons.js';
 import { PLAYER } from '../data/player.js';
+import { TASKS } from '../data/tasks.js';
 import { coversHud, invalidateHudBlockers } from './hudBlockers.js';
 
 // D172 (the audit: "E · OPEN" drawn under "E · START" at a server / an alarm panel): the interactables whose context
@@ -72,7 +73,7 @@ export class HUD {
       banner: $('waveBanner'), bannerText: $('waveBannerText'), screen: $('screen-game'),
       call: $('introCard'), callKicker: $('introKicker'), callTitle: $('introTitle'), callText: $('introText'),
       crate: $('cratePrompt'), crateText: $('cratePromptText'), arrow: $('objArrow'), arrow2: $('objArrow2'), interactBtn: $('interactBtn'),
-      coverPrompt: $('coverPrompt'), coverBtn: $('coverBtn'), sneakBtn: $('sneakBtn'), sneak: $('hudSneak'),
+      coverPrompt: $('coverPrompt'), coverBtn: $('coverBtn'), sneakBtn: $('sneakBtn'), sneak: $('hudSneak'), gear: $('hudGear'), kmh: $('hudKmh'),
       // D85 stealth
       stealth: $('stealthHud'), alertLabel: $('alertLabel'), vis: $('visLabel'), visText: $('visText'),
       ctx: $('ctxPrompt'), ctxKey: $('ctxKey'), ctxText: $('ctxText'), ctxIcon: $('ctxIcon'), // (D167: a gun's icon)
@@ -638,6 +639,12 @@ export class HUD {
     // D189: in the car — no sneaking: its button / its tag are not shown
     const inCar = !!run.chase;
     if (inCar !== c.inCar) { c.inCar = inCar; el.screen.classList.toggle('in-car', inCar); }
+    // D190: the car's gear (R / 1…5) and speed (by 5 km/h — written only when they change)
+    if (inCar && el.gear) {
+      const ch = run.chase, gear = ch.gear < 0 ? 'R' : String(ch.gear), kmh = Math.round((Math.abs(ch.speed) * TASKS.chase.drive.speedo) / 5) * 5;
+      if (gear !== c.gear) { c.gear = gear; el.gear.textContent = gear; }
+      if (kmh !== c.kmh) { c.kmh = kmh; el.kmh.textContent = String(kmh); }
+    }
     const sneak = running && run.modeId === 'mission' && !!run.player.sneak;
     if (sneak !== c.sneak) { c.sneak = sneak; if (el.sneakBtn) el.sneakBtn.classList.toggle('active', sneak); if (el.sneak) el.sneak.classList.toggle('on', sneak); }
 

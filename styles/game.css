@@ -149,6 +149,37 @@ body.paused .touch-controls { opacity: 0.35; }
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 
+/* D190 (user: a steering wheel on the left, as in racing games): the chase's wheel — bottom-left, turned by the thumb
+   (ui/TouchControls.js); the stick is not there in the car */
+:root { --wheel: 138px; }
+@media (max-height: 500px) { :root { --wheel: 124px; } }
+@media (max-height: 359px) { :root { --wheel: 108px; } }
+.touch-wheel {
+  display: none; position: absolute; left: calc(var(--safe-l) + 16px); bottom: calc(var(--safe-b) + 10px);
+  width: var(--wheel); height: var(--wheel); pointer-events: auto; touch-action: none; opacity: 0.78;
+  -webkit-tap-highlight-color: transparent;
+}
+.in-car .touch-wheel { display: block; }
+.in-car .touch-stick { display: none; }
+.touch-wheel svg { width: 100%; height: 100%; overflow: visible; transition: transform 0.16s ease-out; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55)); }
+.touch-wheel.held { opacity: 0.95; }
+.touch-wheel.held svg { transition: none; }
+.wheel-rim { fill: none; stroke: #c9d0d9; stroke-width: 9; }
+.wheel-spoke { fill: #5d656f; stroke: #c9d0d9; stroke-width: 1.6; stroke-linejoin: round; }
+.wheel-hub { fill: #353a41; stroke: #c9d0d9; stroke-width: 2; }
+.wheel-mark { fill: #f2d27a; }
+.brake-neon { display: none; }
+.in-car .brake-neon { display: flex; }
+/* D190: the car's gear (a chip) and speed — over the weapon block on the PC, beside the wheel on a phone */
+.hud-car { display: none; align-items: baseline; gap: 6px; justify-content: flex-end; font-family: var(--font-display); font-weight: 800; font-stretch: condensed; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); white-space: nowrap; }
+.in-car .hud-car { display: flex; }
+.hud-gear { min-width: 1.5em; padding: 1px 5px; border-radius: 3px; text-align: center; font-size: calc(15px * var(--fs)); line-height: 1.25; color: #1b1e22; background: #f2d27a; text-shadow: none; align-self: center; }
+.hud-kmh { font-size: calc(26px * var(--fs)); line-height: 1; min-width: 2.1ch; text-align: right; font-variant-numeric: tabular-nums; }
+.hud-car i { font-style: normal; font-size: calc(11px * var(--fs)); letter-spacing: 0.12em; color: var(--c-muted); }
+body.touch .in-car .hud-car { position: fixed; left: calc(var(--safe-l) + var(--wheel) + 30px); bottom: calc(var(--safe-b) + 12px); }
+body.touch .hud-kmh { font-size: 20px; }
+body.touch .hud-gear { font-size: 13px; }
+
 .touch-actions {
   position: absolute;
   right: var(--safe-r);

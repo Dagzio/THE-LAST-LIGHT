@@ -114,6 +114,10 @@ const ROWS = [
   ['hud.keeper', 'HERO', 'ГЕРОЙ', 'ГЕРОЙ', 'HELD', 'EROE', 'HÉROS', 'HÉROE', 'HERÓI', 'البطل', 'ヒーロー'],
   ['hud.reloading', 'RELOADING', 'ПЕРЕЗАРЯДЖАННЯ', 'ПЕРЕЗАРЯДКА', 'NACHLADEN', 'RICARICA', 'RECHARGEMENT', 'RECARGANDO', 'RECARREGANDO', 'إعادة التلقيم', 'リロード中'],
   ['aria.dash', 'Dash', 'Ривок', 'Рывок', 'Ausweichen', 'Scatto', 'Esquive', 'Esquivar', 'Esquiva', 'اندفاع', 'ダッシュ'],
+  // D190: the chase's car — its wheel and brake pedal (the phone), its speed's unit
+  ['aria.wheel', 'Steering wheel', 'Кермо', 'Руль', 'Lenkrad', 'Volante', 'Volant', 'Volante', 'Volante', 'عجلة القيادة', 'ハンドル'],
+  ['aria.brake', 'Brake', 'Гальмо', 'Тормоз', 'Bremse', 'Freno', 'Frein', 'Freno', 'Freio', 'فرامل', 'ブレーキ'],
+  ['hud.kmh', 'KM/H', 'КМ/ГОД', 'КМ/Ч', 'KM/H', 'KM/H', 'KM/H', 'KM/H', 'KM/H', 'كم/س', 'KM/H'],
   ['aria.flare', 'Emergency flare', 'Аварійний спалах', 'Аварийная вспышка', 'Notfackel', 'Razzo di emergenza', 'Fusée de détresse', 'Bengala de emergencia', 'Sinalizador de emergência', 'شعلة الطوارئ', '緊急フレア'],
   ['aria.reload', 'Reload', 'Перезарядити', 'Перезарядить', 'Nachladen', 'Ricarica', 'Recharger', 'Recargar', 'Recarregar', 'إعادة التلقيم', 'リロード'],
 
