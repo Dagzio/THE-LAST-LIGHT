@@ -5,8 +5,9 @@
 // "lie down" yard (there is no prone in the game) is the ROLL yard — a dive roll across the blue mat; the yards are
 // rectangles (the AI routes through rooms), the winding paths straight.
 //
-// The way (clockwise from the armory): A armory (start: take the SMG and the M4A1) → B range (shoot the targets with
-// each gun, switch, reload, take rounds) → C cover yard (low cover, the corner peek of high cover, rounds from the
+// The way (clockwise from the camp): A the camp (start; D193, user: the weapon chests moved to the range — tents and
+// stores here, its gate open from the start) → B range (take the SMG, shoot the targets with each gun, swap it for the
+// M4A1 at the second chest, switch, reload, take rounds) → C cover yard (low cover, the corner peek of high cover, rounds from the
 // bodies) → D stealth yard (sneak up, takedown) → E grenade yard → F roll yard → G ambush (they shoot back; D128: the
 // wounds heal by themselves — catch your breath in cover) → the south gate (D128: the medic yard is gone, no medkits).
 // Every gate opens when its lesson is done.
@@ -92,7 +93,7 @@ export const TRAINING = {
 
   // the gates: locked until their lesson is done (the tutorial opens them)
   doors: [
-    G('gA', 400, 1200, 'x', ['armory', 'p1']),
+    { ...G('gA', 400, 1200, 'x', ['armory', 'p1']), lock: null }, // (D193: never locked — the first lesson is on the range)
     G('gB', 400, 680, 'x', ['range', 'p2']),
     G('gC', 760, 340, 'y', ['cover', 'p3']),
     G('gD', 1520, 340, 'y', ['stealth', 'p4']),
@@ -110,20 +111,26 @@ export const TRAINING = {
   ],
 
   props: [
-    // --- A armory: two open weapon chests (SMG, M4A1), a workbench, cases, a canopy
-    { type: 'weapon_chest_open', x: 290, y: 1320, rot: 0 }, { type: 'weapon_chest_open', x: 500, y: 1320, rot: 0 },
+    // --- A the camp (the start). D193 (user: the weapon chests go to the range, other fitting things here): two tents
+    // and a stack of stores by the way to the gate (its lane x 355…445 kept free), a workbench, cases, a canopy
+    { type: 'tent', x: 245, y: 1290 }, { type: 'tent', x: 245, y: 1395 },
+    { type: 'crate_wood_tall', x: 596, y: 1252 }, { type: 'crate_wood', x: 562, y: 1252 }, { type: 'crate_wood', x: 596, y: 1286 },
+    { type: 'supply_chest', x: 520, y: 1375, rot: 0 }, { type: 'equipment_case', x: 580, y: 1378 }, { type: 'barrel', x: 480, y: 1250 },
+    { type: 'sandbags', x: 535, y: 1590 }, { type: 'grass_tuft', x: 185, y: 1232 }, { type: 'grass_tuft', x: 330, y: 1345 }, { type: 'flowers', x: 618, y: 1425 },
     ...canopy(250, 1555), // D89: over the cases, not over the SMG chest (it hid the chest)
     { type: 'workbench', x: 600, y: 1480, rot: 1 }, { type: 'ammo_box', x: 600, y: 1460, rot: 1, elev: 24 }, { type: 'ammo_box', x: 600, y: 1500, rot: 1, elev: 24 },
     { type: 'equipment_case', x: 345, y: 1600 }, { type: 'crate_wood', x: 600, y: 1610 }, { type: 'barrel', x: 182, y: 1450 }, { type: 'barrel', x: 182, y: 1480 }, // (D181: out of the armory's west wall) // (D172, the audit: the case was hidden under the canopy, a drum half under it)
     { type: 'signal_green', x: 460, y: 1215 },
-    // --- B range: targets along the north line, a sandbag backstop, the ammo table
+    // --- B range: targets along the north line, a sandbag backstop, the ammo table; D193: the two open weapon chests
+    // (SMG, M4A1) by its south wall, west of the way in
+    { type: 'weapon_chest_open', x: 215, y: 1005, rot: 0 }, { type: 'weapon_chest_open', x: 295, y: 1005, rot: 0 },
     { type: 'sandbags', x: 270, y: 712 }, { type: 'sandbags', x: 530, y: 712 },
     // D89: the lane to gate B (x 355…445) is kept free — no target stands in the way out
     { type: 'round_target', x: 205, y: 760, target: true }, { type: 'torso_target', x: 265, y: 770, target: true },
     { type: 'round_target', x: 325, y: 760, target: true }, { type: 'torso_target', x: 475, y: 770, target: true },
     { type: 'round_target', x: 535, y: 760, target: true }, { type: 'torso_target', x: 595, y: 770, target: true },
     { type: 'workbench', x: 560, y: 990, rot: 0 }, { type: 'ammo_box', x: 545, y: 990, elev: 24 }, { type: 'ammo_box', x: 575, y: 992, elev: 24 },
-    { type: 'barrel', x: 190, y: 1040 }, { type: 'signal_amber', x: 460, y: 695 },
+    { type: 'barrel', x: 185, y: 880 }, { type: 'signal_amber', x: 460, y: 695 }, // (D193: the barrel north of the chests)
     // --- C cover yard: low covers near the gate, sandbags before the two dummies, the free-standing wall (high cover)
     // D89: sandbags / dummies ~150 from the covers (were ~300: off the top of the screen from the lesson's spot)
     { type: 'concrete_cover', x: 280, y: 440 }, { type: 'steel_cover', x: 460, y: 200 },
@@ -190,8 +197,8 @@ export const TRAINING = {
   // the open chests / the table / the medical case: taken with E (the label says what); `hidden` — no crate model (the
   // chest prop is drawn already). D90 (user: the rounds can always be taken) `refill` — s until it can be taken again
   pickups: [
-    { id: 'chest_smg', kind: 'crate', item: 'smg', x: 290, y: 1320, hidden: true, refill: 1.5, label: 'hud.take.smg' },
-    { id: 'chest_rifle', kind: 'crate', item: 'rifle', x: 500, y: 1320, hidden: true, refill: 1.5, label: 'hud.take.rifle' },
+    { id: 'chest_smg', kind: 'crate', item: 'smg', x: 295, y: 1005, hidden: true, refill: 1.5, label: 'hud.take.smg' }, // (D193: on the range; the SMG's is the one nearer the way in)
+    { id: 'chest_rifle', kind: 'crate', item: 'rifle', x: 215, y: 1005, hidden: true, refill: 1.5, label: 'hud.take.rifle' },
     { id: 'ammo_table', kind: 'crate', item: 'ammo', count: 1, x: 560, y: 990, hidden: true, refill: 1, label: 'hud.take.ammo' },
     { id: 'grenade_chest', kind: 'crate', item: 'grenades', count: 2, x: 1970, y: 430, hidden: true, refill: 1.5, label: 'hud.take.grenades' },
   ],

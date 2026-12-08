@@ -23,13 +23,15 @@ export const TUTORIAL = {
   targetsDown: 1.0,      // D143: s after the last target of a range lesson is hit (its fall + a moment lying) — then the briefing
   steps: [
     // D167 (user: two slots — a pistol and one other gun): the SMG first; the M4A1 later, swapped for it (the lesson of the swap)
-    { id: 'arm', touchKey: 'tut.tobj.arm', textKey: 'tut.obj.arm', keys: ['E'], dialogue: 'tut.start', target: [290, 1330], need: 1, opens: 'gA',
+    // D193 (user: the chests on the range): the SMG's chest is there — its briefing still at the start (`talkAt`), the camp's
+    // gate open from the first step
+    { id: 'arm', touchKey: 'tut.tobj.arm', textKey: 'tut.obj.arm', keys: ['E'], dialogue: 'tut.start', target: [295, 1005], talkAt: [400, 1560], need: 1,
       hl: [{ pickup: 'chest_smg', unless: 'smg' }], ui: { interact: 'E' } },
     { id: 'hits', weapon: 'pistol', touchKey: 'tut.tobj.pistol', textKey: 'tut.obj.pistol', keys: ['1', 'key.lmb'], dialogue: 'tut.range', target: [325, 760], need: 3,
       hl: [{ targets: true }], ui: { weapon: '1', fire: 'key.lmb' } }, // D108: the TAP-to-fire hint only here (its first lesson)
     { id: 'hits', weapon: 'smg', touchKey: 'tut.tobj.smg', textKey: 'tut.obj.smg', keys: ['2'], dialogue: 'tut.switch', target: [475, 770], need: 6, // D126 (user): 6 shots for the SMG / rifle
       hl: [{ targets: true }], ui: { weapon: '2' } },
-    { id: 'swap', weapon: 'rifle', touchKey: 'tut.tobj.swap', textKey: 'tut.obj.swap', keys: ['E'], dialogue: 'tut.rifle', target: [500, 1320], talkAt: [475, 770], // D167
+    { id: 'swap', weapon: 'rifle', touchKey: 'tut.tobj.swap', textKey: 'tut.obj.swap', keys: ['E'], dialogue: 'tut.rifle', target: [215, 1005], // D167 (D193: the second chest beside the first, on the range)
       hl: [{ pickup: 'chest_rifle', unless: 'rifle' }], ui: { interact: 'E' } },
     { id: 'hits', weapon: 'rifle', touchKey: 'tut.tobj.rifle', textKey: 'tut.obj.rifle', keys: ['2'], target: [535, 760], need: 6, // D143 (user; D167: slot 2)
       hl: [{ targets: true }], ui: { weapon: '2' } },

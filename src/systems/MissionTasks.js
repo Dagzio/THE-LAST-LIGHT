@@ -111,6 +111,7 @@ export class MissionTasks {
     this.activated = false;     // the hold's computer started
     this.holdProgress = 0;      // s done of the current hold
     this.nextTrickleAt = Infinity;
+    this.trickleCalled = false; // D193: the hold's call before its first men was made
     this.lastIndex = -1;
     this.snapshot = null;
     // D146 (STORY_DESIGN_D133.md §3.2 — stealth by choice): level.alarm — a guard who has seen the hero calls it in after
@@ -700,14 +701,21 @@ export class MissionTasks {
     if (o.type !== 'hold' || !this.activated) return;
     if (inRect(o.zone, p.x, p.y)) this.holdProgress = Math.min(o.duration, this.holdProgress + dt);
     const T = o.trickle;
+    // D193 (user): the handler's call `lead` s before the first of them comes in (the game waits while it is read)
+    if (T && T.call && !this.trickleCalled && time >= this.nextTrickleAt - (T.call.lead || 1) && this.holdProgress < o.duration) {
+      this.trickleCalled = true;
+      run.events.emit('dialogue', T.call.dialogue);
+    }
     if (T && time >= this.nextTrickleAt && this.holdProgress < o.duration) {
       this.nextTrickleAt = time + T.every[0] + this.rng.next() * (T.every[1] - T.every[0]);
       const pt = (o.spawnPoints || {})[T.from[Math.floor(this.rng.next() * T.from.length) % T.from.length]];
-      const n = T.group[0] + Math.floor(this.rng.next() * (T.group[1] - T.group[0] + 1));
-      if (pt && run.enemiesLeft < (T.maxAlive || 6)) {
+      // (D193: its own men alive — not every enemy left on the level: the guards he sneaked past held them all back)
+      const room = (T.maxAlive || 6) - this._tagged('trickle').length;
+      const n = Math.min(room, T.group[0] + Math.floor(this.rng.next() * (T.group[1] - T.group[0] + 1)));
+      if (pt && n > 0) {
         for (let i = 0; i < n; i++) {
           const type = T.types[Math.floor(this.rng.next() * T.types.length) % T.types.length];
-          run._spawnEnemy({ type, x: pt.x + (i ? 24 : 0), y: pt.y, angle: Math.atan2(p.y - pt.y, p.x - pt.x) }, true);
+          run._spawnEnemy({ type, x: pt.x + (i ? 24 * i : 0), y: pt.y, angle: Math.atan2(p.y - pt.y, p.x - pt.x), tag: 'trickle' }, true);
         }
         run.events.emit('taskWave', n, pt);
       }
@@ -771,7 +779,7 @@ export class MissionTasks {
 
   // ---------------- restart points ----------------
   _onObjective() {
-    this.holdProgress = 0; this.activated = false; this.nextTrickleAt = Infinity; this.searching = null; this.saidRoom = false; this.photo = null;
+    this.holdProgress = 0; this.activated = false; this.nextTrickleAt = Infinity; this.trickleCalled = false; this.searching = null; this.saidRoom = false; this.photo = null;
     this._enterObjective();
     this._save();
     this._startObjective();

@@ -393,7 +393,9 @@ export class MissionRun {
       if (old && !(d.refill > 0)) {
         this.events.emit('crateOpened', item, count, d.id);
         if (d.gives) this.give(d.gives, time); // (a story stash: its fact all the same)
-        pk.item = old.id; pk.held = old; pk.openedAt = -1; pk.taken = false;
+        // D193 (user, the office: "the crate must go, as a used one"): a level whose swap spends the crate
+        if (this.level.swapSpendsCrate) { pk.held = null; pk.taken = true; }
+        else { pk.item = old.id; pk.held = old; pk.openedAt = -1; pk.taken = false; }
         this.interactTarget = null;
         return true;
       }

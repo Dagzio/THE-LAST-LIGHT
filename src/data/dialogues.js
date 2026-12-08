@@ -35,7 +35,8 @@ export const DIALOGUES = {
   'office.search': [H('dlg.osr.1')],
   'office.alarm': [H('dlg.oal.1')],    // D146: spotted, the alarm rings — where to cut it
   'office.alarmOff': [H('dlg.oal.2')], // D146: cut                            // D143 (user): in the security room — where to look
-  'office.download': [K('dlg.odl.1'), H('dlg.odl.2'), K('dlg.odl.3')], // D143 (user): the download started
+  'office.download': [K('dlg.odl.1')], // D143 (user): the download started (D193: Lyra's answer is her call below)
+  'office.incoming': [H('dlg.oin.1')], // D193 (user): Lyra's call 1 s before the first of them comes in
   // ---- D148: Marseille level 2 — the safe flat (STORY_DESIGN_D133.md §6)
   'flat.start': [K('dlg.fs.1'), H('dlg.fs.2')],
   'flat.moro': [K('dlg.fm.1'), H('dlg.fm.2')],           // [СЦЕНА] the body

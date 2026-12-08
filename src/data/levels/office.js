@@ -283,6 +283,9 @@ export const OFFICE = {
 
   // D92 (user): the SMG crate is lit up and pointed at (a second arrow) until it is opened — mission mode
   pointers: [{ pickup: 'crate_smg' }],
+  // D193 (user: "a crate whose gun was swapped must go, as a used one"): here a swap spends the crate — the gun let go
+  // is left behind with it (elsewhere it stays in the crate to be taken back: core/MissionRun.js interact)
+  swapSpendsCrate: true,
   pickups: [
     { id: 'crate_smg', kind: 'crate', item: 'smg', x: 690, y: 1585 },
     { id: 'crate_grenades', kind: 'crate', item: 'grenades', count: 2, x: 1700, y: 1662 },
@@ -322,12 +325,17 @@ export const OFFICE = {
     { id: 'keycard', type: 'search', textKey: 'obj.searchKeycard', target: [1900, 1150], room: 'security', dialogue: 'office.search', done: 'keycard', gives: 'keycard' },
     {
       // D143 (user): start the computer (E) → the marker goes, the per cent over the desk, Kane and Lyra talk; enemies
-      // come in 1–2 at a time (trickle: first after `first` s, then every `every` s) until it is done
+      // come in 1–3 at a time (trickle: first after `first` s, then every `every` s) until it is done.
+      // D193 (user: "the wait is too long — more of them, sooner, Lyra's call 1 s before they show"): first 5 → 3 s,
+      // every 8–13 → 6–9 s, groups 1–2 → 1–3, `maxAlive` 5 → 6 of ITS OWN men alive (it counted every enemy left on the
+      // level: a hero who had sneaked past the guards waited the whole minute alone), mostly from the lift and the
+      // conference room next door (the service stairs are a long run away); `call` — the dialogue `lead` s before the
+      // first of them comes in
       id: 'drive', type: 'hold', textKey: 'obj.download', activate: 'server_pc', activateKey: 'obj.activate', dialogue: 'office.download',
       done: 'drive', gives: 'drive', zone: [1800, 250, 2150, 950], duration: 60,
       // D145: Lyra sees them coming "from the service entrance" — the service stairs from the parking, the lift, the far side
       spawnPoints: { elevator: { x: 1500, y: 1080 }, service: { x: 410, y: 1790 }, conference: { x: 1760, y: 300 } },
-      trickle: { first: 5, every: [8, 13], group: [1, 2], types: ['thug', 'gunman', 'gunman'], from: ['service', 'service', 'elevator', 'conference'], maxAlive: 5 },
+      trickle: { first: 3, every: [6, 9], group: [1, 3], types: ['thug', 'gunman', 'gunman'], from: ['elevator', 'conference', 'service', 'elevator'], maxAlive: 6, call: { dialogue: 'office.incoming', lead: 1 } },
     },
     { id: 'exit', textKey: 'obj.exit', target: 'exit' },
   ],
