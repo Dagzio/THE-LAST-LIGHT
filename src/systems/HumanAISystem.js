@@ -88,6 +88,7 @@ export class HumanAISystem {
   // ---------------- perception ----------------
   _sees(e, p) {
     if (!p.alive || p.ghost) return false; // (D180: the test cheat)
+    if (this.unseen && this.unseen()) return false; // (D187: through a stairs door and a moment after it — the player can't act then)
     const V = e.type.view, dx = p.x - e.x, dy = p.y - e.y, d2 = dx * dx + dy * dy;
     const tracking = e.ai.mode === 'combat';
     // D149 (user): a sneaking hero (C / the touch button) is seen nearer and never felt from behind — until a fight
@@ -406,7 +407,7 @@ export class HumanAISystem {
         mx = dx / d; my = dy / d; speed = ai.mode === 'hide' ? S.combat : S.patrol; f = Math.atan2(dy, dx);
       }
       const x0 = e.x, y0 = e.y;
-      if (speed > 0) this.world.move(e, mx * speed * dt, my * speed * dt, (e.id & 1) ? 1 : -1, null, BLOCK.MOVE);
+      if (speed > 0) this.world.move(e, mx * speed * dt, my * speed * dt, ((e.spawnIdx ?? e.id) & 1) ? 1 : -1, null, BLOCK.MOVE);
       e.vx = dt > 0 ? (e.x - x0) / dt : 0; e.vy = dt > 0 ? (e.y - y0) / dt : 0;
       const da = angDiff(f, e.faceAngle), mt = 6 * dt;
       e.faceAngle += Math.abs(da) <= mt ? da : Math.sign(da) * mt;
@@ -438,7 +439,7 @@ export class HumanAISystem {
       if (time >= ai.glanceAt) { ai.glanceFace = face + Math.PI; ai.glanceUntil = time + C.glanceFor; ai.glanceAt = time + C.glanceFor + this._rand(C.glance[0], C.glance[1]); mx = 0; my = 0; }
     }
     const x0 = e.x, y0 = e.y, g = this.groundMult ? this.groundMult(e.x, e.y) : 1;
-    if (mx || my) this.world.move(e, mx * C.speed * g * dt, my * C.speed * g * dt, (e.id & 1) ? 1 : -1, null, BLOCK.MOVE);
+    if (mx || my) this.world.move(e, mx * C.speed * g * dt, my * C.speed * g * dt, ((e.spawnIdx ?? e.id) & 1) ? 1 : -1, null, BLOCK.MOVE);
     e.vx = dt > 0 ? (e.x - x0) / dt : 0; e.vy = dt > 0 ? (e.y - y0) / dt : 0;
     if (Number.isFinite(face)) { const da = angDiff(face, e.faceAngle), mt = 5 * dt; e.faceAngle += Math.abs(da) <= mt ? da : Math.sign(da) * mt; }
   }
@@ -455,12 +456,23 @@ export class HumanAISystem {
     if (!ch) { e.vx = 0; e.vy = 0; return; }
     if (D.ram && time >= D.nextRam) { D.ramUntil = time + 1.6; D.nextRam = time + this._rand(5, 8.5); }
     const ramming = D.ram && time < (D.ramUntil || 0);
-    const q = ch.at(ch.s + (ramming ? 10 : D.gap), DRIVE_PT), lane = (ch.def.lane || 70) * D.side;
+    // D186: his station beside the car (not off the road's middle — the car is driven across it now): `side` of it by
+    // a body and a half; no room that side — the other
+    const q = ch.at(ch.s + (ramming ? 10 : D.gap), DRIVE_PT), room = (ch.half || 180) - 34, by = e.vehicle === 'bike' ? 70 : 96;
+    let lane = ch.offset + D.side * by;
+    if (Math.abs(lane) > room) lane = ch.offset - D.side * by;
     const tx = q.x + q.nx * (ramming ? ch.offset : lane), ty = q.y + q.ny * (ramming ? ch.offset : lane);
     const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
     const vmax = ch.speed + (C.catchUp[e.vehicle] || 180), v = Math.min(vmax, d * 3.2), st = Math.min(d, v * dt);
     const x0 = e.x, y0 = e.y;
     if (d > 0.5) { e.x += (dx / d) * st; e.y += (dy / d) * st; }
+    // D186: knocked by the car (systems/Chase.js — rammed): thrown off his line, it dies away
+    if (D.kvx || D.kvy) {
+      e.x += D.kvx * dt; e.y += D.kvy * dt;
+      const k = Math.exp(-3.5 * dt); D.kvx *= k; D.kvy *= k;
+      if (Math.abs(D.kvx) + Math.abs(D.kvy) < 4) { D.kvx = 0; D.kvy = 0; }
+      D.knockAt = time;
+    }
     e.vx = dt > 0 ? (e.x - x0) / dt : 0; e.vy = dt > 0 ? (e.y - y0) / dt : 0;
     const mv = Math.hypot(e.vx, e.vy);
     e.driveHeading = mv > 30 ? lerpAngle(e.driveHeading ?? q.a, Math.atan2(e.vy, e.vx), Math.min(1, dt * 6)) : (e.driveHeading ?? q.a);
@@ -644,7 +656,7 @@ export class HumanAISystem {
 
     const x0 = e.x, y0 = e.y;
     if (speed > 0 && this.groundMult) speed *= this.groundMult(e.x, e.y); // D165: deep snow
-    if (speed > 0) this.world.move(e, mx * speed * dt, my * speed * dt, (e.id & 1) ? 1 : -1, null, BLOCK.MOVE);
+    if (speed > 0) this.world.move(e, mx * speed * dt, my * speed * dt, ((e.spawnIdx ?? e.id) & 1) ? 1 : -1, null, BLOCK.MOVE);
     e.vx = dt > 0 ? (e.x - x0) / dt : 0;
     e.vy = dt > 0 ? (e.y - y0) / dt : 0;
     const da = angDiff(face, e.faceAngle), maxTurn = turn * dt;

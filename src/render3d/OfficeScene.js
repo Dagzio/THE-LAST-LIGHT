@@ -171,6 +171,9 @@ function officeTexture(name, aniso) {
   return t;
 }
 
+/** D186: a scene texture by its name ('istanbul/road_city.webp') — the same cache (the chase's road). */
+export const sceneTexture = (name, aniso) => officeTexture(name, aniso);
+
 /** Resolves when every office texture has loaded (or failed — a missing file must not block the game). */
 export function preloadOfficeTextures() {
   const names = new Set([...Object.values(FLOORS), ...Object.values(WALLS)].map((e) => e[0]).filter((n) => !isLocationTex(n)));

@@ -61,7 +61,8 @@ const STAIRS = [
   { id: 'g_up', area: 'ground', door: { x: 1908, y: 2060.75, elev: 24, view: 'rs_office_door_closed' }, out: [1908, 2225, PI / 2], to: 'u_down', leads: ['upper', 'yard'] }, // (from the garden: the stairs are reached on foot — no flight leads there)
   { id: 'u_down', area: 'upper', door: { x: 1921, y: 90.75, elev: -60, view: 'rs_office_door_closed' }, out: [1921, 285, PI / 2], to: 'g_up', leads: ['ground', 'garden'] },
   { id: 'u_svc', area: 'upper', door: { x: 347, y: 90.75, elev: -60, view: 'rs_service_door_closed' }, out: [347, 285, PI / 2], to: 'y_back', leads: ['yard'], forward: true },
-  { id: 'y_back', area: 'yard', door: { x: 440, y: 1010.75, elev: 6, view: 'rs_service_door_closed' }, out: [440, 1112, PI / 2], to: 'u_svc', leads: ['upper', 'ground', 'garden'] },
+  { id: 'y_back', area: 'yard', door: { x: 440, y: 1010.75, elev: 6, view: 'rs_service_door_closed' }, out: [540, 1100, PI / 2], // (D187: off the yard camera's sweep)
+    to: 'u_svc', leads: ['upper', 'ground', 'garden'] },
   { id: 'u_fire', area: 'upper', door: { x: 705, y: 90.75, elev: 0, view: 'rs_service_door_closed' }, out: [705, 130, PI / 2], to: 'y_fire', leads: ['yard'] },
   // (the fire escape's foot: its door up on the balcony — E under its flights)
   { id: 'y_fire', area: 'yard', door: { x: 700, y: 1010.75, elev: 120, view: 'rs_service_door_closed' }, out: [770, 1068, PI / 2], to: 'u_fire', leads: ['upper', 'ground', 'garden'] },
@@ -113,6 +114,7 @@ export const STATION = {
     yard: { hemi: 0.62, key: 0.55, exposure: 1.05, sky: 0x9aaccf, ground: 0x1a1d24, sun: 0xc0d2f0, background: 0x020306 },
   },
   stairs: STAIRS,
+  areaWays: { garden: [1080, 2838] }, // (D187: from the garden the way to the stairs — the front door)
   blocks: [
     // the garden: its beds (lawn), the plaza's star tiles round the fountain, the lawn strips under the cypresses,
     // the entrance's apron; the hall's mosaic
@@ -214,15 +216,15 @@ export const STATION = {
     { type: 'stationAgent', x: 760, y: 2407, angle: 0, patrol: [[760, 2407, 3, PI / 2], [1900, 2407, 3, PI / 2]] },
     { type: 'stationAgent', x: 662, y: 2130, angle: PI / 2, patrol: [[662, 2130, 3, PI / 2], [662, 2780, 3, -PI / 2]] },
     { type: 'stationAgent', x: 1300, y: 2560, angle: PI / 2 },
-    { type: 'tacticalAgent', x: 780, y: 2520, angle: 0, patrol: [[780, 2520, 3, 0], [1040, 2700, 3, PI / 2], [780, 2790, 3, -PI / 2]] },
+    { type: 'tacticalAgent', x: 780, y: 2520, angle: 0, patrol: [[780, 2520, 3, 0], [985, 2545, 0], [1040, 2700, 3, PI / 2], [780, 2790, 3, -PI / 2]] }, // (D187: round the lounge's armchairs)
     { type: 'stationAgent', x: 1760, y: 2542, angle: -PI / 2 },
     { type: 'stationAgent', x: 1620, y: 2300, angle: -PI / 2, patrol: [[1620, 2300, 6, -PI / 2], [1790, 2290, 4, 0]] },
     { type: 'stationAgent', x: 1300, y: 2300, angle: PI / 2, patrol: [[1300, 2300, 5, -PI / 2], [1220, 2120, 4, PI]] },
     // --- the chief's floor (4): the corridor, the records, the secretary's anteroom, the radio operator
-    { type: 'stationAgent', x: 340, y: 501, angle: 0, patrol: [[340, 501, 3, -PI / 2], [1900, 501, 3, -PI / 2]] },
+    { type: 'stationAgent', x: 340, y: 483, angle: 0, patrol: [[340, 483, 3, -PI / 2], [1900, 483, 3, PI]] }, // (D187: looking west at his east stop — not up the stairwell)
     { type: 'stationAgent', x: 870, y: 400, angle: 0, patrol: [[870, 400, 3, -PI / 2], [1076, 400, 3, -PI / 2], [1076, 300, 2, PI], [870, 300, 2, 0]] },
     { type: 'stationAgent', x: 1730, y: 390, angle: PI, patrol: [[1730, 390, 5, PI], [1730, 140, 4, PI / 2]] },
-    { type: 'stationAgent', x: 610, y: 200, angle: -PI / 2 },
+    { type: 'stationAgent', x: 610, y: 200, angle: PI * 0.8 }, // (D187, the audit: facing the fire door he caught every escape by it)
     // --- the yard (3): by the lane (watching the yard), a patrol between the cars, the garages
     { type: 'tacticalAgent', x: 1330, y: 1520, angle: -PI / 2, patrol: [[1330, 1520, 5, -PI / 2], [1331, 1520, 4, -PI / 2 - 0.8]] },
     { type: 'tacticalAgent', x: 560, y: 1450, angle: 0, patrol: [[560, 1450, 3, -PI / 2], [1480, 1420, 3, -PI / 2], [1480, 1260, 2, PI], [560, 1360, 2, 0]] },
@@ -259,10 +261,10 @@ export const STATION = {
       textKey: 'obj.rs.out', target: [1188, 1576], done: 'outside', startDialogue: 'st.alarm',
       // [СТЕЛС! на тревоге] more of them: up on the floor, round the stairs' feet, in the yard
       spawn: [
-        { type: 'tacticalAgent', x: 1900, y: 501, angle: PI, patrol: [[1900, 501, 2, PI], [340, 501, 2, 0]] },
-        { type: 'stationAgent', x: 600, y: 400, angle: -PI / 2, patrol: [[600, 400, 3, -PI / 2], [720, 230, 3, -PI / 2]] },
-        { type: 'tacticalAgent', x: 760, y: 1360, angle: 0, patrol: [[760, 1360, 3, -PI / 2], [1200, 1300, 3, PI / 2], [600, 1130, 2, 0]] },
-        { type: 'tacticalAgent', x: 1600, y: 1500, angle: PI, patrol: [[1600, 1500, 3, -PI / 2], [1000, 1500, 3, -PI / 2]] },
+        { type: 'tacticalAgent', x: 1900, y: 519, angle: PI, patrol: [[1900, 519, 2, PI], [340, 519, 2, 0]] }, // (D187: his own line)
+        { type: 'stationAgent', x: 600, y: 400, angle: -PI / 2, patrol: [[600, 400, 3, -PI / 2], [520, 250, 3, PI]] }, // (D187: not at the fire door)
+        { type: 'tacticalAgent', x: 760, y: 1360, angle: 0, patrol: [[760, 1360, 3, -PI / 2], [1200, 1300, 3, PI / 2], [1050, 1130, 0], [600, 1130, 2, 0]] }, // (D187: round the sedan — he jammed on it)
+        { type: 'tacticalAgent', x: 1600, y: 1460, angle: PI, patrol: [[1600, 1460, 3, -PI / 2], [1000, 1460, 3, -PI / 2]] }, // (D187: clear of the booth's guard)
       ],
     },
     { id: 'exit', textKey: 'obj.rs.exit', target: 'exit', startDialogue: 'st.lyra' },

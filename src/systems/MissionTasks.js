@@ -356,7 +356,7 @@ export class MissionTasks {
     const run = this.run, ch = this.chase;
     if (!ch) return;
     for (const [s, id] of o.calls || []) if (ch.s >= s && !this.said.has(id)) { this.said.add(id); run.events.emit('dialogue', id); }
-    if (ch.s >= (o.until ?? ch.length) && o.done) run.has[o.done] = true;
+    if (ch.s >= Math.min(o.until ?? ch.length, ch.length - 1) && o.done) run.has[o.done] = true; // (D186: the road's own end at most — its points rounded)
   }
 
   /** D176: a passer-by (an unarmed civilian) stands on the line between the courier and the hero (hides him). */

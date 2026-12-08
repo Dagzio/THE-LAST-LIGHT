@@ -117,6 +117,8 @@ export class MissionRun {
     this.intel = 0;
     this.copyProgress = 0;
     this.objectiveIndex = 0;
+    this.arrivedAt = -Infinity;  // D187: when the last walk through a stairs door ended (the guards / cameras: a moment unseen)
+    this.ai.unseen = () => !!this.transit || this.lastTime - this.arrivedAt < 0.6;
     this.interactTarget = null;  // the crate in reach (E / touch button)
     for (const [t, n] of Object.entries(L.grenades || {})) this.grenades.add(t, n);
     // D85: the mode's director (stealth / survival rules); the mission has none
@@ -655,7 +657,7 @@ export class MissionRun {
       this.openDoor(q.id, time);
       this.events.emit('stairs', tr.s.id);
     }
-    if (k >= TRANSIT.out + TRANSIT.hold + TRANSIT.in) this.transit = null;
+    if (k >= TRANSIT.out + TRANSIT.hold + TRANSIT.in) { this.transit = null; this.arrivedAt = time; } // (D187: its moment after — unseen)
   }
 
   /** D150: the screen's black through a door (0 … 1; smooth in and out). */
@@ -676,7 +678,7 @@ export class MissionRun {
     const here = areaOf(this.player.x, this.player.y), there = areaOf(t.x, t.y);
     if (!here || !there || here === there) return t;
     const s = S.find((q) => q.area === here && q.leads && q.leads.includes(there)) || S.find((q) => q.area === here && q.forward);
-    if (!s) return t;
+    if (!s) { const w = this.level.areaWays && this.level.areaWays[here]; if (w) { out.x = w[0]; out.y = w[1]; } return w ? out : t; } // (D187: no stairs here — the level's way in)
     out.x = s.door.x; out.y = s.door.y; out.door = s.id; // D150: the way on — its door (lit gold; no ring under it)
     return out;
   }

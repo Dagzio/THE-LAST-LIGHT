@@ -68,6 +68,16 @@ function wireCombatSounds(events, game) {
   events.on('grenadeThrow', () => Sfx.play('throw'));
   // (D150: the stairs' black fade follows the run — ui/HUD.js)
   events.on('grenadeBlast', () => Sfx.play('boom'));
+  // D186: the chase's knocks — a thud, a crash for a hard one (the recordings at hand: no car sounds yet — TODO the user's
+  // files for the engine, the tyres' screech, the crash)
+  let knockAt = 0;
+  events.on('chaseKnock', (x, y, k) => {
+    const t = performance.now();
+    if (t - knockAt < 120) return;
+    knockAt = t;
+    if (k < 0.45) Sfx.play('handPunch', 0.62 + Math.random() * 0.1, { voices: 2, gain: 0.5 + k });
+    else Sfx.play('boom', 1.3 + Math.random() * 0.15, { voices: 2, gain: 0.3 + 0.35 * k });
+  });
   events.on('crateOpened', () => Sfx.play('crateOpen'));
   events.on('pickup', () => Sfx.play('levelUp')); // D87: the medkit too — the evidence pickup sound
   events.on('copyDone', () => Sfx.play('levelUp'));
@@ -173,6 +183,7 @@ function wireCameraShake(game) {
   const shake = (a, d) => { if (game.renderer3d) game.renderer3d.shake(a, d); };
   ev.on('grenadeBlast', () => shake(7, 0.3));
   ev.on('playerHit', () => shake(2.5, 0.12));
+  ev.on('chaseKnock', (x, y, k) => shake(2 + 7 * k, 0.12 + 0.22 * k)); // D186: the chase's knocks
   ev.on('noise', (x, y, r) => { if (game.renderer3d) game.renderer3d.noise(x, y, r); }); // D85 stealth: noise rings
 }
 

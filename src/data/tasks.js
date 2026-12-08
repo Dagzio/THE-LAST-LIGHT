@@ -104,5 +104,28 @@ export const TASKS = {
     ride: 26,           // the hero's height in the sunroof (presentation)
     maxRiding: 6,       // chasers riding at once at most (a road's spawn waits for room)
     leftBehind: 1400,   // units: a chaser (or a wreck) this far from the car is gone
+    // D186 (user: "the driving physics as in Smash Cops" — on rails, but driven): the stick / keys steer across the road
+    // and work the throttle (Lyra keeps her lane plan when they are let go); the tyres' grip, the slide, the knocks
+    drive: {
+      steer: 330,        // units/s: the sideways speed the stick asks for (full)
+      grip: 820,         // units/s²: the sideways pull the tyres hold…
+      slideGrip: 560,    // …while sliding
+      cornerGrip: 0.29,  // a corner's pull beyond this part of the grip slides the car outward (a hairpin at ~290 units/s: the
+                         // road's 250 holds, the gas drifts it)
+      drift: 0.0035,     // rad of the body's drift per unit/s² of that excess
+      boost: 0.32,       // the stick forward: the road's speed × (1 + this)
+      brakeTo: 0.5,      // the stick back: down to the road's speed × this
+      accel: 300, brake: 760, // units/s²
+      edge: 34,          // the car's half width + a little: how near the road's edge it comes
+      bounce: 0.38,      // a kerb hit: the sideways speed back ×
+      scrape: 0.93,      // …the speed ×
+      maxDrift: 0.62,    // rad: the body's angle off its way in a slide at most
+      len: 140, wide: 58, // the car's body (units)
+      hit: 0.035,        // hp per unit/s of a knock's closing speed (over `hitFrom`)
+      hitFrom: 90,
+      ram: 0.11,         // a chaser rammed: its hp per unit/s of the closing speed
+      lyraSteer: 3.2,    // 1/s: Lyra's pull back to her lane plan
+    },
+    traffic: { ahead: 1500, behind: 900, kick: 0.9 }, // units: the traffic comes in this far ahead, goes this far behind; a knocked car's share of the push
   },
 };

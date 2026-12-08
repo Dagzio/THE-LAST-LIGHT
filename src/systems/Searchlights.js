@@ -81,7 +81,7 @@ export class Searchlights {
     C.faceAngle = D.face + D.sweep * Math.sin((time / D.period) * Math.PI * 2);
     const range = D.range * (p.stance === 'crouch' ? STEALTH.missionSneak.rangeMult : 1);
     const dx = p.x - C.x, dy = p.y - C.y, d = Math.hypot(dx, dy);
-    const seen = p.alive && !p.ghost && !run.transit && d <= range && Math.abs(angDiff(Math.atan2(dy, dx), C.faceAngle)) <= (D.fov * Math.PI) / 360
+    const seen = p.alive && !p.ghost && !run.transit && run.lastTime - (run.arrivedAt ?? -Infinity) >= 0.6 && d <= range && Math.abs(angDiff(Math.atan2(dy, dx), C.faceAngle)) <= (D.fov * Math.PI) / 360
       && run.levelWorld.world.clear(C.x, C.y, p.x, p.y, null, BLOCK.SIGHT);
     C.exposure = seen ? C.exposure + dt * (1 + (1 - d / range)) : Math.max(0, C.exposure - dt * 0.5);
     C.ai.suspicion = Math.min(1, C.exposure / D.spot);

@@ -27,6 +27,7 @@ import { PROP_MODELS } from '../data/propModels.js';
 import { PROP_TYPES } from '../data/props.js';
 import { VIEW_ATLASES, propViewTexture } from './propViews.js';
 import { ChaseVehicles } from './ChaseVehicles.js';
+import { ChaseRoad } from './ChaseRoad.js';
 
 // D93 (user: the level showed black with the dialogue on top): the textures still downloading (every TextureLoader goes
 // through the default manager) — the level counts as loaded only once none is pending
@@ -997,6 +998,7 @@ export class Renderer3D {
     this.scene.add(this.office.group);
     this._buildPickups(level);
     if (level.chase) this.chaseVis = new ChaseVehicles(this.scene, level.chase); // D177: the chase's cars and bikes
+    if (level.chase && level.chase.path) this.chaseRoad = new ChaseRoad(this.scene, level, this.quality === 'low' ? 2 : 8); // D186: its road along its curves
     // D85: the stealth run's view cones / suspicion bars / noise rings
     if (level.modeId === 'stealth' || level.modeId === 'tutorial') this.stealthOverlay = new StealthOverlay(this.scene, FACE_CAM, this.quality === 'low' ? 12 : 24); // D88: the tutorial's stealth yard
     else if (level.modeId === 'mission') this.stealthOverlay = new StealthOverlay(this.scene, FACE_CAM, this.quality === 'low' ? 12 : 20, true); // D161: a story level's sectors, meters, radio calls
@@ -1034,6 +1036,7 @@ export class Renderer3D {
     if (this.rain) this.rain.dispose(); // D151
     if (this.stealthOverlay) { this.stealthOverlay.dispose(); this.stealthOverlay = null; }
     if (this.chaseVis) { this.chaseVis.dispose(); this.chaseVis = null; } // D177
+    if (this.chaseRoad) { this.chaseRoad.dispose(); this.chaseRoad = null; } // D186
     if (this.office) { this.scene.remove(this.office.group); this.office.dispose(); this.office = null; }
     if (this.pickupGroup) {
       this.scene.remove(this.pickupGroup);
@@ -1281,7 +1284,7 @@ export class Renderer3D {
     if (!paused) {
       const zz = this._camZone(run, p) || {};
       let want = (TOUCH && zz.zoomTouch) || zz.zoom || 1; // (D149: a phone sees less — its own zoom)
-      if (run.chase) want = (TOUCH ? 1.5 : 1.35) + Math.min(0.45, run.chase.speed / 1000); // D177: the faster, the further out
+      if (run.chase) want = (TOUCH ? 1.38 : 1.22) + Math.min(0.36, run.chase.speed / 1100); // D177: the faster, the further out (D186: a little nearer — the car and its slide in view)
       want *= this.cheatZoom || 1; // D180: the debug panel's camera (CHEATS builds only)
       this.zoom += (want - this.zoom) * Math.min(1, frameDt * 2.2);
       if (Math.abs(this.zoom - this.rig.zoom) > 0.002) { this.rig.setZoom(this.zoom); this._fitShadow(); }
@@ -1376,7 +1379,7 @@ export class Renderer3D {
     const hx = this._lx(p), hy = this._ly(p);
     const h = this.hero;
     h.setGun(gunModelOf(run.weapon.weaponId));
-    const speed = p.alive ? Math.hypot(p.vx, p.vy) : 0;
+    const speed = p.alive && !run.chase ? Math.hypot(p.vx, p.vy) : 0; // (D186, user: in the car he ran on the spot — the car carries him: he stands)
     const moveDir = Math.atan2(p.vy, p.vx);
     const w = run.weapon;
     if (!p.alive) this.heroDeadAge += this.frameDt || 0; else this.heroDeadAge = 0;
@@ -1521,7 +1524,7 @@ export class Renderer3D {
 
     // D148: the cleaners' torches, the searchlights, the crane sniper's laser
     const fxAt = this._fxAt || (this._fxAt = { x: 0, y: 0 });
-    if (this.chaseVis) this.chaseVis.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, { x: hx, y: hy }, FACE_CAM); // D177
+    if (this.chaseVis) this.chaseVis.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, { x: hx, y: hy }, FACE_CAM, this.alpha); // D177 (D186: the in-between for the traffic's turn)
     this.fx.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, (x, y) => this._onScreen(x, y, 120), (x, y) => this._elevAt(run, x, y), FACE_CAM, { x: hx, y: hy }, this.rig, this.camera); // (D151: the helicopter in the view's corner)
     if (this.rain) this.rain.sync(time, this.rig.x, this.rig.y, this.camera.projectionMatrix.elements[5] * this.renderer.domElement.height * 0.5); // D151 (D165: the flakes' px scale)
     if (this.areaLight) { const ar = this._areaAt(p.x, p.y); if (ar !== this._litArea) { this._litArea = ar; this._applyLight({ ...this.baseLight, ...(this.areaLight[ar] || {}) }); } } // D176
