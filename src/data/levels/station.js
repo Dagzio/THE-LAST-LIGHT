@@ -107,11 +107,14 @@ export const STATION = {
   enemyTypes: ['stationAgent', 'tacticalAgent'],
   sounds: [],
   indoor: { areas: ['upper'], zones: GROUND_ROOMS },
-  lighting: { hemi: 0.62, key: 0.46, exposure: 1.0, sky: 0x8090b8, ground: 0x1c1a1c, sun: 0xa4b6dc, background: 0x04060a, sunDir: [-300, 520, 220] },
+  // D191 (the audit against the references: the garden and the yard stood cold blue-grey — the night there is lit warm by
+  // lamps on pale stone): a softer, less blue night; warm lamps along the front, the garden's wall, the garages
+  // (the ground's colour is the stone's own bounce onto the walls' faces: they stood dark)
+  lighting: { hemi: 0.95, key: 0.6, exposure: 1.1, sky: 0xb0a8b2, ground: 0x7a6650, sun: 0xdcd0c0, background: 0x04060a, sunDir: [-300, 520, 220] },
   areaLighting: {
-    ground: { hemi: 0.7, key: 0.22, exposure: 1.0, sky: 0xffe4c4, ground: 0x2a2018, sun: 0xffd8b0, background: 0x04060a },
-    upper: { hemi: 0.66, key: 0.18, exposure: 1.0, sky: 0xffe2bc, ground: 0x2a2018, sun: 0xffd6a8, background: 0x020203 },
-    yard: { hemi: 0.62, key: 0.55, exposure: 1.05, sky: 0x9aaccf, ground: 0x1a1d24, sun: 0xc0d2f0, background: 0x020306 },
+    ground: { hemi: 0.78, key: 0.24, exposure: 1.0, sky: 0xffe8cc, ground: 0xc4a47c, sun: 0xffd8b0, background: 0x04060a },
+    upper: { hemi: 0.74, key: 0.2, exposure: 1.0, sky: 0xffe6c6, ground: 0xbc9a70, sun: 0xffd6a8, background: 0x020203 },
+    yard: { hemi: 0.92, key: 0.55, exposure: 1.1, sky: 0xa8aabc, ground: 0x5a5650, sun: 0xd0d0dc, background: 0x020306 },
   },
   stairs: STAIRS,
   areaWays: { garden: [1080, 2838] }, // (D187: from the garden the way to the stairs — the front door)
@@ -125,7 +128,7 @@ export const STATION = {
     // wall (two storeys, its tiled roof)
     SLAB([366, 1010, 504, 1085], 6, 'rs_concrete'),
     { rect: [1529, 1010, 1913, 1163], h: 84, wall: 'rs_stone', roof: 'flat', top: 'rs_concrete', lip: false },
-    { rect: [275, 760, 1966, 990], h: 150, wall: 'rs_marble', roof: 'gable', ridge: 'x', rise: 60, tiles: 'bz_tiles' },
+    { rect: [275, 760, 1966, 990], h: 150, wall: 'rs_back', roof: 'gable', ridge: 'x', rise: 60, tiles: 'bz_tiles' }, // (D191: its barred lit windows)
     // the city round the yard, the garden and the chief's floor (none on their open ground)
     CITY([-600, 560, 2800, 750], 150), CITY([-600, 750, 265, 1770]), CITY([1976, 750, 2800, 1770]), CITY([-600, 1770, 2800, 2040], 112),
     CITY([-600, 2040, 40, 3340]), CITY([2156, 2040, 2800, 3340]), CITY([-600, 3610, 2800, 4200], 104),
@@ -202,6 +205,14 @@ export const STATION = {
     { x: 1908, y: 2130, kind: 'dim', sx: 0.7, sz: 0.9 }, { x: 1921, y: 170, kind: 'dim', sx: 0.7, sz: 0.9 }, { x: 347, y: 170, kind: 'dim', sx: 0.7, sz: 0.9 }, // (the audit: the stairs washed out)
     { x: 1081, y: 3086, kind: 'lamp', sx: 1.6, sz: 1.5 }, // the fountain lit from its rim
     ...[300, 760, 1200, 1680, 2050].map((x) => ({ x, y: 3420, kind: 'street', sx: 1, sz: 0.8 })), // the front street's lamps
+    // D191: warm lamps — along the building's front (either side of its door), inside the garden's wall, on the paths'
+    // corners; the yard: over the garages' doors, along the building's back, the back street
+    ...[340, 520, 700, 880, 1280, 1460, 1640, 1820].map((x) => ({ x, y: 2868, kind: 'lamp', sx: 0.9, sz: 0.75 })),
+    ...[150, 640, 900, 1260, 1520, 1780, 2040].map((x) => ({ x, y: 3300, kind: 'lamp', sx: 0.9, sz: 0.7 })),
+    ...[2300, 2560].map((y) => ({ x: 160, y, kind: 'lamp', sx: 0.75, sz: 0.9 })), ...[2420, 2680].map((y) => ({ x: 2056, y, kind: 'lamp', sx: 0.75, sz: 0.9 })),
+    ...[1580, 1676, 1772, 1868].map((x) => ({ x, y: 1196, kind: 'lamp', sx: 0.7, sz: 0.8 })),
+    ...[330, 860, 1080, 1300].map((x) => ({ x, y: 1040, kind: 'lamp', sx: 0.9, sz: 0.8 })),
+    ...[300, 800, 2000].map((x) => ({ x, y: 1672, kind: 'street', sx: 1, sz: 0.7 })),
   ],
 
   enemies: [

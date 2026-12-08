@@ -74,9 +74,11 @@ const FLOORS = {
   // D185: level 7 — the station: the garden's cream paving, lawn and the plaza's star tiles, the hall's veined marble, the
   // offices' walnut, the corridors' marble blocks, the kitchen's worn tiles, the security room's and the yard's concrete /
   // asphalt, the radio room's dark planks
-  rs_paving: ['istanbul/marble_tile_cream.webp', 72], rs_lawn: ['istanbul/grass_lawn.webp', 120], rs_star: ['istanbul/star_tile_blue.webp', 60],
+  // (D191, user: "improve level 7's textures — the roads, the walls": the garden's pale pavers, the yard's dark wet
+  // flagstones — tools/build-station-textures.py)
+  rs_paving: ['istanbul/station_paving.webp', 128], rs_lawn: ['istanbul/grass_lawn.webp', 120], rs_star: ['istanbul/star_tile_blue.webp', 60],
   rs_marble: ['istanbul/marble_veined.webp', 90], rs_walnut: ['istanbul/wood_walnut.webp', 66], rs_blocks: ['istanbul/marble_white_blocks.webp', 90],
-  rs_tile: ['istanbul/stone_tile_worn.webp', 72], rs_concrete: ['istanbul/concrete_smooth.webp', 120], rs_asphalt: ['istanbul/asphalt_dark.webp', 120],
+  rs_tile: ['istanbul/stone_tile_worn.webp', 72], rs_concrete: ['istanbul/concrete_smooth.webp', 120], rs_asphalt: ['istanbul/station_yard.webp', 150],
   rs_planks: ['istanbul/wood_planks_dark.webp', 54],
 };
 const WALLS = {
@@ -113,8 +115,14 @@ const WALLS = {
   ch_facade_w: ['istanbul/facade_white.webp', 192], ch_facade_c: ['istanbul/facade_cream.webp', 192], ch_facade_o: ['istanbul/facade_ochre.webp', 192],
   // D185: the station — its marble front, the lime plaster inside, the chief's floor's cream stucco, the yard's grey stone,
   // the garden's ashlar wall, the yard's low back wall (its fence on it: props)
-  rs_marble: ['istanbul/marble_white_blocks.webp', 90], rs_plaster: ['istanbul/plaster_lime.webp', 96], rs_stucco: ['istanbul/stucco_cream.webp', 96],
-  rs_stone: ['istanbul/stone_wall_grey.webp', 90], rs_garden: ['istanbul/limestone_ashlar.webp', 90], rs_low: ['istanbul/limestone_ashlar.webp', 90],
+  // D191 (user: "remodel / improve level 7's walls" — as the references draw them): warm limestone on a darker plinth
+  // with the blue tiles' band under the cornice (a tile = the wall's 96: the plinth at its foot, the band at its top);
+  // the rooms' plaster over a tiled dado, the chief's floor's stucco over walnut panelling; the garden's low wall — tile
+  // panels between stone stiles under its coping (the picture's bottom half: 44 of 88, 54 of 108); the building's back
+  // over the yard — its barred lit windows (150 a tile) — tools/build-station-textures.py
+  rs_marble: ['istanbul/station_wall.webp', 96], rs_plaster: ['istanbul/station_plaster.webp', 96], rs_stucco: ['istanbul/station_stucco.webp', 96],
+  rs_stone: ['istanbul/station_wall.webp', 96], rs_garden: ['istanbul/station_garden_wall.webp', 88], rs_low: ['istanbul/station_garden_wall.webp', 108],
+  rs_back: ['istanbul/station_back.webp', 150],
 };
 /** D145: a texture of a story location — made on demand (its level only), not with the start-up set. */
 const isLocationTex = (file) => file.startsWith('marseille/') || file.startsWith('europe/') || file.startsWith('istanbul/'); // (D169: Eastern Europe; D176: Istanbul)
@@ -126,7 +134,24 @@ const WALL_H = { parapet: 30, bulwark: 34, rs_low: 54, rs_garden: 44 }; // (D185
 const HIDDEN_WALLS = new Set(['edge', 'cfence', 'balustrade', 'ironfence']); // (D170: the mansion's terrace balustrade / garden railing — drawn by their props) // (D169: cfence — the plant's concrete fence: a solid wall drawn by its panels, data/props ee_fence)
 
 /** D176: wall styles capped in pale stone (outdoor walls — the bazaar, the cistern; the dark cap is the indoor plan's). */
-const STONE_CAPS = new Set(['bz_ashlar', 'bz_stucco', 'bz_brick', 'cistern', 'ch_plaster', 'ch_ochre', 'ch_quay', 'rs_marble', 'rs_stone', 'rs_garden', 'rs_low']); // (D185: the station's)
+const STONE_CAPS = new Set(['bz_ashlar', 'bz_stucco', 'bz_brick', 'cistern', 'ch_plaster', 'ch_ochre', 'ch_quay', 'rs_marble', 'rs_stone', 'rs_garden', 'rs_low', 'rs_plaster', 'rs_stucco', 'rs_back']); // (D185: the station's; D191: its rooms' walls too — pale stone tops as the references, not black bars)
+
+/** D191: wall styles built with a plinth and a coping (the station's dressed stone); the plinth — this part of the wall's height. */
+const MOULDED = new Set(['rs_marble', 'rs_stone', 'rs_garden', 'rs_low']);
+const MOULDED_PLINTH = 0.14;
+
+/** D191: the station's walls' tops — coping slabs (the picture: four courses, each one wall wide). */
+const CAP_SLABS = 'istanbul/station_cap.webp', CAP_TILE = 80;
+/** The top of a wall piece [a, b] along its line, `hw` to each side: one course of the slabs' picture, laid along the wall. */
+function capRect(horiz, a, b, line, hw, y) {
+  const g = floorRect(horiz ? a : line - hw, horiz ? line - hw : a, horiz ? b : line + hw, horiz ? line + hw : b, 1, y);
+  const p = g.attributes.position, uv = g.attributes.uv, row = Math.abs(Math.round(line / 20)) % 4;
+  for (let i = 0; i < p.count; i++) {
+    const along = horiz ? p.getX(i) : p.getZ(i), across = horiz ? p.getZ(i) : p.getX(i);
+    uv.setXY(i, along / CAP_TILE, (row + 0.02 + 0.96 * ((across - line) / (2 * hw) + 0.5)) / 4);
+  }
+  return g;
+}
 
 /** D148: the ground height of a point in a zone (a raised platform: `elev`; a stair: `steps` rising along its axis). */
 export function zoneElev(z, x, y) {
@@ -624,6 +649,23 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
       g.translate(horiz ? (a + b) / 2 : w.x0, WH / 2, horiz ? w.y0 : (a + b) / 2);
       const style = WALLS[w.style] ? w.style : 'int';
       putTex('wallArr', WALLS[style][0], `wall_${style}`, g.toNonIndexed());
+      // D191 (user: "remodel level 7's walls"): a dressed stone wall is not a flat box — its plinth stands out at its
+      // foot (the picture's own bottom courses on it), a coping overhangs its top
+      if (MOULDED.has(w.style)) {
+        const out = 3, ph = MOULDED_PLINTH * WH, cw = (horiz ? T : T) + 2 * out + 2;
+        const pg = new THREE.BoxGeometry(horiz ? len : T + 2 * out, ph, horiz ? T + 2 * out : len), puv = pg.attributes.uv;
+        const pd = [[horiz ? T : len, ph], [horiz ? T : len, ph], [1, 1], [1, 1], [horiz ? len : T, ph], [horiz ? len : T, ph]];
+        for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; puv.setXY(i, puv.getX(i) * pd[f][0] / tile, puv.getY(i) * pd[f][1] / tile); }
+        pg.translate(horiz ? (a + b) / 2 : w.x0, ph / 2, horiz ? w.y0 : (a + b) / 2);
+        putTex('wallArr', WALLS[style][0], `wall_${style}`, pg.toNonIndexed());
+        const cg = new THREE.BoxGeometry(horiz ? len + 2 : cw, 4, horiz ? cw : len + 2);
+        cg.translate(horiz ? (a + b) / 2 : w.x0, WH + 2, horiz ? w.y0 : (a + b) / 2);
+        put('wallTopStone', cg.toNonIndexed());
+        // (its slabs on top; where two copings cross at a corner the wall along x lies over the other — no two in one plane)
+        putTex('floorArr', CAP_SLABS, 'floor_rs_cap', capRect(horiz, a - 1, b + 1, horiz ? w.y0 : w.x0, cw / 2, WH + (horiz ? 4.16 : 4.08)));
+        continue;
+      }
+      if (w.style.startsWith('rs_')) { putTex('floorArr', CAP_SLABS, 'floor_rs_cap', capRect(horiz, a, b, horiz ? w.y0 : w.x0, h, WH + 0.2)); continue; }
       // (D148: a low wall's cap is its own stone, not the dark floor-plan cap of the tall walls)
       put(STONE_CAPS.has(w.style) ? 'wallTopStone' : w.style === 'yard' || WALL_H[w.style] ? 'wallTopLight' : 'wallTop', floorRect(horiz ? a : w.x0 - h, horiz ? w.y0 - h : a, horiz ? b : w.x0 + h, horiz ? w.y0 + h : b, 100, WH + 0.2));
     }
@@ -639,7 +681,8 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
         for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * dims[f][0] / tile, uv.getY(i) * dims[f][1] / tile); }
         g.translate(horiz ? (g0 + g1) / 2 : w.x0, DH + lh / 2, horiz ? w.y0 : (g0 + g1) / 2);
         putTex('wallArr', WALLS[style][0], `wall_${style}`, g.toNonIndexed());
-        put('wallTop', floorRect(horiz ? g0 : w.x0 - h, horiz ? w.y0 - h : g0, horiz ? g1 : w.x0 + h, horiz ? w.y0 + h : g1, 100, H + 0.2));
+        if (style.startsWith('rs_')) putTex('floorArr', CAP_SLABS, 'floor_rs_cap', capRect(horiz, g0, g1, horiz ? w.y0 : w.x0, h, H + 0.2));
+        else put('wallTop', floorRect(horiz ? g0 : w.x0 - h, horiz ? w.y0 - h : g0, horiz ? g1 : w.x0 + h, horiz ? w.y0 + h : g1, 100, H + 0.2));
       }
     }
   }
