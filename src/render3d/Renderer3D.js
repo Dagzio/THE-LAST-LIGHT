@@ -1415,7 +1415,7 @@ export class Renderer3D {
     const hk = Math.min(1, (this.frameDt || 0) * 12);
     this.hugX = (this.hugX || 0) + ((hugOn ? -p.cover.nx * hug : 0) - (this.hugX || 0)) * hk;
     this.hugY = (this.hugY || 0) + ((hugOn ? -p.cover.ny * hug : 0) - (this.hugY || 0)) * hk;
-    h.group.position.set(hx + this.hugX, this._elevAt(run, hx, hy) + (run.chase ? TASKS.chase.ride : 0), hy + this.hugY); // (D148: up on a platform / a stair; D177: in the car's sunroof)
+    h.group.position.set(hx + this.hugX, this._elevAt(run, hx, hy) + (run.chase ? TASKS.chase.ride + (run.chase.air || 0) : 0), hy + this.hugY); // (D148: up on a platform / a stair; D177: in the car's sunroof)
     h.group.rotation.y = -(this.bodyYaw - h.aimYaw);
     h.settleLegs(); // D124: the legs turn on the spot in steps (after the model is placed)
     if (h.xray) h.xray.visible = p.alive && !(this.map && this.map.noXray); // D86; D90: off where the level says so

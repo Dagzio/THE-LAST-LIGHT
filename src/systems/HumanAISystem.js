@@ -458,14 +458,25 @@ export class HumanAISystem {
     const ramming = D.ram && time < (D.ramUntil || 0);
     // D186: his station beside the car (not off the road's middle — the car is driven across it now): `side` of it by
     // a body and a half; no room that side — the other
-    const q = ch.at(ch.s + (ramming ? 10 : D.gap), DRIVE_PT), room = (ch.half || 180) - 34, by = e.vehicle === 'bike' ? 70 : 96;
-    let lane = ch.offset + D.side * by;
-    if (Math.abs(lane) > room) lane = ch.offset - D.side * by;
+    const gap = ramming ? 10 : ch.wayGap ? ch.wayGap(e, D.gap) : D.gap; // (D186: not through the car on its way)
+    // D186: along the road to it — a bit of the road ahead of him at a time (straight at a far station its chord cut the
+    // hairpins' insides)
+    const ra = ch._roadOf ? ch._roadOf(e).ra : gap; // (its place along the road from the car)
+    const step = Math.max(ra - 80, Math.min(gap, ra + 80));
+    const q = ch.at(ch.s + step, DRIVE_PT), room = (ch.half || 180) - 34, by = e.vehicle === 'bike' ? 70 : 96;
+    let lane = D.lane ?? ch.offset + D.side * by; // (D186: its own station — systems/Chase.js _stations)
+    if (D.lane === undefined && Math.abs(lane) > room) lane = ch.offset - D.side * by;
     const tx = q.x + q.nx * (ramming ? ch.offset : lane), ty = q.y + q.ny * (ramming ? ch.offset : lane);
     const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
-    const vmax = ch.speed + (C.catchUp[e.vehicle] || 180), v = Math.min(vmax, d * 3.2), st = Math.min(d, v * dt);
+    D.off = gap !== D.gap || step !== gap ? 1e3 : d; // (D186: still on its way to its station — Chase._apart lets it pass by)
+    // D186: its station goes on with the car — its speed carried, the gap closed on top (by the gap alone it trailed its
+    // station by the car's speed / 3.2 — 80–110 units, always behind)
+    // (across — the gap alone: the car swerving into him meets him there, the ram)
+    let vx = Math.cos(q.a) * ch.speed + dx * 3.2, vy = Math.sin(q.a) * ch.speed + dy * 3.2;
+    const vmax = ch.speed + (C.catchUp[e.vehicle] || 180), v = Math.hypot(vx, vy);
+    if (v > vmax) { vx *= vmax / v; vy *= vmax / v; }
     const x0 = e.x, y0 = e.y;
-    if (d > 0.5) { e.x += (dx / d) * st; e.y += (dy / d) * st; }
+    e.x += vx * dt; e.y += vy * dt;
     // D186: knocked by the car (systems/Chase.js — rammed): thrown off his line, it dies away
     if (D.kvx || D.kvy) {
       e.x += D.kvx * dt; e.y += D.kvy * dt;
@@ -769,10 +780,11 @@ export class HumanAISystem {
     // both slide away across the map)
     for (let i = 0; i < enemies.length; i++) {
       const a = enemies[i];
-      if (!a.alive || a.ai.mode === 'grabbed') continue;
+      // (D186: a chaser's vehicle — its knocks and its room are systems/Chase.js's: the bodies' push fought its station)
+      if (!a.alive || a.ai.mode === 'grabbed' || a.drive) continue;
       for (let j = i + 1; j < enemies.length; j++) {
         const b = enemies[j];
-        if (!b.alive || b.ai.mode === 'grabbed') continue;
+        if (!b.alive || b.ai.mode === 'grabbed' || b.drive) continue;
         const dx = b.x - a.x, dy = b.y - a.y, R = a.radius + b.radius, d2 = dx * dx + dy * dy;
         if (d2 >= R * R || d2 < 1e-9) continue;
         const d = Math.sqrt(d2), k = (R - d) / d * 0.5;

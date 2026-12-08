@@ -45,9 +45,10 @@ const R0 = buildRoad(800, 5600, -PI / 2, [
   ['M', 'bridge'], ['S', 6400, 'bridge'],
   ['M', 'far'], ['A', 520, -90], ['S', 520], ['A', 520, 90],
   ['M', 'pier'], ['S', 1700, 'pier'],
+  ['M', 'jump'], ['S', 330, 'jump'], // (D186: off the pier's end onto the ferry's deck)
 ]);
 const PATH = R0.pts, MK = R0.marks;
-const S_SERP = MK.serp, S_SHORE = MK.shore, S_BRIDGE = MK.bridge, S_FAR = MK.far, S_PIER = MK.pier, S_END = MK.end;
+const S_SERP = MK.serp, S_SHORE = MK.shore, S_BRIDGE = MK.bridge, S_FAR = MK.far, S_PIER = MK.pier, S_JUMP = MK.jump, S_END = MK.end;
 const ST = Object.fromEntries(R0.straights.filter((q) => q.name).map((q) => [q.name, q])); // (the named straights)
 
 /** A point of the road at distance s, offset across it (+ — to the left of the way), its heading. */
@@ -76,7 +77,7 @@ function rectRoadDist(r) {
 }
 
 // the water: the Bosphorus south of the waterfront and all round the bridge (the land: zones)
-const SH = ST.shore, BR = ST.bridge, PR = ST.pier;
+const SH = ST.shore, BR = ST.bridge, PR = ST.pier, JP = ST.jump;
 const SHORE_Y = SH.y0;                       // the waterfront road's line (east–west)
 const COAST_Y = SHORE_Y + HALF + WALK + 150; // the quay's edge (the promenade between)
 const BX0 = BR.x0, BX1 = BR.x1, BY = BR.y0;
@@ -92,7 +93,7 @@ const zones = [
   { id: 'shore', rect: [HILL_X0, SHORE_Y - HALF - WALK, BX0, COAST_Y], floor: 'ch_walk', light: 'dark', wallLights: false },
   { id: 'bridge', rect: [BX0, BY - HALF - 40, BX1, BY + HALF + 40], floor: 'ch_bridge', light: 'dark', wallLights: false },
   { id: 'far', rect: [BX1, Math.min(PR.y0, BY) - 900, FAR_X1, BY + HALF + 300], floor: 'ch_walk', light: 'dark', wallLights: false },
-  { id: 'pier', rect: [FAR_X1, PR.y0 - HALF - 60, PR.x1 + 40, PR.y0 + HALF + 60], floor: 'ch_deck', light: 'dark', wallLights: false },
+  { id: 'pier', rect: [FAR_X1, PR.y0 - HALF - 60, PR.x1 + 10, PR.y0 + HALF + 60], floor: 'ch_deck', light: 'dark', wallLights: false },
 ];
 const openings = [
   { x: HILL_X0, y: (minY + SHORE_Y) / 2, zones: ['city_w', 'hill'] }, { x: (HILL_X0 + BX0) / 2, y: SHORE_Y - HALF - WALK, zones: ['hill', 'shore'] },
@@ -169,7 +170,7 @@ blocks.push({ rect: [HILL_X0, COAST_Y - 10, BX0, COAST_Y], h: 10, wall: 'ch_quay
 // the ferry (leaving, its open car deck at the stern towards the pier): the hull and its stepped bow, the deckhouse,
 // the bridge storey, the funnel
 {
-  const fx = PR.x1 + 60, fy = PR.y0;
+  const fx = PR.x1 + 150, fy = PR.y0; // (D186: the car lands on its deck — the jump's end)
   blocks.push(
     { rect: [fx, fy - 270, fx + 1110, fy + 270], h: 34, wall: 'ch_ferry', roof: 'flat', top: 'ch_deck', lip: true },
     { rect: [fx + 1110, fy - 220, fx + 1190, fy + 220], h: 34, wall: 'ch_ferry', roof: 'flat', top: 'ch_deck', lip: true },
@@ -258,6 +259,18 @@ for (let s = S_BRIDGE + 400, k = 0; s < S_FAR - 300; s += 230, k++) {
   if (k % 3 === 0) car(s + 140, 128, -60, k + 1);
 }
 traffic.sort((a, b) => a.s - b.s);
+// D186: the bazaar's things in the lanes — crates, barrels, the fruit stalls' boxes (knocked flying: systems/Chase.js)
+const debris = [];
+for (const name of ['avenue', 'upper']) {
+  const q = ST[name];
+  for (let s = q.s0 + 240, k = 0; s < q.s1 - 120; s += 150, k++) {
+    const side = k % 2 ? 1 : -1, d = side * (k % 3 === 0 ? 40 : 108), kind = ['crate', 'barrel', 'fruit', 'crate', 'barrel'][k % 5];
+    if (traffic.some((t) => Math.abs(t.s - s) < 110 && Math.abs(t.d - d) < 60)) continue;
+    debris.push({ s, d, kind, rot: (k * 0.7) % 1.5 });
+    if (k % 2 === 0) debris.push({ s: s + 26, d: d + side * 26, kind: kind === 'fruit' ? 'fruit' : 'crate', rot: 0.3 });
+  }
+}
+debris.sort((a, b) => a.s - b.s);
 LANES.push([S_FAR - 200, -60]);
 
 // ------------------------------------------------------------------------------------------------ the level ---------
@@ -291,6 +304,9 @@ export const CHASE = {
     lanes: LANES,
     bridge: [S_BRIDGE, S_FAR], // (the road's ribbon: its deck there; the water's edges round it)
     noWalk: [[S_BRIDGE - 20, S_FAR + 20], [S_PIER - 40, S_END + 40]], // (no pavements on the bridge, on the pier)
+    noRoad: [[S_JUMP + 4, S_END + 40]], // (the jump: over the water onto the ferry)
+    jump: [S_JUMP, S_END, 34, 70],     // D186: the jump — from s, to s, the ferry's deck's height, the arc's height
+    debris,
     span: { x0: BX0, x1: BX1, y: BY, towers: [BX0 + 1700, BX1 - 1700], side: HALF + 46, top: 340 }, // the bridge's cables (render3d/ChaseRoad.js)
     car: 'istanbul_l07/sedan_silver_on', suv: 'europe_l05/suv_green_lights_on',
     traffic,
@@ -325,6 +341,6 @@ export const CHASE = {
     { id: 'ferry', type: 'drive', from: S_FAR, until: S_END, timer: 30, timerFail: 'ferryMissed', textKey: 'obj.ch.ferry', done: 'ferryDone', startDialogue: 'ch.ferry' },
     { id: 'exit', textKey: 'obj.ch.jump', target: 'exit', startDialogue: 'ch.jump' },
   ],
-  exit: { rect: [PR.x1 - 300, PR.y0 - HALF, PR.x1 + 60, PR.y0 + HALF], x: PR.x1 - 120, y: PR.y0 },
+  exit: { rect: [JP.x1 - 70, JP.y0 - HALF, JP.x1 + 40, JP.y0 + HALF], x: JP.x1 - 20, y: JP.y0 }, // (D186: on the ferry — after the jump)
 };
 export const CHASE_LENGTH = S_END;

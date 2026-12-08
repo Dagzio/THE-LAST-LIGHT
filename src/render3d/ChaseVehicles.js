@@ -12,6 +12,7 @@
 import * as THREE from '../../lib/three.module.js';
 import { VIEW_ATLASES, propViewTexture } from './propViews.js';
 import { OFFICE_BUILDS } from './officeBuilds.js';
+import { sceneTexture } from './OfficeScene.js';
 
 const SKIDS = 700, SMOKE = 140, GLOW = 160, CONES = 40, SPARKS = 120;
 const P = new THREE.Vector3(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), C = new THREE.Color();
@@ -115,6 +116,8 @@ export class ChaseVehicles {
       if (this._unsub) this._unsub();
       this._run = run;
       this._unsub = run.events.on('chaseKnock', (x, y, k) => { if (this.knocks.length < 16) this.knocks.push({ x, y, k }); });
+      const u2 = run.events.on('chaseDebris', (x, y, kind) => this._chips(x, y, kind)), u1 = this._unsub; // D186: the debris knocked
+      this._unsub = () => { u1(); u2(); };
     }
     const dt = this.lastTime < 0 ? 0 : Math.min(0.1, Math.max(0, time - this.lastTime));
     this.lastTime = time;
@@ -123,7 +126,7 @@ export class ChaseVehicles {
     const hd = lerpA(ch.prevHeading ?? ch.heading, ch.heading, alpha);
     if (this.car) {
       const j = ch.jolt > 0 ? Math.sin(time * 70) * 3 * Math.min(1, ch.jolt / 0.35) : 0;
-      this.carYaw.position.set(hero.x + Math.sin(hd) * j, 0, hero.y - Math.cos(hd) * j);
+      this.carYaw.position.set(hero.x + Math.sin(hd) * j, ch.air || 0, hero.y - Math.cos(hd) * j); // (D186: the jump onto the ferry)
       this.carYaw.rotation.y = -hd;
       const kk = Math.min(1, dt * 7);
       this.roll += (Math.max(-0.11, Math.min(0.11, ch.latAcc * 0.00008)) - this.roll) * kk;
@@ -132,6 +135,9 @@ export class ChaseVehicles {
       this.carYaw.visible = run.player.alive || true;
       this._lights(hero.x, hero.y, hd, this.car.userData.size, 1, ch.braking ? 1 : 0.35, true);
     }
+    // ---- D186: the ram's lunge — flames from the exhaust; the debris in the lanes
+    if (ch.boosting && dt > 0) for (let i = 0; i < 3; i++) { const c = Math.cos(hd), s = Math.sin(hd), sd = i % 2 ? 1 : -1; this.fire.emit({ x: hero.x - c * 74 - s * sd * 14, y: 9 + (ch.air || 0), z: hero.y - s * 74 + c * sd * 14, vx: -c * 160, vy: 10, vz: -s * 160, s0: 16, s1: 5, life: 0.22, r: 1, gr: 0.62, b: 0.25, a: 0.9 }); }
+    this._debris(ch);
     // ---- the traffic
     const seen = this._seenT || (this._seenT = new Set());
     seen.clear();
@@ -192,6 +198,44 @@ export class ChaseVehicles {
     this._damage(ch, run, hero, hd, dt, time);
     this.smoke.update(dt, faceCam); this.fire.update(dt, faceCam); this.glows.end();
     this.cones.count = this.coneN; this.cones.instanceMatrix.needsUpdate = true;
+  }
+
+  /** D186: the debris in the lanes — a crate (planks), a barrel, a fruit stall's box (its oranges on it): tumbling when hit. */
+  _debris(ch) {
+    if (!this.debrisMat) {
+      this.debrisMat = { crate: new THREE.MeshLambertMaterial({ map: sceneTexture('istanbul/wood_planks_dark.webp', 4), color: 0xd9b38a }), barrel: new THREE.MeshLambertMaterial({ color: 0x8a3524 }), fruit: new THREE.MeshLambertMaterial({ color: 0xff8a1e }) };
+      this.debrisGeo = { crate: new THREE.BoxGeometry(26, 22, 26).translate(0, 11, 0), barrel: new THREE.CylinderGeometry(10, 10, 28, 12).translate(0, 14, 0), fruit: new THREE.SphereGeometry(13, 8, 6).scale(1, 0.55, 1).translate(0, 22, 0) };
+      this.debrisViews = new Map();
+    }
+    const seen = this._seenD || (this._seenD = new Set());
+    seen.clear();
+    for (const o of ch.debris) {
+      seen.add(o);
+      let v = this.debrisViews.get(o);
+      if (!v) {
+        v = new THREE.Group();
+        if (o.kind === 'barrel') v.add(new THREE.Mesh(this.debrisGeo.barrel, this.debrisMat.barrel));
+        else { v.add(new THREE.Mesh(this.debrisGeo.crate, this.debrisMat.crate)); if (o.kind === 'fruit') v.add(new THREE.Mesh(this.debrisGeo.fruit, this.debrisMat.fruit)); }
+        for (const m of v.children) m.castShadow = true;
+        v.rotation.order = 'YXZ';
+        this.debrisViews.set(o, v); this.group.add(v);
+      }
+      v.position.set(o.x, o.z, o.y);
+      v.rotation.y = -o.rot; v.rotation.x = o.tilt;
+      if (o.hit && o.kind === 'fruit' && v.children[1]) v.children[1].visible = false; // (its fruit flew off)
+    }
+    for (const [o, v] of this.debrisViews) if (!seen.has(o)) { this.group.remove(v); this.debrisViews.delete(o); }
+  }
+
+  /** D186: a knocked crate's splinters / a fruit stall's oranges flying, bouncing. */
+  _chips(x, y, kind) {
+    const n = kind === 'fruit' ? 14 : 9;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = 80 + Math.random() * 220;
+      const fruit = kind === 'fruit' && i % 3 !== 2;
+      this.smoke.emit({ x, y: 14, z: y, vx: Math.cos(a) * v, vy: 120 + Math.random() * 180, vz: Math.sin(a) * v, grav: 700, s0: fruit ? 7 : 5, s1: fruit ? 7 : 4, life: 0.9 + Math.random() * 0.5,
+        r: fruit ? 1 : 0.42, gr: fruit ? 0.52 : 0.28, b: fruit ? 0.08 : 0.16, a: 1 });
+    }
   }
 
   /** A car's lights: two head glows (+ the light on the road ahead), two tail glows (k — their brightness). */
@@ -296,6 +340,7 @@ export class ChaseVehicles {
     for (const m of this.mats.values()) m.dispose();
     for (const o of [this.skids, this.cones]) { o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
     for (const p of [this.smoke, this.fire, this.glows]) p.dispose();
+    if (this.debrisGeo) { for (const g of Object.values(this.debrisGeo)) g.dispose(); for (const m of Object.values(this.debrisMat)) m.dispose(); }
   }
 }
 

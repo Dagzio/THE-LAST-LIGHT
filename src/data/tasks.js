@@ -126,6 +126,10 @@ export const TASKS = {
       ram: 0.11,         // a chaser rammed: its hp per unit/s of the closing speed
       lyraSteer: 3.2,    // 1/s: Lyra's pull back to her lane plan
     },
-    traffic: { ahead: 1500, behind: 900, kick: 0.9 }, // units: the traffic comes in this far ahead, goes this far behind; a knocked car's share of the push
+    // units: the traffic comes in this far ahead, goes this far behind; a knocked car's share of the push
+    traffic: { ahead: 1500, behind: 900, kick: 0.9 },
+    // D186: the ram (DASH — Space / the button, Smash Cops' lunge): the speed ×mult (units/s² to it) for `time` s, the ram's
+    // hurt ×ram; again in `every` s (its cooldown fills the button's ring)
+    boost: { mult: 1.65, accel: 900, time: 0.65, every: 2.8, ram: 1.9 },
   },
 };

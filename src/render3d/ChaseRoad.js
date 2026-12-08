@@ -27,11 +27,12 @@ export class ChaseRoad {
     }
     this.frame = { P, cum, nx, ny };
     const [b0, b1] = C.bridge || [Infinity, -Infinity];
-    const inBridge = (i) => cum[i] >= b0 && cum[i] <= b1;
+    const noRoad = (i) => (C.noRoad || []).some(([s0, s1]) => cum[i] >= s0 && cum[i] <= s1);
+    const inBridge = (i) => cum[i] >= b0 && cum[i] <= b1 && !noRoad(i);
     const noWalk = (i) => (C.noWalk || []).some(([s0, s1]) => cum[i] >= s0 && cum[i] <= s1);
     // the road: the city's stretches, the bridge's (their own pictures)
     const city = this._mat(sceneTexture('istanbul/road_city.webp', aniso)), deck = this._mat(sceneTexture('istanbul/road_bridge.webp', aniso));
-    this._add(this._strip((i) => !inBridge(i), HALF, -HALF, ROAD_Y, ROAD_Y, 0, 1, ALONG), city);
+    this._add(this._strip((i) => !inBridge(i) && !noRoad(i), HALF, -HALF, ROAD_Y, ROAD_Y, 0, 1, ALONG), city);
     this._add(this._strip(inBridge, HALF, -HALF, ROAD_Y, ROAD_Y, 0, 1, ALONG), deck);
     // the pavements (their top: the grey paving, a picture a 72 units; the kerb's face to the road: the kerb stone)
     const pave = this._mat(sceneTexture('istanbul/paving_grey.webp', aniso), true), kerb = this._mat(sceneTexture('istanbul/kerb_stone_grey.webp', aniso), true);
