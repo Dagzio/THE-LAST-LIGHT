@@ -7,7 +7,8 @@
 // way: it slides), its turning — with a real sedan's numbers (TASKS.chase.drive). The pedals are Lyra's: the engine
 // through its five gears on the rear wheels, flat out on the straights, off the gas and braked before a bend. The
 // wheel is the player's (A / D — the car's own left and right; the phone's steering wheel), with the brake (S), the
-// hand brake (Shift) and the gas kept down (W). Each axle's tyres hold what its share of the weight lets them — the
+// hand brake (Space; D194, user: "the nitro on Shift, the brake on Space" — it was Shift), the nitro (Shift — the
+// lunge, Space before) and the gas kept down (W). Each axle's tyres hold what its share of the weight lets them — the
 // weight moves under the brakes and on the gas — along and sideways together: beyond it they slide (the nose pushes
 // wide braking, the tail steps out on the gas in a low gear, under the hand brake; the marks and the smoke — the
 // renderer). The road (level.chase.path — its middle line) is where it drives: its kerbs knock it back (by the corner
@@ -107,15 +108,20 @@ export class Chase {
 
   /**
    * The input as the car has it: no walking, no roll, no cover, no takedown, no sneaking (aiming, firing, reloading, the
-   * guns and the grenades as ever). The move (the keys, the stick), the hand brake (the run key) and the lunge (the
-   * roll's) are read here — they drive the car. One wrapper per input (no allocation a step).
+   * guns and the grenades as ever). The move (the keys, the stick), the hand brake and the nitro are read here — they
+   * drive the car. D194 (user: "the nitro on Shift, the brake on Space" — the racing games' keys): Shift (the run key)
+   * — the nitro (the lunge; held, it goes again each time its ring is full); Space (the roll's key) — the hand brake.
+   * The buttons keep theirs (the phone's, the HUD's): DASH — the nitro, the pedal — the brake. One wrapper per input
+   * (no allocation a step).
    */
   input(input) {
     input.getMove(this.stick);
     this.analog = !!(input.analogActive && input.analogActive());
-    this.handKey = !!(input.isDown && input.isDown('run'));
+    const keys = input.keyboardDown, keyTap = !!(input.keyQueue && input.keyQueue.has('dash')); // (Space: a key — not the DASH button)
+    this.handKey = !!(keys && keys.has('dash'));
     this.brakeKey = !!(input.isDown && input.isDown('brake')); // (the phone's brake pedal)
-    if (input.consumePressed('dash')) this.boostAsk = true; // D186: the ram's lunge (the hero's roll is off in the car)
+    const pressed = input.consumePressed('dash'); // (always taken: the hero's roll is off in the car)
+    if ((pressed && !keyTap) || (input.isDown && input.isDown('run'))) this.boostAsk = true; // D186: the ram's lunge — D194: the nitro
     if (!Number.isFinite(this.stick.x) || !Number.isFinite(this.stick.y)) { this.stick.x = 0; this.stick.y = 0; }
     if (this._in && this._inOf === input) return this._in;
     const I = Object.create(input), B = OFF;
@@ -281,10 +287,10 @@ export class Chase {
    * The pedals and the wheel. D190 (user: "it drives on by itself — the pick-up, the gear changes, the slowing of a
    * real car"): the pedals are Lyra's (`_autoSpeed`: the gas to the speed she wants, the brakes when over it) — the
    * player's keys over them: up — the gas kept down (through a bend too), down — the brakes (standing: reverse), the
-   * run key — the hand brake. The wheel is his: left / right (the keys: turned at its own rate; the phone's wheel: as
+   * Space — the hand brake, Shift — the nitro. The wheel is his: left / right (the keys: turned at its own rate; the phone's wheel: as
    * it is turned), the car's own left and right. Let go, it follows the front's own way (the caster: a slide
    * straightens). Its nose against a kerb / a car with the gas doing nothing — it backs off a moment by itself, its
-   * nose swung back along the road. The lunge — when its ring is full.
+   * nose swung back along the road. The nitro (the lunge) — when its ring is full.
    */
   _controls(live, dt, time) {
     const C = TASKS.chase, D = C.drive, B = C.boost, p = this.run.player, c = this.ctl, m = this.stick;

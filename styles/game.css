@@ -173,6 +173,10 @@ body.paused .touch-controls { opacity: 0.35; }
 /* D190: the car's gear (a chip) and speed — over the weapon block on the PC, beside the wheel on a phone */
 .hud-car { display: none; align-items: baseline; gap: 6px; justify-content: flex-end; font-family: var(--font-display); font-weight: 800; font-stretch: condensed; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); white-space: nowrap; }
 .in-car .hud-car { display: flex; }
+/* D194 (user: the nitro on Shift): the DASH button's key in the car */
+.act-key-car { display: none; }
+.in-car .act-dash .act-key { display: none; }
+.in-car .act-dash .act-key-car { display: block; }
 .hud-gear { min-width: 1.5em; padding: 1px 5px; border-radius: 3px; text-align: center; font-size: calc(15px * var(--fs)); line-height: 1.25; color: #1b1e22; background: #f2d27a; text-shadow: none; align-self: center; }
 .hud-kmh { font-size: calc(26px * var(--fs)); line-height: 1; min-width: 2.1ch; text-align: right; font-variant-numeric: tabular-nums; }
 .hud-car i { font-style: normal; font-size: calc(11px * var(--fs)); letter-spacing: 0.12em; color: var(--c-muted); }

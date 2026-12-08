@@ -119,7 +119,7 @@ export const TASKS = {
     // (the grip's circle): the gas in a low gear leaves the tail little sideways grip (it steps out), full brakes
     // leave the nose little (it pushes wide). The driver's foot is Lyra's (`auto…`): flat out on the straight, off
     // the gas and on the brakes before a bend by its radius; the player has the wheel (A / D; the phone's wheel),
-    // the brake (S — standing: reverse), the hand brake (Shift) and the gas kept down through a bend (W).
+    // the brake (S — standing: reverse), the hand brake (Space; D194: was Shift) and the gas kept down through a bend (W).
     drive: {
       // ---- the body
       len: 140, wide: 58, // units (4.7 × 1.9 m)
@@ -186,7 +186,8 @@ export const TASKS = {
     },
     // units: the traffic comes in this far ahead, goes this far behind
     traffic: { ahead: 1500, behind: 900 },
-    // D186: the ram (DASH — Space / the button, Smash Cops' lunge): a burst (units/s² up to the top speed ×mult) for
+    // D186: the ram (Smash Cops' lunge) — D194 (user): the nitro, on Shift (held: again each time it is ready) / the
+    // DASH button: a burst (units/s² up to the top speed ×mult) for
     // `time` s, the ram's hurt ×ram; again in `every` s (its cooldown fills the button's ring)
     boost: { mult: 1.3, accel: 420, time: 0.65, every: 2.8, ram: 1.9 },
   },

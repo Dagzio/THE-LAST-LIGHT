@@ -20,6 +20,7 @@ export class InputManager {
     this.sourceDown = new Map();        // sourceId → Set(actions) (touch buttons etc.)
     this.sourceAxes = new Map();        // sourceId → {x, y} analog axes (virtual stick)
     this.pressedQueue = new Set();      // edge-triggered presses not yet consumed by a fixed update
+    this.keyQueue = new Set();          // D194: …those of them that came from a key (the chase: Space is not the DASH button)
     this.pointer = { clientX: 0, clientY: 0, inside: false, world: { x: 0, y: 0 } };
     this.pointerMapper = null;          // (clientX, clientY, out) → world point; set by the 3D renderer in a map
     this.aim = { active: false, clientX: 0, clientY: 0 }; // screen point the keeper looks/shoots at
@@ -70,7 +71,7 @@ export class InputManager {
     if (!action) return;
     if (PREVENT_DEFAULT.has(e.code)) e.preventDefault();
     if (down) {
-      if (!e.repeat && !this.keyboardDown.has(action)) this.pressedQueue.add(action);
+      if (!e.repeat && !this.keyboardDown.has(action)) { this.pressedQueue.add(action); this.keyQueue.add(action); }
       this.keyboardDown.add(action);
     } else {
       this.keyboardDown.delete(action);
@@ -139,6 +140,7 @@ export class InputManager {
   consumePressed(action) {
     if (!this.pressedQueue.has(action)) return false;
     this.pressedQueue.delete(action);
+    this.keyQueue.delete(action);
     return true;
   }
 
@@ -179,5 +181,6 @@ export class InputManager {
     for (const set of this.sourceDown.values()) set.clear();
     for (const v of this.sourceAxes.values()) { v.x = 0; v.y = 0; }
     this.pressedQueue.clear();
+    this.keyQueue.clear();
   }
 }
