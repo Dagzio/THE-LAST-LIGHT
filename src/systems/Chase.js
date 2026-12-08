@@ -91,6 +91,7 @@ export class Chase {
     this.debris = [];          // D186: the crates, barrels, the fruit stalls' boxes in the lanes (knocked flying)
     this.debrisNext = 0;
     this.boostAsk = false; this.boostUntil = -Infinity; this.boosting = false; // D186: the ram's lunge
+    this.nitro = TASKS.chase.boost.tank; this.nitroHeld = false; this.nitroIdle = TASKS.chase.boost.wait; this.nitroRoll = false; // D195: its tank (s of it left), its key held, s since it went out (to `wait`), rolling down from its speed
     this.inAir = false; this.landed = false; this.flight = 0; // D186: the jump onto the ferry
     this.air = 0;              // …its height (presentation)
     this.trafficNext = 0;      // the next of level.chase.traffic (sorted by s) to come in
@@ -110,9 +111,9 @@ export class Chase {
    * The input as the car has it: no walking, no roll, no cover, no takedown, no sneaking (aiming, firing, reloading, the
    * guns and the grenades as ever). The move (the keys, the stick), the hand brake and the nitro are read here — they
    * drive the car. D194 (user: "the nitro on Shift, the brake on Space" — the racing games' keys): Shift (the run key)
-   * — the nitro (the lunge; held, it goes again each time its ring is full); Space (the roll's key) — the hand brake.
-   * The buttons keep theirs (the phone's, the HUD's): DASH — the nitro, the pedal — the brake. One wrapper per input
-   * (no allocation a step).
+   * — the nitro (D195: burnt from its tank while held); Space (the roll's key) — the hand brake.
+   * The buttons keep theirs (the phone's, the HUD's): DASH — the nitro (held as Shift is), the pedal — the brake. One
+   * wrapper per input (no allocation a step).
    */
   input(input) {
     input.getMove(this.stick);
@@ -121,7 +122,10 @@ export class Chase {
     this.handKey = !!(keys && keys.has('dash'));
     this.brakeKey = !!(input.isDown && input.isDown('brake')); // (the phone's brake pedal)
     const pressed = input.consumePressed('dash'); // (always taken: the hero's roll is off in the car)
-    if ((pressed && !keyTap) || (input.isDown && input.isDown('run'))) this.boostAsk = true; // D186: the ram's lunge — D194: the nitro
+    // D186: the ram's lunge — D194: the nitro. D195: held (Shift / the DASH button — not Space) it burns on; a press
+    // between two steps is not lost (`boostAsk`)
+    this.nitroHeld = !!(input.isDown && input.isDown('run')) || !!(input.buttonDown && input.buttonDown('dash'));
+    if ((pressed && !keyTap) || this.nitroHeld) this.boostAsk = true;
     if (!Number.isFinite(this.stick.x) || !Number.isFinite(this.stick.y)) { this.stick.x = 0; this.stick.y = 0; }
     if (this._in && this._inOf === input) return this._in;
     const I = Object.create(input), B = OFF;
@@ -290,10 +294,10 @@ export class Chase {
    * Space — the hand brake, Shift — the nitro. The wheel is his: left / right (the keys: turned at its own rate; the phone's wheel: as
    * it is turned), the car's own left and right. Let go, it follows the front's own way (the caster: a slide
    * straightens). Its nose against a kerb / a car with the gas doing nothing — it backs off a moment by itself, its
-   * nose swung back along the road. The nitro (the lunge) — when its ring is full.
+   * nose swung back along the road. The nitro — from its tank, while held (D195).
    */
   _controls(live, dt, time) {
-    const C = TASKS.chase, D = C.drive, B = C.boost, p = this.run.player, c = this.ctl, m = this.stick;
+    const C = TASKS.chase, D = C.drive, B = C.boost, c = this.ctl, m = this.stick;
     const u = this.speed, top = D.gears[D.gears.length - 1][0] * (this.stage === 3 ? C.slowMult : 1);
     const gasKey = live && m.y < -0.3, brakeKey = live && (m.y > 0.3 || this.brakeKey);
     c.gas = 0; c.brake = 0; c.rev = 0; c.hand = live && this.handKey;
@@ -308,8 +312,15 @@ export class Chase {
       if (time < this.unstickUntil) { c.rev = 1; turn = -Math.sign(off || 1); held = true; rate = D.wheelRate; } // (backing off: its nose round to the road's way)
       else if (brakeKey) { if (u > 25) c.brake = 1; else c.rev = 1; }
       else if (!c.hand) {
-        c.gas = clamp((want - u) / 30, 0, 1);
-        if (u > want + 14) c.brake = clamp((u - want - 14) / 70, 0, 0.7);
+        // D195: on the nitro the gas is down — the car's own driver does not brake against it (the 3 s burn sat at
+        // the top speed +7 %: her brakes and the engine's held it back)
+        if (this.boosting) c.gas = 1;
+        // …and after it she lets the car roll down to the top speed by itself (no brakes on a straight; before a bend — as ever)
+        else {
+          c.gas = clamp((want - u) / 30, 0, 1);
+          if (u <= want + 14) this.nitroRoll = false;
+          else if (!(this.nitroRoll && want >= top)) c.brake = clamp((u - want - 14) / 70, 0, 0.7);
+        }
         // (…and on again after it: the wheel no one holds brings its nose to the road's way)
         if (!held && time < this.unstickUntil + 1.6 && Math.abs(off) > 0.25) { turn = Math.sign(off); held = true; rate = D.wheelRate; }
       }
@@ -321,12 +332,23 @@ export class Chase {
     if (this.blocked > 0.8 && !(time < this.unstickUntil)) { this.unstickUntil = time + 1.1; this.blocked = 0; }
     if (!held && u > 60) turn = clamp(Math.atan2(this.side + D.wheelbase * (1 - D.frontShare) * this.yawRate, u) / this._lock(u), -1, 1) * D.caster;
     this.steer += clamp(turn - this.steer, -rate * dt, rate * dt);
-    if (this.boostAsk) {
-      this.boostAsk = false;
-      if (live && time >= p.dodgeReadyAt && u > 60) { this.boostUntil = time + B.time; p.dodgeCooldown = B.every; p.dodgeReadyAt = time + B.every; this.run.events.emit('chaseBoost'); }
+    // D195 the nitro's tank: lit by a press / the key held (from `min` s in it, the car going), it burns while held (a
+    // press: `tap` s at least) till the tank is dry; out, it fills again after `wait` s
+    const ask = this.boostAsk, can = live && u > 60;
+    this.boostAsk = false;
+    if (this.boosting) {
+      if (!can || !(this.nitro > 0) || (!this.nitroHeld && time >= this.boostUntil)) { this.boosting = false; this.nitroIdle = 0; this.nitroRoll = true; }
+    } else if (can && ask && this.nitro >= B.min) { this.boosting = true; this.boostUntil = time + B.tap; this.run.events.emit('chaseBoost'); }
+    if (this.boosting) this.nitro = Math.max(0, this.nitro - dt);
+    else {
+      if (this.nitroIdle < B.wait) this.nitroIdle += dt;
+      else if (this.nitro < B.tank) this.nitro = Math.min(B.tank, this.nitro + B.tank / B.refill * dt);
     }
-    this.boosting = live && time < this.boostUntil;
   }
+
+  /** D195: the tank (0…1) — the DASH button's ring; `nitroReady` — it can be lit now (or burns). */
+  get nitroLevel() { return clamp(this.nitro / TASKS.chase.boost.tank, 0, 1); }
+  get nitroReady() { return this.boosting || this.nitro >= TASKS.chase.boost.min; }
 
   /**
    * The gear box: reverse while backing; else up at the revs' top (the gas on), down when the speed falls well into

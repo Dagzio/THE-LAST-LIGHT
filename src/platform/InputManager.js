@@ -128,7 +128,11 @@ export class InputManager {
 
   // ---- read API for gameplay ----
   isDown(action) {
-    if (this.keyboardDown.has(action)) return true;
+    return this.keyboardDown.has(action) || this.buttonDown(action);
+  }
+
+  /** D195: held by a button (the touch's, the HUD's, the mouse's) — not by a key (the chase: the DASH button held is the nitro, Space is not). */
+  buttonDown(action) {
     for (const set of this.sourceDown.values()) if (set.has(action)) return true;
     return false;
   }

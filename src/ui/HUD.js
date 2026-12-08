@@ -614,9 +614,12 @@ export class HUD {
       }
     }
     // dash cooldown ring
-    const cdLeft = p.dodgeReadyAt - time;
-    const cooling = p.alive && cdLeft > 0 && p.dodgeCooldown > 0;
-    const dashPct = cooling ? Math.round((1 - cdLeft / p.dodgeCooldown) * 100) : 100;
+    // D195: in the car the ring is the nitro's tank (shown while it is not full; the button dims only when it cannot be lit)
+    const cdLeft = p.dodgeReadyAt - time, nitro = run.chase ? Math.round(run.chase.nitroLevel * 100) : -1;
+    const cooling = nitro >= 0 ? p.alive && nitro < 100 : p.alive && cdLeft > 0 && p.dodgeCooldown > 0;
+    const dashPct = nitro >= 0 ? nitro : cooling ? Math.round((1 - cdLeft / p.dodgeCooldown) * 100) : 100;
+    const nitroOut = nitro >= 0 && !run.chase.nitroReady;
+    if (nitroOut !== c.nitroOut) { c.nitroOut = nitroOut; el.screen.classList.toggle('nitro-out', nitroOut); }
     if (dashPct !== c.dashPct) { c.dashPct = dashPct; el.screen.style.setProperty('--dash', String(dashPct)); }
     if (cooling !== c.dashCooling) {
       if (c.dashCooling && !cooling) { el.screen.classList.remove('dash-ready-pop'); void el.screen.offsetWidth; el.screen.classList.add('dash-ready-pop'); }

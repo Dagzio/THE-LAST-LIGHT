@@ -186,9 +186,11 @@ export const TASKS = {
     },
     // units: the traffic comes in this far ahead, goes this far behind
     traffic: { ahead: 1500, behind: 900 },
-    // D186: the ram (Smash Cops' lunge) — D194 (user): the nitro, on Shift (held: again each time it is ready) / the
-    // DASH button: a burst (units/s² up to the top speed ×mult) for
-    // `time` s, the ram's hurt ×ram; again in `every` s (its cooldown fills the button's ring)
-    boost: { mult: 1.3, accel: 420, time: 0.65, every: 2.8, ram: 1.9 },
+    // D186: the ram (Smash Cops' lunge) — D194 (user): the nitro, on Shift / the DASH button. D195 (user: "longer, with
+    // a reserve spent while held"): a tank — `tank` s of it when full, burnt while held (its push: units/s² up to the
+    // top speed ×mult; the ram's hurt ×ram); a press burns `tap` s at least; let go, it fills again after `wait` s —
+    // from dry to full in `refill` s (as much of the time on as before: 3 / (3 + 9) against 0.65 / 2.8); dry, it
+    // lights again from `min` s in the tank. The button's ring is the tank.
+    boost: { mult: 1.3, accel: 420, tank: 3, refill: 9, wait: 0.7, min: 0.75, tap: 0.45, ram: 1.9 },
   },
 };

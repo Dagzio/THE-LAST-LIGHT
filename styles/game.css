@@ -1590,6 +1590,10 @@ body.paused .act-grenade.armed, body.paused .grenade-neon.armed { animation-play
 #screen-game.dash-cooling .act-dash { filter: brightness(0.6) saturate(0.6); }
 #screen-game.dash-cooling .act-dash .dash-ring { opacity: 1; }
 #screen-game.dash-ready-pop .act-dash { animation: dashReady 0.3s ease-out; }
+/* D195: in the car the ring is the nitro's tank — the button stays lit while there is some to burn, dims when dry */
+#screen-game.in-car.dash-cooling:not(.nitro-out) .act-dash,
+#screen-game.in-car.dash-cooling:not(.nitro-out) .dash-neon { filter: none; }
+#screen-game.in-car.dash-cooling:not(.nitro-out) .dash-neon .ico { opacity: 1; }
 
 /* ===================== D61: grenade wheel — black cells fanned out from the held grenade button ===================== */
 .gwheel { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 30; display: none; pointer-events: none; }
