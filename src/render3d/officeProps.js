@@ -469,6 +469,6 @@ export const PROP_BUILDERS = BUILD;
 export function buildProp(b, p) {
   const fn = BUILD[p.type];
   if (!fn) { console.warn('office prop without a model', p.type); return; }
-  b.place(p.x, p.y, p.rot | 0, 0, p.elev || 0); // D83: elev — standing on something (a lamp on a desk)
+  b.place(p.x, p.y, p.rot | 0, p.yaw || 0, p.elev || 0); // D83: elev — standing on something (a lamp on a desk); D189: yaw — turned off the quarter turns (a street light along a bending road)
   fn(b, p);
 }

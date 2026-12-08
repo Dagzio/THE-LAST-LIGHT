@@ -82,6 +82,8 @@ body.touch .hud-player { right: calc(var(--safe-r) + var(--neon) + var(--neon-sm
 .hud-ammo { grid-area: ammo; font-size: calc(34px * var(--fs)); line-height: 1; color: #fff; white-space: nowrap; }
 .hud-ammo b { color: #ffe2a8; }
 .hud-ammo-sep { margin: 0 2px; color: var(--c-muted); }
+/* D189 (user: the chase — the infinity sign for the rounds not counted) */
+#hudMag.inf { display: inline-block; font-size: 1.3em; line-height: 0.7; vertical-align: -0.08em; color: #ffe2a8; }
 .hud-weapon-name { grid-area: name; font-size: calc(15px * var(--fs)); letter-spacing: 0.08em; color: #c9cfe0; white-space: nowrap; }
 .hud-reload { grid-area: reload; display: none; align-items: center; gap: 8px; font-size: calc(14px * var(--fs)); letter-spacing: 0.1em; color: #ffd27a; white-space: nowrap; }
 .hud-weapon.reloading .hud-reload { display: flex; }
@@ -1718,6 +1720,8 @@ body[data-mode="mission"] .sneak-neon { display: flex; }
 body[data-mode="mission"] .hud-sneak { display: inline-flex; }
 body.touch .hud-sneak { display: none; }
 .hud-sneak.on { color: #c4f5bc; text-shadow: 0 0 8px rgba(159, 227, 160, 0.7); }
+/* D189: in the chase's car there is no sneaking — its button (the phone) and its tag (the PC) are not shown */
+.in-car #sneakBtn, .in-car .hud-sneak { display: none !important; }
 .hud-sneak kbd { padding: 2px 5px; border: 1px solid currentColor; border-radius: 3px; font: inherit; }
 /* D150: through a stairs door — its opacity follows the run's fade each frame (ui/HUD.js) */
 .stair-fade { position: absolute; inset: 0; z-index: 5; background: #000; opacity: 0; pointer-events: none; }

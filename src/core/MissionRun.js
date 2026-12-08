@@ -78,7 +78,7 @@ export class MissionRun {
     this.inventory.sort((a, b) => slotOf(a) - slotOf(b));
     this.weaponStates = {};
     for (const id of this.inventory) this.weaponStates[id] = new WeaponState(WEAPONS[id]);
-    this.weapon = this.weaponStates[this.inventory[0]];
+    this.weapon = this.weaponStates[(L.equip && this.weaponStates[L.equip] && L.equip) || this.inventory[0]]; // (D189: a level may put its other gun in his hands — the chase: the rifle)
     this.weaponStats = this.weapon.stats;
     this.bodyFade = level.bodyFade ?? BODY_FADE;
 
@@ -121,6 +121,9 @@ export class MissionRun {
     this.ai.unseen = () => !!this.transit || this.lastTime - this.arrivedAt < 0.6;
     this.interactTarget = null;  // the crate in reach (E / touch button)
     for (const [t, n] of Object.entries(L.grenades || {})) this.grenades.add(t, n);
+    // D189 (user: the chase — the gun in his hands never runs dry, the HUD's ∞; the grenades are counted): the guns'
+    // rounds beyond the magazine are not counted on such a level (the magazine still empties and reloads)
+    if (L.infiniteAmmo) for (const id of this.inventory) this.weaponStates[id].reserve = Infinity;
     // D85: the mode's director (stealth / survival rules); the mission has none
     this.mode = this.modeId === 'stealth' ? new StealthDirector(this) : this.modeId === 'survival' ? new SurvivalDirector(this)
       : this.modeId === 'tutorial' ? new TutorialDirector(this) // D88: the training ground's lessons

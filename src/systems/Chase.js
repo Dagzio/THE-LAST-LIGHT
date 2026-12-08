@@ -1,33 +1,45 @@
-// D177 (Istanbul, level 8 "The chase" — STORY_DESIGN_D133.md §6): Lyra drives, Kane shoots. The car runs the level's
-// road (level.chase.path — a polyline of the road's middle) at its sections' speeds; the hero rides it standing in the
-// sunroof: his walking is off (the car carries him), he aims, fires and throws as ever. The car's health is the hero's
-// (the HUD's bar, no healing on the move): below `smoke` it smokes, below `fire` it burns, below `slow` it loses speed;
-// at 0 — wrecked (the failure; the restart from the phase's start — its objective's restart point).
-// D186 (user: "the driving physics as in Smash Cops — on rails, but with physics; the stick drives it on the phone"):
-// the car keeps its road (the rails: it goes on along it), but the move stick / keys drive it across the road and work
-// its throttle — the stick in the road's frame: across it — steering (its sideways speed), along it — the gas / the
-// brake (Lyra's own lane plan and the road's speed when it is let go). The tyres hold a sideways pull up to their grip:
-// a corner taken too fast or a hard swerve — the car slides (its rear out, the nose into the corner: the drift; the
-// skid marks and the smoke — the renderer), the kerbs knock it back, the traffic (cars on the road — level.chase.traffic:
-// parked, going our way slower, oncoming, the bridge's jam) is knocked aside, and the chasers are rammed (a bike goes
-// down, an SUV is wrecked by enough of it). The knocks hurt the car by their closing speed.
+// D177 (Istanbul, level 8 "The chase" — STORY_DESIGN_D133.md §6): Lyra drives, Kane shoots. The car's health is the
+// hero's (the HUD's bar, no healing on the move): below `smoke` it smokes, below `fire` it burns, below `slow` it loses
+// speed; at 0 — wrecked (the failure; the restart from the phase's start — its objective's restart point).
+// D189 (user: "free driving, no auto-driving — a realistic car: its speed building up, its slides, a light drift"):
+// the car is a free body on the plane — its place, its nose's heading, its speed (any way: it slides), its turning.
+// The engine pulls along its nose (the less the faster it goes), the brakes and the rolling hold it back, the front
+// wheels are turned (the keys: W the gas, S the brake / reverse, A / D the wheel, Shift the hand brake; the phone's
+// stick: pushed where to go — the wheel and the gas follow it); each axle's tyres hold a sideways pull by their slip
+// angle up to their grip — beyond it they slide: the nose pushes wide in a corner taken too fast, the tail steps out
+// on the gas at the limit and under the hand brake (the drift; the marks and the smoke — the renderer). The road
+// (level.chase.path — its middle line) is where it drives: its kerbs knock it back (by the corner that hit: it
+// turns along them), the traffic (level.chase.traffic: parked, going our way, oncoming, the bridge's jam) and the
+// chasers are bodies it knocks by the closing speed (hit off their middle they spin; it turns too), a man on foot in
+// its way goes down. Its place along the road (`s`) and across it (`d`) are read off its place each step (the
+// phases, the chasers' stations, the traffic coming in). The pier's end is a ramp: the car flies onto the ferry.
 // The chasers are men in vehicles (Human + `vehicle`: 'bike' | 'suv'; HumanAISystem._drive): each keeps a station by
-// the car (`gap` along the road from it, `side` across it), fires from there; an SUV now and then swerves into the car —
-// a hit (TASKS.chase.ram), a jolt, a shove. Spawned by the road's `spawns` (at a distance s: behind the car, off the
-// screen). Pure simulation, game clock only; the renderer reads `slip`, `braking`, `latAcc`, `lonAcc`, `slipAngle`,
-// `hits` (the knocks of this step: sparks, the shake).
+// the car (`gap` along the road from it, `lane` across it), fires from there; an SUV now and then swerves into the
+// car — a hit (TASKS.chase.ram), a jolt, a shove. Spawned by the road's `spawns` (at a distance s: behind the car, off
+// the screen). Pure simulation, game clock only; the renderer reads `x`, `y`, `heading`, `wheel`, `slip`, `slipF`,
+// `slipR`, `braking`, `latAcc`, `lonAcc`, `air`, `hits` (the knocks of this step: sparks, the shake).
 import { TASKS } from '../data/tasks.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)); // a − b, the short way round
 /** A vehicle's body by its kind (units: length along its way, width). */
 const BODY = { suv: [150, 64], bike: [66, 24], sedan: [142, 56], hatch: [118, 52], van: [158, 62], compact: [112, 50], wagon: [140, 54] };
+/** …its weight against the car's (1): how a knock is shared. */
+const MASS = { suv: 1.5, bike: 0.22, sedan: 0.8, hatch: 0.7, van: 1.25, compact: 0.65, wagon: 0.85 };
 const STATION_STEPS = [0, 90, 180, 270, 360, -90, 450, -180, 540]; // D186: a taken station — tried further ahead / back by these (units)
 let trafficIds = 0;
+
+/** A tyre's hold by its slip (in peaks): up to its peak with the slip, sliding beyond it — a part of it. */
+function tyre(x, slideGrip) {
+  const ax = Math.abs(x);
+  if (ax <= 1) return x;
+  return Math.sign(x) * (1 - (1 - slideGrip) * Math.min(1, (ax - 1) / 2));
+}
 
 export class Chase {
   /** @param {import('../core/MissionRun.js').MissionRun} run */
   constructor(run) {
-    const C = run.level.chase;
+    const C = run.level.chase, D = TASKS.chase.drive;
     this.run = run;
     this.def = C;
     this.pts = C.path;
@@ -35,20 +47,35 @@ export class Chase {
     for (let i = 1; i < this.pts.length; i++) this.cum.push(this.cum[i - 1] + Math.hypot(this.pts[i][0] - this.pts[i - 1][0], this.pts[i][1] - this.pts[i - 1][1]));
     this.length = this.cum[this.cum.length - 1];
     this.half = C.half || 180;
-    this.s = 0;
-    this.speed = 0;
-    this.d = this.laneAt(0);   // the car across the road (+ — to the left of its way)
-    this.w = 0;                // its sideways speed (units/s, + — to the left)
-    this.slipAngle = 0;        // the body's angle off the road (+ — turned to the left)
-    this.slip = 0;             // 0…1: how hard the tyres slide now (the skids, the smoke)
+    this._pt = { x: 0, y: 0, a: 0, nx: 0, ny: 0 };
+    this._q2 = { x: 0, y: 0, a: 0, nx: 0, ny: 0 };
+    this._hitA = { nx: 0, ny: 0, pen: 0, cx: 0, cy: 0 };
+    this._bumpA = { dvx: 0, dvy: 0, push: 0, close: 0, own: 0 };
+    const q = this.at(0, this._pt);
+    this.s = 0;                // along the road (read off its place)
+    this.d = D.lane;           // across it (+ — to the left of its way)
+    this.x = q.x + q.nx * this.d; this.y = q.y + q.ny * this.d; // the car's middle
+    this.prevX = this.x; this.prevY = this.y;
+    this.heading = q.a; this.prevHeading = q.a; // its nose
+    this.vx = 0; this.vy = 0;  // its speed on the plane
+    this.yawRate = 0;          // its turning (rad/s; + — to the right)
+    this.steer = 0;            // the wheel: −1 full left … 1 full right
+    this.wheel = 0;            // the front wheels' angle (rad; the renderer)
+    this.speed = 0;            // along its nose (− backwards)
+    this.side = 0;             // across it (+ to its right: a slide)
+    this.us = 0;               // along the road
+    this.w = 0;                // across the road (+ left)
+    this.slip = 0;             // 0…1: how hard the tyres slide now (the marks, the smoke)
+    this.slipF = 0; this.slipR = 0; // each axle's slip (in peaks)
     this.sliding = false;
-    this.braking = false;
-    this.latAcc = 0; this.lonAcc = 0; // (the body's roll / pitch — the renderer)
-    this.heading = 0;
+    this.braking = false;      // the brake lights
+    this.latAcc = 0; this.lonAcc = 0; // (the body's roll / pitch — the renderer; latAcc + — pulled to its right)
     this.stick = { x: 0, y: 0 };
-    this.lyraLane = this.d;    // D186: Lyra's lane now (her plan, round the traffic ahead)
-    this.lyraSpeed = 1;        // …her speed (a part of the road's)
-    this.driven = false;       // the player has the wheel now (the stick held)
+    this.analog = false; this.handKey = false;
+    this.ctl = { gas: 0, brake: 0, rev: 0, hand: false };
+    this.reversing = false;
+    this.unstickUntil = -Infinity; this.blocked = 0;
+    this.driven = false;       // the player has the wheel now (a key / the stick held)
     this.spawned = new Set(); // the road's spawns done (their indices)
     this.rammedAt = -Infinity;
     this.jolt = 0;            // presentation: the last knock's shake (s left)
@@ -56,14 +83,17 @@ export class Chase {
     this.traffic = [];         // the cars on the road now
     this.debris = [];          // D186: the crates, barrels, the fruit stalls' boxes in the lanes (knocked flying)
     this.debrisNext = 0;
-    this.boostAsk = false; this.boostUntil = -Infinity; // D186: the ram's lunge
-    this.air = 0;              // D186: the jump onto the ferry: its height (presentation; the sim keeps the road)
+    this.boostAsk = false; this.boostUntil = -Infinity; this.boosting = false; // D186: the ram's lunge
+    this.inAir = false; this.landed = false; this.flight = 0; // D186: the jump onto the ferry
+    this.air = 0;              // …its height (presentation)
     this.trafficNext = 0;      // the next of level.chase.traffic (sorted by s) to come in
-    this._pt = { x: 0, y: 0, a: 0, nx: 0, ny: 0 };
-    this._q2 = { x: 0, y: 0, a: 0, nx: 0, ny: 0 };
+    this._started = false;
     run.chase = this;
     run.ai.chase = this; // (the chasers keep their stations by the car — HumanAISystem._drive)
     run.player.noRegen = true; // (the car is not healed on the move)
+    // D189: the car's body takes the rounds and the knocks for him (twice the chasers now, and he drives it himself)
+    run.player.damageTakenMult = (run.player.damageTakenMult > 0 ? run.player.damageTakenMult : 1) * (TASKS.chase.armor ?? 1);
+    this._place();
   }
 
   /** (D177's name for the car's place across the road — the chasers' ram aims at it.) */
@@ -71,11 +101,13 @@ export class Chase {
 
   /**
    * The input as the car has it: no walking, no roll, no cover, no takedown, no sneaking (aiming, firing, reloading, the
-   * guns and the grenades as ever). D186: the move (the keys, the stick) read here — it drives the car. One wrapper per
-   * input (no allocation a step).
+   * guns and the grenades as ever). The move (the keys, the stick), the hand brake (the run key) and the lunge (the
+   * roll's) are read here — they drive the car. One wrapper per input (no allocation a step).
    */
   input(input) {
     input.getMove(this.stick);
+    this.analog = !!(input.analogActive && input.analogActive());
+    this.handKey = !!(input.isDown && input.isDown('run'));
     if (input.consumePressed('dash')) this.boostAsk = true; // D186: the ram's lunge (the hero's roll is off in the car)
     if (!Number.isFinite(this.stick.x) || !Number.isFinite(this.stick.y)) { this.stick.x = 0; this.stick.y = 0; }
     if (this._in && this._inOf === input) return this._in;
@@ -113,115 +145,66 @@ export class Chase {
     return Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)) / 80;
   }
 
-  /** Lyra's lane offset planned at s (eased between the plan's points). */
-  laneAt(s) {
-    const L = this.def.lanes || [];
-    if (!L.length) return 0;
-    if (s <= L[0][0]) return L[0][1];
-    for (let i = 1; i < L.length; i++) if (s < L[i][0]) { const [s0, o0] = L[i - 1], [s1, o1] = L[i], t = (s - s0) / (s1 - s0); return o0 + (o1 - o0) * (t * t * (3 - 2 * t)); }
-    return L[L.length - 1][1];
-  }
-
-  /** The road's speed at s (its sections: [from s, units/s]). */
-  speedAt(s) {
-    let v = this.def.speed || 300;
-    for (const [from, sp] of this.def.sections || []) if (s >= from) v = sp;
-    return v;
-  }
-
   /** The car's damage stage now: 0 whole, 1 smoking, 2 burning, 3 losing speed (the presentation, the speed). */
   get stage() {
     const p = this.run.player, C = TASKS.chase, f = p.hp / p.maxHp;
     return f <= C.slow ? 3 : f <= C.fire ? 2 : f <= C.smoke ? 1 : 0;
   }
 
-  /** A phase's start (its objective's `from`): the car there, at its speed (a restart too). */
+  /**
+   * A phase's start (its objective's `from`): on a fresh run (the level's start, a restart) the car is put there — in
+   * our lane, along the road, rolling (the level's own start: standing at the gate); driven into it — it only goes on.
+   */
   startAt(s) {
+    const D = TASKS.chase.drive;
+    if (this._started && this.s >= s - 60) return;
     this.s = Math.max(this.s, s);
-    this.speed = this.speedAt(this.s);
-    this.d = this.laneAt(this.s); this.w = 0; this.slipAngle = 0; this.slip = 0;
     for (let i = 0; i < (this.def.spawns || []).length; i++) if (this.def.spawns[i].at < this.s) this.spawned.add(i); // (behind: never again)
+    const q = this.at(this.s, this._pt), v = this.s > 30 ? D.rolling : 0;
+    this.d = D.lane;
+    this.x = q.x + q.nx * this.d; this.y = q.y + q.ny * this.d; this.prevX = this.x; this.prevY = this.y;
+    this.heading = this.prevHeading = q.a;
+    this.vx = Math.cos(q.a) * v; this.vy = Math.sin(q.a) * v;
+    this.yawRate = 0; this.steer = 0; this.wheel = 0; this.slip = 0; this.slipF = 0; this.slipR = 0;
+    this.inAir = false; this.landed = false; this.air = 0; this.reversing = false;
     this.traffic.length = 0; this.trafficNext = 0; // (the traffic of the stretch comes in again)
     this.debris.length = 0; this.debrisNext = 0;
+    this._locate();
     this._place();
   }
 
-  /** The car moves on — driven (the stick) or by Lyra; the traffic; the knocks; the road's spawns as it reaches them. */
+  /** The car drives on (its wheel, its pedals), is knocked; the traffic; the road's spawns as it reaches them. */
   step(dt, time) {
-    const run = this.run, p = run.player, C = TASKS.chase, D = C.drive;
+    const run = this.run, p = run.player, C = TASKS.chase;
     this.hits.length = 0;
-    this.prevHeading = this.heading; // (the renderer's in-between)
+    this.prevX = this.x; this.prevY = this.y; this.prevHeading = this.heading; // (the renderer's in-between)
     this.jolt = Math.max(0, this.jolt - dt);
-    if (!p.alive || run.over || dt <= 0) { this._place(); return; }
-    const q = this.at(this.s, this._pt), kap = this.curvature(this.s);
-    // the stick in the road's frame: along it — the throttle / the brake, across it — the steering
-    const J = this.def.jump, inAir = !!J && this.s >= J[0];
-    const m = this.stick, mag = Math.hypot(m.x, m.y), manual = mag > 0.18 && !inAir; // (D186: in the air — no wheel)
-    const tx = Math.cos(q.a), ty = Math.sin(q.a);
-    const fwd = manual ? clamp(m.x * tx + m.y * ty, -1, 1) : 0, lat = manual ? clamp(m.x * q.nx + m.y * q.ny, -1, 1) : 0;
-    this.driven = manual;
-    // D186: the ram's lunge — when its cooldown (the DASH ring) is full
-    const B = C.boost;
-    if (this.boostAsk) { this.boostAsk = false; if (time >= p.dodgeReadyAt && this.speed > 60) { this.boostUntil = time + B.time; p.dodgeCooldown = B.every; p.dodgeReadyAt = time + B.every; run.events.emit('chaseBoost'); } }
-    const boosting = time < this.boostUntil;
-    this.boosting = boosting;
-    // the speed: the road's, the stick's gas / brake on it
-    const base = this.speedAt(this.s) * (this.stage === 3 ? C.slowMult : 1) * (this.s >= this.length ? 0 : 1);
-    if (!manual) this._lyra(time); // (her lane round the traffic ahead, her speed behind a blocked road)
-    const want = boosting ? base * B.mult : manual ? (fwd >= 0 ? base * (1 + D.boost * fwd) : base * (1 + (1 - D.brakeTo) * fwd)) : base * this.lyraSpeed;
-    const u0 = this.speed;
-    this.speed += clamp(want - this.speed, -D.brake * dt, (boosting ? B.accel : D.accel) * dt);
-    this.braking = fwd < -0.45 && this.speed > 110;
-    this.lonAcc += ((this.speed - u0) / dt - this.lonAcc) * Math.min(1, dt * 8);
-    // across the road: the stick's sideways speed (Lyra's pull to her lane plan when it is let go), as far as the tyres'
-    // grip left after the corner's pull allows
-    const lim = this.half - D.edge;
-    // (a car does not go sideways faster than its tyres' angle lets it at its speed: ~0.62 of its speed, and a little)
-    const wMax = Math.min(D.steer, this.speed * 0.62 + 30);
-    const wWant = manual ? lat * wMax : clamp((this.lyraLane - this.d) * D.lyraSteer, -wMax * 0.8, wMax * 0.8);
-    const corner = this.speed * this.speed * kap; // (+ — the road turns right: its pull to the right)
-    const grip = this.sliding ? D.slideGrip : D.grip;
-    const room = Math.max(grip * 0.25, grip - Math.abs(corner) * 0.5);
-    const aw = clamp((wWant - this.w) / dt, -room, room);
-    this.w += aw * dt;
-    // a corner taken too fast: the tyres let go — the car slides outward (to the left of a right turn)
-    const excess = Math.abs(corner) - D.grip * D.cornerGrip;
-    if (excess > 0) this.w += Math.sign(kap) * excess * 0.55 * dt;
-    this.d += this.w * dt;
-    this.latAcc += ((aw + (excess > 0 ? Math.sign(kap) * excess * 0.55 : 0) - corner) - this.latAcc) * Math.min(1, dt * 8);
-    // the kerbs knock it back
-    if (Math.abs(this.d) > lim) {
-      const side = Math.sign(this.d), k = Math.abs(this.w);
-      this.d = side * lim;
-      if (this.w * side > 0) this.w = -this.w * D.bounce;
-      if (k > 40) {
-        this.speed *= D.scrape;
-        this._hurt(k, time);
-        this._hit(q.x + q.nx * (this.d + side * D.wide * 0.5), q.y + q.ny * (this.d + side * D.wide * 0.5), k, side, 'kerb');
-      }
+    if (!(dt > 0)) { this._place(); return; }
+    this._started = true;
+    const live = p.alive && !run.over, J = this.def.jump;
+    if (this.inAir) this._fly(dt, J);
+    else {
+      this._controls(live && !this.landed, dt, time);
+      this._physics(dt);
+      this._kerbs(time);
+      if (J && !this.landed && this.s >= J[0] && this.us > 0) this._takeOff();
     }
-    // the slide: a corner beyond the grip, a hard swerve, a hard brake at speed — the skids, the smoke, the drift
-    const slide = Math.max(0, excess) / (D.grip * 0.2) + Math.max(0, Math.abs(aw) - D.grip * 0.8) / D.grip + (this.braking ? Math.min(0.8, this.speed / 450) : 0);
-    this.slip += (Math.min(1, slide) - this.slip) * Math.min(1, dt * 7);
-    this.sliding = this.slip > 0.3;
-    // the body: along its way (the sideways speed) and in a slide its rear out — the nose into the corner, into the swerve
-    const drift = clamp(-Math.sign(kap) * Math.max(0, excess) * D.drift + aw * 0.00014, -D.maxDrift, D.maxDrift);
-    const bodyWant = Math.atan2(this.w, Math.max(80, this.speed)) + drift;
-    this.slipAngle += (bodyWant - this.slipAngle) * Math.min(1, dt * 6);
-    this.s = Math.min(this.length, this.s + this.speed * dt);
-    if (inAir) { const k = (this.s - J[0]) / (J[1] - J[0]), kk = Math.min(1, k / 0.72); this.air = J[2] * kk + Math.sin(kk * Math.PI) * J[3]; this.w *= 0.9; } else this.air = 0;
     this._place();
     this._traffic(dt, time);
     this._debris(dt, time);
-    this._knocks(dt, time);
-    this._stations();
+    if (!this.inAir && !this.landed) this._knocks(dt, time);
+    this._stations(dt);
     this._apart();
     this._wrecks(dt, time);
+    if (!this.inAir) this._locate(); // (the knocks moved it)
+    this._place();
+    if (!Number.isFinite(this.x + this.y + this.vx + this.vy + this.heading + this.yawRate)) this._reset(); // (never a broken number on the road)
     // the chasers left far behind (the car went on — a wreck stays) are gone; a road's spawn waits while too many ride
     for (let i = run.enemies.length - 1; i >= 0; i--) {
       const e = run.enemies[i];
-      if (e.drive && Math.hypot(e.x - p.x, e.y - p.y) > C.leftBehind) run.enemies.splice(i, 1);
+      if (e.drive && Math.hypot(e.x - this.x, e.y - this.y) > C.leftBehind) run.enemies.splice(i, 1);
     }
+    if (!live) return;
     let riding = 0;
     for (const e of run.enemies) if (e.drive && e.alive) riding++;
     const S = this.def.spawns || [];
@@ -235,42 +218,218 @@ export class Chase {
     }
   }
 
-  /**
-   * D186: Lyra at the wheel (the stick let go): of the lanes, the one whose traffic she reaches last (the time to the
-   * first car in it — an oncoming one comes fast, one alongside blocks it now), her plan's lane and the one she is in
-   * preferred, our half of the road preferred; when every lane closes in — she brakes.
-   */
-  _lyra(time) {
-    const D = TASKS.chase.drive, lim = this.half - D.edge, plan = this.laneAt(this.s);
-    const cands = [-128, -64, 0, 64, 128, plan].map((v) => clamp(v, -lim, lim));
-    const ttc = (lane, room = 6) => {
-      let t = 3;
-      for (const c of this.traffic) {
-        if (Math.abs(c.d - lane) > (D.wide + c.wide) / 2 + room) continue;
-        const ds = c.s - this.s - (D.len + c.len) / 2;
-        if (ds < -(D.len + c.len)) continue;        // (behind)
-        if (ds <= 0) return 0;                       // (alongside: blocked)
-        const close = this.speed - c.v;
-        if (close > 1) t = Math.min(t, ds / close);
-      }
-      return t;
-    };
-    const scoreOf = (lane, t) => t * 100 - Math.abs(lane - this.lyraLane) * 0.25 - Math.abs(lane - plan) * 0.1 - (lane > 30 ? 40 : 0);
-    const tNow = ttc(this.lyraLane);
-    let best = this.lyraLane, bestScore = scoreOf(this.lyraLane, tNow) + 25;
-    for (const lane of cands) { const sc = scoreOf(lane, ttc(lane)); if (sc > bestScore) { bestScore = sc; best = lane; } }
-    this.lyraLane = best;
-    const tHere = Math.min(ttc(this.d, -2), ttc(this.lyraLane, -2) + 0.4); // (her own body: a car beside it is no blocker)
-    this.lyraSpeed = tHere < 1.2 ? Math.max(0.15, tHere / 1.2) : 1;
-    void time;
+  /** (A broken number: the car back on the road's middle where it was, standing.) */
+  _reset() {
+    const q = this.at(Number.isFinite(this.s) ? this.s : 0, this._pt);
+    this.x = q.x; this.y = q.y; this.heading = q.a; this.vx = 0; this.vy = 0; this.yawRate = 0; this.steer = 0;
+    this._locate(); this._place();
   }
 
+  // ------------------------------------------------------------------ the driving -------------------------------------
+  /** The front wheels' lock at a speed: all of it at a crawl; at speed — what the grip can take and a little past the tyres' peak. */
+  _lock(u) {
+    const D = TASKS.chase.drive;
+    return Math.min(D.lock, (D.grip * D.lockGrip * D.wheelbase) / (u * u + 1) + D.slipPeak * D.lockOver);
+  }
+
+  /**
+   * The pedals and the wheel from the input. The keys ('car'): up — the gas, down — the brake (standing: reverse),
+   * left / right — the wheel. The stick (and the keys as 'screen'): pushed where to go — the wheel turns the nose to
+   * it, the gas by its push (a light push: it rolls on, slowing); pushed across and back — round that way under the
+   * brakes; pulled straight back — the brakes, standing — reverse.
+   * The wheel let go follows the front's own way (the caster: a slide straightens). The lunge — when its ring is full.
+   */
+  _controls(live, dt, time) {
+    const C = TASKS.chase, D = C.drive, B = C.boost, p = this.run.player, c = this.ctl, m = this.stick;
+    const mag = live ? Math.hypot(m.x, m.y) : 0, u = this.speed;
+    c.gas = 0; c.brake = 0; c.rev = 0; c.hand = live && this.handKey;
+    let turn = 0, rate = D.steerRate, held = false;
+    if (!live) { c.brake = this.landed ? 1.25 : 0.45; this.reversing = false; } // (wrecked / on the ferry: it rolls to a stand)
+    else if (this.analog || D.keys === 'screen') {
+      if (mag > 0.18) {
+        const diff = angDiff(Math.atan2(m.y, m.x), this.heading), ad = Math.abs(diff), k = Math.min(1, mag);
+        if (this.reversing) { if (ad < 1.75) this.reversing = false; }
+        else if (ad > 2.6 && u < 40) this.reversing = true;
+        // (its nose against a kerb / a car, the gas doing nothing: it backs off a moment by itself, its nose swung to
+        // the stick — the stick has no reverse gear to find)
+        if (time < this.unstickUntil) { c.rev = 1; turn = -Math.sign(diff || 1); }
+        else if (this.reversing) { c.rev = k; turn = -Math.sign(diff) * clamp((Math.PI - ad) * D.pointGain, 0, 1); } // (its tail to the stick)
+        else if (ad <= 1.75) { turn = clamp(diff * D.pointGain, -1, 1); c.gas = k * (ad > 1.2 ? 0.6 : 1); }
+        else if (ad <= 2.6) { turn = Math.sign(diff); if (u > 110) c.brake = k * 0.8; else c.gas = k * 0.5; } // (pushed across and back: round, slowing)
+        else if (u > 40) c.brake = k; // (pulled straight back: the brakes)
+        rate = D.steerRate * 2.2; held = true;
+      } else this.reversing = false;
+    } else {
+      if (m.y < -0.3) c.gas = 1;
+      else if (m.y > 0.3) { if (u > 25) c.brake = 1; else c.rev = 1; }
+      if (m.x > 0.3) turn = 1; else if (m.x < -0.3) turn = -1;
+      held = turn !== 0;
+      this.reversing = c.rev > 0;
+    }
+    this.driven = mag > 0.18;
+    const going = Math.hypot(this.vx, this.vy);
+    this.blocked = c.gas > 0.3 && going < 14 ? (this.blocked || 0) + dt : 0;
+    if (this.blocked > 0.4 && (this.analog || D.keys === 'screen') && !(time < this.unstickUntil)) { this.unstickUntil = time + 0.85; this.blocked = 0; }
+    if (!held) {
+      rate = D.steerBack;
+      if (u > 60) turn = clamp(Math.atan2(this.side + (D.wheelbase / 2) * this.yawRate, u) / this._lock(u), -1, 1) * D.caster;
+    }
+    this.steer += clamp(turn - this.steer, -rate * dt, rate * dt);
+    if (this.boostAsk) {
+      this.boostAsk = false;
+      if (live && time >= p.dodgeReadyAt && u > 60) { this.boostUntil = time + B.time; p.dodgeCooldown = B.every; p.dodgeReadyAt = time + B.every; this.run.events.emit('chaseBoost'); }
+    }
+    this.boosting = live && time < this.boostUntil;
+  }
+
+  /**
+   * The car's body a step on (in `substeps` parts — the tyres are stiff): the engine / the brakes along its nose; each
+   * axle's tyres against their own sideways going (the front's wheels turned), up to their grip — the weight on the
+   * front under the brakes, the rear's grip spent on the gas and under the hand brake; their pull moves it and turns
+   * it about its middle.
+   */
+  _physics(dt) {
+    const C = TASKS.chase, D = C.drive, B = C.boost, c = this.ctl;
+    const n = Math.max(1, D.substeps | 0), h = dt / n, a = D.wheelbase / 2, k2 = D.inertia;
+    const top = D.top * (this.stage === 3 ? C.slowMult : 1), u0 = this.speed;
+    let sf = 0, sr = 0, lat = 0;
+    for (let i = 0; i < n; i++) {
+      const cs = Math.cos(this.heading), sn = Math.sin(this.heading);
+      let u = this.vx * cs + this.vy * sn;
+      const v = -this.vx * sn + this.vy * cs, w = this.yawRate;
+      const dl = this.steer * this._lock(u), cd = Math.cos(dl), sd = Math.sin(dl);
+      let pull = 0;
+      if (c.gas > 0) pull = c.gas * D.accel * clamp(1 - u / top, 0, 1.25);
+      if (this.boosting && u < top * B.mult) pull += B.accel;
+      if (c.rev > 0) pull -= c.rev * D.revAccel * clamp(1 + u / D.revTop, 0, 1.25);
+      const dec = (D.roll + D.dragK * Math.abs(u)) * (1 - Math.min(1, c.gas + c.rev)) + c.brake * D.brake + (c.hand ? D.handBrake : 0); // (the rolling's drag: the gas let go)
+      // the tyres: each axle's going in its wheels' own frame → its slip angle → its sideways pull
+      const fl = u * cd + (v + a * w) * sd, fv = -u * sd + (v + a * w) * cd, rv = v - a * w;
+      const af = Math.atan2(fv, Math.abs(fl) + D.slipEps), ar = Math.atan2(rv, Math.abs(u) + D.slipEps);
+      const shift = clamp((c.brake * D.brake * Math.sign(u) - pull) / D.brake, -0.6, 1) * D.transfer;
+      const xr = ar / D.slipPeak;
+      const gf = D.grip * 0.5 * (1 + shift);
+      const gr = D.grip * 0.5 * D.rearBias * (1 - shift) * (c.hand ? D.handGrip : 1) * (1 - D.powerSlide * c.gas * Math.min(1, Math.abs(xr)));
+      const Ff = -gf * tyre(af / D.slipPeak, D.slideGrip), Fr = -gr * tyre(xr, D.slideGrip);
+      const ax = pull - Ff * sd, ay = Ff * cd + Fr;
+      let wd = (a * Ff * cd - a * Fr) / k2;
+      if (u > 80 && !c.hand) { const beta = Math.atan2(v, u), over = Math.abs(beta) - D.maxDrift; if (over > 0) wd += Math.sign(beta) * over * D.driftHold; } // (a slide held: it does not spin round — but for the hand brake's)
+      this.vx += (ax * cs - ay * sn) * h; this.vy += (ax * sn + ay * cs) * h;
+      // the brakes, the rolling: against its going along its nose — never past a stand
+      u = this.vx * cs + this.vy * sn;
+      const du = Math.min(Math.abs(u), dec * h) * Math.sign(u);
+      this.vx -= du * cs; this.vy -= du * sn;
+      this.yawRate = clamp(w + wd * h, -3.6, 3.6);
+      this.heading += this.yawRate * h;
+      this.x += this.vx * h; this.y += this.vy * h;
+      sf = Math.max(sf, Math.abs(af)); sr = Math.max(sr, Math.abs(ar)); lat += ay / n;
+    }
+    if (c.gas === 0 && c.rev === 0 && !this.boosting && Math.hypot(this.vx, this.vy) < 6 && Math.abs(this.yawRate) < 0.3) { this.vx = 0; this.vy = 0; this.yawRate = 0; } // (standing: no creep)
+    this.heading = Math.atan2(Math.sin(this.heading), Math.cos(this.heading));
+    const cs = Math.cos(this.heading), sn = Math.sin(this.heading);
+    this.speed = this.vx * cs + this.vy * sn; this.side = -this.vx * sn + this.vy * cs;
+    this.wheel = this.steer * this._lock(this.speed);
+    const going = Math.hypot(this.vx, this.vy) > 70;
+    this.slipF = going ? sf / D.slipPeak : 0; this.slipR = going ? sr / D.slipPeak : 0;
+    // the slide: an axle well past its peak, the hand brake, the brakes locked at speed — the marks, the smoke
+    const lock = c.brake >= 1 && this.speed > 150;
+    const slide = Math.max(0, Math.max(this.slipF, this.slipR) - 1.15) / 1.3 + (c.hand && going ? 0.7 : 0) + (lock ? Math.min(0.6, this.speed / 600) : 0);
+    this.slip += (Math.min(1, slide) - this.slip) * Math.min(1, dt * 9);
+    this.sliding = this.slip > 0.3;
+    this.lockup = lock;
+    this.braking = (c.brake > 0.4 || c.hand) && Math.abs(this.speed) > 8;
+    this.lonAcc += ((this.speed - u0) / dt - this.lonAcc) * Math.min(1, dt * 8);
+    this.latAcc += (lat - this.latAcc) * Math.min(1, dt * 8);
+  }
+
+  /**
+   * The kerbs (the road's edges; on the bridge its parapets): a corner of the body over one is put back, its speed into
+   * it turned round (a little of it), rubbed along it — and the body turned by it (it slides along a kerb, its nose
+   * off it); the closing speed hurts. The road's start is a wall behind it.
+   */
+  _kerbs(time) {
+    const D = TASKS.chase.drive, k2 = D.inertia, q = this._pt, lim = this.half - 2;
+    this._locate();
+    const cs = Math.cos(this.heading), sn = Math.sin(this.heading), hl = D.len / 2 - 4, hw = D.wide / 2;
+    let hit = 0, hx = 0, hy = 0, hs = 0;
+    for (let i = 0; i < 4; i++) {
+      const ox = i < 2 ? hl : -hl, oy = i % 2 ? hw : -hw;
+      const rx = cs * ox - sn * oy, ry = sn * ox + cs * oy;
+      const dc = this.d + rx * q.nx + ry * q.ny, over = Math.abs(dc) - lim;
+      if (over <= 0) continue;
+      const side = Math.sign(dc), nx = -side * q.nx, ny = -side * q.ny; // (the kerb's push: back into the road)
+      this.x += nx * over; this.y += ny * over; this.d -= side * over;
+      const vcx = this.vx - this.yawRate * ry, vcy = this.vy + this.yawRate * rx, vn = vcx * nx + vcy * ny;
+      if (vn >= 0) continue;
+      const rn = rx * ny - ry * nx, j = (-(1 + D.kerbBounce) * vn) / (1 + (rn * rn) / k2);
+      this.vx += j * nx; this.vy += j * ny; this.yawRate += (j * rn) / k2;
+      const tx = -ny, ty = nx, vt = vcx * tx + vcy * ty, rt = rx * ty - ry * tx;
+      const jt = clamp(-vt / (1 + (rt * rt) / k2), -D.kerbRub * j, D.kerbRub * j);
+      this.vx += jt * tx; this.vy += jt * ty; this.yawRate += (jt * rt) / k2;
+      if (-vn > hit) { hit = -vn; hx = this.x + rx; hy = this.y + ry; hs = side; }
+    }
+    if (hit > 40) { this._hurt(hit, time); this._hit(hx, hy, hit, hs, 'kerb'); }
+    if (this.s <= 0.5) { // behind the road's start
+      const tx = Math.cos(q.a), ty = Math.sin(q.a), al = (this.x - q.x) * tx + (this.y - q.y) * ty;
+      if (al < -30) { this.x += tx * (-30 - al); this.y += ty * (-30 - al); const vb = this.vx * tx + this.vy * ty; if (vb < 0) { this.vx -= vb * tx; this.vy -= vb * ty; } }
+    }
+    if (!this.def.jump && this.s >= this.length - 0.5) { // (a road with no jump: its end a wall too)
+      const tx = Math.cos(q.a), ty = Math.sin(q.a), al = (this.x - q.x) * tx + (this.y - q.y) * ty;
+      if (al > 30) { this.x -= tx * (al - 30); this.y -= ty * (al - 30); const vb = this.vx * tx + this.vy * ty; if (vb > 0) { this.vx -= vb * tx; this.vy -= vb * ty; } }
+    }
+    this.yawRate = clamp(this.yawRate, -3.6, 3.6);
+    this._locate();
+  }
+
+  /** The car's place in the road's terms (`s` along it — from where it was, `d` across) and its speed in them. */
+  _locate() {
+    const r = this._pt;
+    let s = Number.isFinite(this.s) ? this.s : 0;
+    for (let k = 0; k < 6; k++) {
+      this.at(s, r);
+      const st = (this.x - r.x) * Math.cos(r.a) + (this.y - r.y) * Math.sin(r.a);
+      s = clamp(s + st, 0, this.length);
+      if (Math.abs(st) < 0.3) break;
+    }
+    this.at(s, r);
+    this.s = s; this.d = (this.x - r.x) * r.nx + (this.y - r.y) * r.ny;
+    this.us = this.vx * Math.cos(r.a) + this.vy * Math.sin(r.a); this.w = this.vx * r.nx + this.vy * r.ny;
+    const cs = Math.cos(this.heading), sn = Math.sin(this.heading);
+    this.speed = this.vx * cs + this.vy * sn; this.side = -this.vx * sn + this.vy * cs;
+  }
+
+  /** D186: off the pier's end — in the air (no wheel there): its speed over it at least Lyra's floored one. */
+  _takeOff() {
+    const D = TASKS.chase.drive;
+    this.inAir = true;
+    this.flight = clamp(this.us, D.jumpMin, D.jumpMax);
+    this.steer = 0; this.yawRate = 0; this.slip = 0; this.slipF = 0; this.slipR = 0; this.braking = false;
+    this.run.events.emit('chaseJump');
+  }
+
+  /** …the flight along the road's last stretch, straightening; down on the ferry's deck at its end. */
+  _fly(dt, J) {
+    this.s = Math.min(this.length, this.s + this.flight * dt);
+    this.d *= Math.exp(-1.5 * dt);
+    const q = this.at(this.s, this._pt), tx = Math.cos(q.a), ty = Math.sin(q.a);
+    this.x = q.x + q.nx * this.d; this.y = q.y + q.ny * this.d;
+    this.heading += angDiff(q.a, this.heading) * Math.min(1, dt * 5);
+    this.vx = tx * this.flight; this.vy = ty * this.flight;
+    this.us = this.flight; this.w = 0; this.speed = this.flight; this.side = 0; this.wheel = 0;
+    this.lonAcc *= Math.exp(-6 * dt); this.latAcc *= Math.exp(-6 * dt);
+    const k = (this.s - J[0]) / Math.max(1, J[1] - J[0]), kk = Math.min(1, k / 0.72);
+    this.air = J[2] * kk + Math.sin(kk * Math.PI) * J[3];
+    if (this.s >= this.length - 0.5) { // down on the deck
+      this.inAir = false; this.landed = true; this.air = J[2];
+      this._hit(this.x, this.y, 260, 0, 'land');
+    }
+  }
+
+  /** The hero in his window (TASKS.chase.seat — his shots come from there; the chasers fire at him there). */
   _place() {
-    const p = this.run.player, q = this.at(this.s, this._pt);
-    p.x = q.x + q.nx * this.d; p.y = q.y + q.ny * this.d;
-    const tx = Math.cos(q.a), ty = Math.sin(q.a);
-    p.vx = tx * this.speed + q.nx * this.w; p.vy = ty * this.speed + q.ny * this.w;
-    this.heading = q.a - this.slipAngle; // (+ slip — turned to the left: the angle against the clock)
+    const p = this.run.player, S = TASKS.chase.seat, cs = Math.cos(this.heading), sn = Math.sin(this.heading);
+    p.x = this.x + cs * S.fwd - sn * S.side; p.y = this.y + sn * S.fwd + cs * S.side;
+    p.vx = this.vx; p.vy = this.vy;
   }
 
   /** A knock's hurt to the car: its closing speed over `hitFrom`. */
@@ -295,7 +454,7 @@ export class Chase {
       const t = T[this.trafficNext++];
       if (t.s < this.s - TT.behind) continue;
       const [len, wide] = BODY[t.kind] || BODY.sedan;
-      this.traffic.push({ id: ++trafficIds, kind: t.kind, look: t.look, s: t.s, d: t.d, lane: t.d, v: t.v || 0, dir: t.dir || (t.v < 0 ? -1 : 1), w: 0, spin: 0, turn: 0, len, wide, hp: 1, dead: false, x: 0, y: 0, a: 0 });
+      this.traffic.push({ id: ++trafficIds, kind: t.kind, look: t.look, s: t.s, d: t.d, lane: t.d, v: t.v || 0, v0: t.v || 0, dir: t.dir || (t.v < 0 ? -1 : 1), w: 0, spin: 0, turn: t.turn || 0, turn0: t.turn || 0, len, wide, el: len, ew: wide, hp: 1, dead: false, x: 0, y: 0, a: 0 });
     }
     for (let i = this.traffic.length - 1; i >= 0; i--) {
       const c = this.traffic[i];
@@ -303,17 +462,48 @@ export class Chase {
       c.s += c.v * dt;
       c.d += c.w * dt;
       c.w *= Math.exp(-3 * dt);
-      if (!c.dead) c.w += (c.lane - c.d) * 1.2 * dt; // (back to its lane)
+      if (!c.dead) { c.w += (c.lane - c.d) * 1.2 * dt; c.v += ((c.vt ?? c.v0) - c.v) * Math.min(1, dt * (c.vt !== undefined && Math.abs(c.vt) < Math.abs(c.v) ? 4 : 1.5)); } // (back to its lane, its own speed — or the speed of the car it came up behind: below)
+      c.vt = undefined;
       c.turn += c.spin * dt; c.spin *= Math.exp(-2.2 * dt);
-      if (!c.dead) c.turn *= Math.exp(-1.5 * dt);
+      if (!c.dead) c.turn = c.turn0 + (c.turn - c.turn0) * Math.exp(-1.5 * dt); // (back along its lane — or as it was parked: a roadblock's car askew)
+      { const ct = Math.abs(Math.cos(c.turn)), st = Math.abs(Math.sin(c.turn)); c.el = ct * c.len + st * c.wide; c.ew = st * c.len + ct * c.wide; } // (its room along / across the road, turned)
       if (c.dead) c.v *= Math.exp(-1.8 * dt);
-      c.d = clamp(c.d, -this.half + c.wide / 2, this.half - c.wide / 2);
+      c.d = clamp(c.d, -this.half + Math.min(c.ew, c.len) / 2, this.half - Math.min(c.ew, c.len) / 2);
       const q = this.at(c.s, this._q2);
       c.x = q.x + q.nx * c.d; c.y = q.y + q.ny * c.d;
       c.a = q.a + (c.dir < 0 ? Math.PI : 0) + c.turn;
       if (c.prevX === undefined || !c.seen) { c.prevX = c.x; c.prevY = c.y; c.prevA = c.a; c.seen = true; }
-      if (c.s < this.s - TT.behind || c.s > this.length + 200) this.traffic.splice(i, 1);
+      if (c.s < this.s - TT.behind || c.s > this.length + 200 || c.s < -200) this.traffic.splice(i, 1);
     }
+    // D189 (user: cars stood in one another): two of them never in one another — a knocked one shoves the next
+    const T2 = this.traffic;
+    for (let i = 0; i < T2.length; i++) {
+      const a = T2[i];
+      for (let j = i + 1; j < T2.length; j++) {
+        const b = T2[j], ds = b.s - a.s, dd = b.d - a.d;
+        const ps = (a.el + b.el) / 2 + 4 - Math.abs(ds), pd = (a.ew + b.ew) / 2 + 4 - Math.abs(dd);
+        // (D189: one coming up behind another in its lane — a roadblock's car, the jam's tail, a wreck — slows to it and
+        // stands off: the traffic drove itself into the roadblocks)
+        if (pd > 0 && ps <= 0 && ps > -230) {
+          for (const [f, l, sg] of [[a, b, 1], [b, a, -1]]) { // (f — the one behind, going towards l)
+            if (f.dead || !f.v0 || Math.sign(f.v0) !== Math.sign(ds * sg)) continue;
+            const lead = Math.sign(l.v) === Math.sign(f.v0) ? l.v : 0, k = clamp((-ps - 40) / 190, 0, 1), want = lead + (f.v0 - lead) * k;
+            if (Math.abs(want) < Math.abs(f.vt ?? f.v0)) f.vt = want;
+          }
+        }
+        if (ps <= 0 || pd <= 0) continue;
+        if (pd < ps) { // side by side: apart across the road, the faster's push passed on
+          const k = (Math.sign(dd) || 1) * pd * 0.5, rel = (a.w - b.w) * (Math.sign(dd) || 1);
+          a.d -= k; b.d += k;
+          if (rel > 0) { const m = (a.w + b.w) / 2; a.w = m; b.w = m; }
+        } else { // nose to tail: apart along it, their speeds met
+          const k = (Math.sign(ds) || 1) * ps * 0.5, rel = (a.v - b.v) * (Math.sign(ds) || 1);
+          a.s -= k; b.s += k;
+          if (rel > 0) { const m = (a.v + b.v) / 2; a.v = m; b.v = m; if (rel > 160) { a.dead = true; b.dead = true; } }
+        }
+      }
+    }
+    void time;
   }
 
   // ------------------------------------------------------------------ the debris --------------------------------------
@@ -322,24 +512,24 @@ export class Chase {
    * — the car knocks them flying (they spin, fall, bounce, lie); it hardly slows.
    */
   _debris(dt, time) {
-    const T = this.def.debris || [], TT = TASKS.chase.traffic, D = TASKS.chase.drive, q = this._pt;
+    const T = this.def.debris || [], TT = TASKS.chase.traffic, D = TASKS.chase.drive;
     while (this.debrisNext < T.length && T[this.debrisNext].s < this.s + TT.ahead) {
       const t = T[this.debrisNext++];
       if (t.s < this.s - TT.behind) continue;
       const r = this.at(t.s, this._q2);
-      this.debris.push({ kind: t.kind, s: t.s, d: t.d, x: r.x + r.nx * t.d, y: r.y + r.ny * t.d, z: 0, vx: 0, vy: 0, vz: 0, rot: t.rot || 0, spin: 0, tilt: 0, hit: false, rest: false, size: t.kind === 'barrel' ? 20 : 26 });
+      this.debris.push({ kind: t.kind, s: t.s, d: t.d, x: r.x + r.nx * t.d, y: r.y + r.ny * t.d, z: 0, vx: 0, vy: 0, vz: 0, rot: t.rot || 0, spin: 0, tilt: 0, hit: false, rest: false, size: t.kind === 'barrel' ? 20 : t.kind === 'cone' ? 12 : 26 });
     }
-    const tx = Math.cos(q.a), ty = Math.sin(q.a), p = this.run.player;
+    const cs = Math.cos(this.heading), sn = Math.sin(this.heading), sp = Math.hypot(this.vx, this.vy);
     for (let i = this.debris.length - 1; i >= 0; i--) {
       const o = this.debris[i];
       if (!o.hit) {
-        const rx = o.x - p.x, ry = o.y - p.y, ds = rx * tx + ry * ty, dd = rx * q.nx + ry * q.ny;
-        if (Math.abs(ds) < D.len / 2 + o.size / 2 && Math.abs(dd) < D.wide / 2 + o.size / 2) {
+        const rx = o.x - this.x, ry = o.y - this.y, fw = rx * cs + ry * sn, rt = -rx * sn + ry * cs;
+        if (!this.inAir && sp > 25 && Math.abs(fw) < D.len / 2 + o.size / 2 && Math.abs(rt) < D.wide / 2 + o.size / 2) {
           o.hit = true;
-          const side = Math.sign(dd) || (Math.random() < 0.5 ? -1 : 1), v = this.speed * (0.9 + Math.random() * 0.5);
-          o.vx = tx * v + q.nx * side * (120 + Math.random() * 160); o.vy = ty * v + q.ny * side * (120 + Math.random() * 160);
-          o.vz = 160 + Math.random() * 160; o.spin = (Math.random() - 0.5) * 16;
-          this.speed *= 0.97;
+          const side = Math.sign(rt) || (Math.random() < 0.5 ? -1 : 1), k = 0.9 + Math.random() * 0.5, out = (120 + Math.random() * 160) * Math.min(1, sp / 200);
+          o.vx = this.vx * k - sn * side * out; o.vy = this.vy * k + cs * side * out;
+          o.vz = (160 + Math.random() * 160) * Math.min(1, sp / 200); o.spin = (Math.random() - 0.5) * 16;
+          this.vx *= 0.97; this.vy *= 0.97;
           this.jolt = Math.max(this.jolt, 0.1);
           this.run.events.emit('chaseDebris', o.x, o.y, o.kind);
         }
@@ -348,108 +538,202 @@ export class Chase {
         o.rot += o.spin * dt; o.tilt += o.spin * 0.7 * dt;
         if (o.z < 0) { o.z = 0; o.vz = -o.vz * 0.35; o.vx *= 0.6; o.vy *= 0.6; o.spin *= 0.6; if (Math.abs(o.vz) < 40 && Math.hypot(o.vx, o.vy) < 30) o.rest = true; }
       }
-      if (Math.hypot(o.x - p.x, o.y - p.y) > TT.behind + 600 && o.s < this.s) this.debris.splice(i, 1);
+      if (Math.hypot(o.x - this.x, o.y - this.y) > TT.behind + 600 && o.s < this.s) this.debris.splice(i, 1);
     }
     void time;
   }
 
   // ------------------------------------------------------------------ the knocks --------------------------------------
-  /** The car against the traffic and the chasers: pushed apart in the road's frame, the closing speed hurts. */
-  _knocks(dt, time) {
-    const D = TASKS.chase.drive, run = this.run, p = run.player, q = this._pt;
-    const tx = Math.cos(q.a), ty = Math.sin(q.a);
-    for (const c of this.traffic) {
-      const ds = c.s - this.s, dd = c.d - this.d;
-      const ps = (D.len + c.len) / 2 - Math.abs(ds), pd = (D.wide + c.wide) / 2 - Math.abs(dd);
-      if (ps <= 0 || pd <= 0) continue;
-      const kick = TASKS.chase.traffic.kick;
-      if (pd < ps * 0.7) { // side by side: shoved across
-        const side = Math.sign(dd) || 1, close = (this.w - c.w) * side;
-        this.d -= side * pd * (1 - kick); c.d += side * pd * kick;
-        if (close > 0) { this.w -= side * close * (1 - kick) * 1.1; c.w += side * close * kick * 1.2; c.spin += side * close * 0.004; }
-        if (close > 30) { this._hurt(close, time); this._hit(p.x + q.nx * side * D.wide * 0.5, p.y + q.ny * side * D.wide * 0.5, close, side); c.dead = c.dead || close > 260; }
-      } else { // nose to tail (or head-on): the speeds meet
-        const ahead = Math.sign(ds) || 1, close = (this.speed - c.v) * ahead;
-        this.s -= ahead * ps * 0.5; c.s += ahead * ps * 0.5;
-        if (close > 0) {
-          const tv = c.v;
-          c.v = c.v + close * (ahead > 0 ? 0.75 : -0.75);
-          this.speed = Math.max(this.speed * 0.25, this.speed - close * 0.55);
-          c.spin += (Math.random() - 0.5) * close * 0.012; c.w += (dd >= 0 ? 1 : -1) * close * 0.35;
-          this._hurt(close * (tv * ahead < 0 ? 1.4 : 1), time); // (head-on: harder)
-          this._hit(p.x + tx * ahead * D.len * 0.5, p.y + ty * ahead * D.len * 0.5, close, 0);
-          c.dead = c.dead || close > 220;
-        }
+  /**
+   * The car's body against another (at (ox, oy), heading oa, len × wide): both as rows of circles along their lengths
+   * → the deepest touch { nx, ny (from the car to it), pen, cx, cy (the point on the car) } or null.
+   */
+  _touch(ox, oy, oa, len, wide) {
+    const D = TASKS.chase.drive, out = this._hitA, r1 = D.wide / 2, o1 = (D.len - D.wide) / 3, r2 = wide / 2, o2 = Math.max(0, (len - wide) / 2);
+    const c1 = Math.cos(this.heading), s1 = Math.sin(this.heading), c2 = Math.cos(oa), s2 = Math.sin(oa);
+    let best = 0;
+    for (let i = -1.5; i <= 1.5; i += 1) {
+      const ax = this.x + c1 * o1 * i, ay = this.y + s1 * o1 * i;
+      for (let j = -1; j <= 1; j++) {
+        const bx = ox + c2 * o2 * j, by = oy + s2 * o2 * j, dx = bx - ax, dy = by - ay, dist = Math.hypot(dx, dy), pen = r1 + r2 - dist;
+        if (pen <= best) continue;
+        best = pen;
+        if (dist > 0.01) { out.nx = dx / dist; out.ny = dy / dist; } else { out.nx = c1; out.ny = s1; }
+        out.pen = pen; out.cx = ax + out.nx * r1; out.cy = ay + out.ny * r1;
       }
     }
-    // the chasers' vehicles: rammed (the closing speed hurts them — a bike goes down at once), shoved aside. D186: in the
-    // road's terms, as the traffic (the car's own frame on a bend put one in its lane beside it on its rear corner)
+    return best > 0 ? out : null;
+  }
+
+  /**
+   * A touch worked out against a body of weight `mo` going (ovx, ovy): the two put apart (by their weights), the
+   * closing speed at the point turned round — the car's speed and its turning take their part → what the other takes:
+   * { dvx, dvy (its speed's change), push (its way off along the touch), close (the closing speed), own (the car's own
+   * part of it — its going into the other) }.
+   */
+  _bump(hit, ovx, ovy, mo, share = mo / (1 + mo)) {
+    const D = TASKS.chase.drive, out = this._bumpA, k2 = D.inertia;
+    const rx = hit.cx - this.x, ry = hit.cy - this.y;
+    const vpx = this.vx - this.yawRate * ry, vpy = this.vy + this.yawRate * rx;
+    this.x -= hit.nx * hit.pen * share; this.y -= hit.ny * hit.pen * share;
+    out.push = hit.pen * (1 - share);
+    out.own = vpx * hit.nx + vpy * hit.ny;
+    out.close = out.own - (ovx * hit.nx + ovy * hit.ny);
+    out.dvx = 0; out.dvy = 0;
+    if (out.close > 0) {
+      const rn = rx * hit.ny - ry * hit.nx, j = ((1 + D.carBounce) * out.close) / (1 + 1 / mo + (rn * rn) / k2);
+      this.vx -= j * hit.nx; this.vy -= j * hit.ny;
+      this.yawRate = clamp(this.yawRate - ((j * rn) / k2) * D.spin, -3.6, 3.6);
+      out.dvx = (j / mo) * hit.nx; out.dvy = (j / mo) * hit.ny;
+    }
+    return out;
+  }
+
+  /** The car against the traffic, the chasers' vehicles and the men on foot in its way. */
+  _knocks(dt, time) {
+    const D = TASKS.chase.drive, run = this.run;
+    for (const c of this.traffic) {
+      if (Math.abs(c.x - this.x) > 230 || Math.abs(c.y - this.y) > 230) continue;
+      const hit = this._touch(c.x, c.y, c.a, c.len, c.wide);
+      if (!hit) continue;
+      const q = this.at(c.s, this._q2), tx = Math.cos(q.a), ty = Math.sin(q.a);
+      const R = this._bump(hit, tx * c.v + q.nx * c.w, ty * c.v + q.ny * c.w, MASS[c.kind] || 0.8);
+      c.s += (hit.nx * tx + hit.ny * ty) * R.push; c.d += (hit.nx * q.nx + hit.ny * q.ny) * R.push;
+      if (R.close <= 0) continue;
+      c.v += R.dvx * tx + R.dvy * ty; c.w += R.dvx * q.nx + R.dvy * q.ny;
+      // (hit off its middle it spins)
+      c.spin = clamp(c.spin + ((hit.cx - c.x) * R.dvy - (hit.cy - c.y) * R.dvx) / 1500, -7, 7);
+      if (R.close > 30) { this._hurt(R.close, time); this._hit(hit.cx, hit.cy, R.close, 0); c.dead = c.dead || R.close > 220; }
+    }
+    // the chasers' vehicles: rammed (the closing speed hurts them — a bike goes down at once), shoved aside
     for (const e of run.enemies) {
-      if (!e.drive || !e.alive) continue;
+      if (!e.alive) continue;
+      if (!e.drive) { this._runOver(e, time); continue; }
+      if (Math.abs(e.x - this.x) > 230 || Math.abs(e.y - this.y) > 230) continue;
       const [len, wide] = BODY[e.vehicle] || BODY.suv;
-      const R = this._roadOf(e), ds = R.ra, dd = R.rd - this.d;
-      const ps = (D.len + len) / 2 - Math.abs(ds), pd = (D.wide + wide) / 2 - Math.abs(dd);
-      if (ps <= 0 || pd <= 0) continue;
-      const evx = e.vx || 0, evy = e.vy || 0, ew = evx * R.rnx + evy * R.rny, eu = evx * R.rtx + evy * R.rty;
-      const side = pd < ps * 0.7 ? Math.sign(dd) || 1 : 0, ahead = side ? 0 : Math.sign(ds) || 1;
-      const close = side ? (this.w - ew) * side : (this.speed - eu) * ahead;
-      const share = e.vehicle === 'bike' ? 0.9 : 0.55;
-      const ux = side ? R.rnx * side : R.rtx * ahead, uy = side ? R.rny * side : R.rty * ahead, push = side ? pd : ps;
-      e.x += ux * push * share; e.y += uy * push * share; this.d -= side * pd * (1 - share); this.s -= ahead * ps * (1 - share);
-      const kv = Math.max(0, close) * (e.vehicle === 'bike' ? 1.4 : 0.9);
-      e.drive.kvx = (e.drive.kvx || 0) + ux * kv; e.drive.kvy = (e.drive.kvy || 0) + uy * kv;
-      if (side) this.w -= side * Math.max(0, close) * (1 - share) * 0.8; else this.speed -= Math.max(0, close) * 0.25;
+      const hit = this._touch(e.x, e.y, e.driveHeading ?? 0, len, wide);
+      if (!hit) continue;
+      // D189: a chaser never bulldozes the car (its station's pull is no engine against the car's: six of them pinned
+      // it to a kerb, drove it backwards) — touching it, it gives way: put off the car (most of the way its own), its
+      // own going into the car is not the car's push (HumanAISystem._drive drops it while they touch); only the car's
+      // own going into the chaser is a knock
+      const evx = e.vx || 0, evy = e.vy || 0, into = -(evx * hit.nx + evy * hit.ny) + (this.vx * hit.nx + this.vy * hit.ny); // (the closing speed, the car's turning left out)
+      // (whose doing — in the road's terms, the traffic's flow left out: side by side — the car's own going across the
+      // road into it; nose to tail — the car the faster into its tail, or backing into it)
+      const rq = this._pt, rtx = Math.cos(rq.a), rty = Math.sin(rq.a), ns = hit.nx * rtx + hit.ny * rty, nd = hit.nx * rq.nx + hit.ny * rq.ny;
+      // (`drove`: the car's own speed into it — a chaser gives way before a swerve as fast as its station moves: the
+      // closing speed alone would be nothing)
+      let mine, drove = 0;
+      if (Math.abs(nd) >= Math.abs(ns)) { const sd = Math.sign(nd), ew = (evx * rq.nx + evy * rq.ny) * sd; drove = this.w * sd; mine = drove > 40 && drove > -ew; }
+      else if (ns > 0) { drove = this.us - (evx * rtx + evy * rty); mine = drove > 25; }
+      else { drove = -this.us; mine = drove > 25; }
+      const R = mine ? this._bump(hit, evx, evy, MASS[e.vehicle] || 1, e.vehicle === 'bike' ? 0.08 : 0.3) : this._bump(hit, this.vx, this.vy, 1, e.vehicle === 'bike' ? 0.05 : 0.15);
+      e.x += hit.nx * R.push; e.y += hit.ny * R.push;
+      e.drive.touchX = -hit.nx; e.drive.touchY = -hit.ny; e.drive.touchAt = time; // (the way from it to the car)
+      if (!mine) { if (into > 25 && time - (e.drive.sparkAt || -9) > 0.3) { e.drive.sparkAt = time; this._hit(hit.cx, hit.cy, Math.min(into, 160), 0, e.vehicle); } continue; }
+      const close = Math.max(R.close, drove);
+      if (R.close > 0) { e.drive.kvx = (e.drive.kvx || 0) + R.dvx; e.drive.kvy = (e.drive.kvy || 0) + R.dvy; }
+      else { const kv = drove * (e.vehicle === 'bike' ? 1.2 : 0.6); e.drive.kvx = (e.drive.kvx || 0) + hit.nx * kv; e.drive.kvy = (e.drive.kvy || 0) + hit.ny * kv; } // (thrown aside all the same)
       if (close < 25) continue;
       const pushedBy = e.drive.ramUntil > time; // (its own swerve into the car: its ram's rules)
-      // D186: rammed — only the car driven into it (the stick / the lunge; its nose or its side, not its tail): a chaser
-      // on its way to its station touching the car, Lyra's lane change — a shove and sparks (they wrecked themselves)
-      const rammed = !pushedBy && (this.driven || this.boosting) && (side ? this.w * side > 25 : ahead > 0);
+      // D186: rammed — only the car driven into it (`mine`, above): a chaser on its way to its station touching the
+      // car, running into its tail — a shove and sparks
+      const rammed = !pushedBy && time - (e.drive.rammedAt ?? -9) > 0.45; // (one knock — one hurt: they stay in touch for many steps)
+      if (rammed) e.drive.rammedAt = time;
       if (rammed) {
         const dmg = e.vehicle === 'bike' ? e.hp + 1 : close * D.ram * e.maxHp / 10 * (this.boosting ? TASKS.chase.boost.ram : 1);
         e.killedBy = 'ram';
-        if (e.applyDamage(dmg, time)) { run.events.emit('kill', e, time); this._wreck(e, close, side || ahead); }
+        if (e.applyDamage(dmg, time)) { run.events.emit('kill', e, time); this._wreck(e, close, hit.nx, hit.ny); }
         else run.events.emit('hit', e.x, e.y, dmg, false, e, 0);
         this._hurt(close * 0.45, time);
       }
-      this._hit((p.x + e.x) / 2, (p.y + e.y) / 2, close, side, e.vehicle);
+      this._hit(hit.cx, hit.cy, close, 0, e.vehicle);
     }
+    void dt;
+  }
+
+  /** D189: a man on foot in the car's way (the gate's agents, a roadblock's) — run down at speed. */
+  _runOver(e, time) {
+    const D = TASKS.chase.drive;
+    if (e.civilian || Math.hypot(this.vx, this.vy) < D.runOver) return;
+    const cs = Math.cos(this.heading), sn = Math.sin(this.heading), rx = e.x - this.x, ry = e.y - this.y;
+    const r = e.radius || 12;
+    if (Math.abs(rx * cs + ry * sn) > D.len / 2 + r || Math.abs(-rx * sn + ry * cs) > D.wide / 2 + r) return;
+    e.killedBy = 'ram';
+    if (e.applyDamage(e.hp + 1, time)) this.run.events.emit('kill', e, time);
+    this.vx *= 0.95; this.vy *= 0.95;
+    this._hit(e.x, e.y, 200, 0, 'man');
   }
 
   /**
    * D186: every chaser its own station (the spawns' stations alike — six of them piled up at the pier): the oldest
    * keeps the one it was given (beside the car); a later one, that taken — the car's other side, then the same a body
    * and a bit further ahead (the camera looks ahead: behind the car is off the screen), behind only last. A station off
-   * the road is no station. → drive.gap (along the road from the car), drive.lane (across; HumanAISystem._drive).
+   * the road is no station; D189 — nor one a car of the traffic is in or comes through soon (they rode through the
+   * parked rows). → drive.gap (along the road from the car), drive.lane (across; HumanAISystem._drive).
    */
-  _stations() {
+  _stations(dt = 0) {
     const E = this.run.enemies, room = this.half - 34, taken = this._taken || (this._taken = []), D0 = TASKS.chase.drive;
+    const dS = this.d;
     taken.length = 0;
     taken.push(0, this.d, D0.len, D0.wide); // (the car itself)
     const list = this._chasers || (this._chasers = []);
     list.length = 0;
     for (const e of E) if (e.drive && e.alive) list.push(e);
+    if (!list.length) return;
     list.sort((a, b) => (a.spawnIdx ?? a.id) - (b.spawnIdx ?? b.id));
+    // the traffic near: where each car is along the road from the car, and where it comes to in the next 1.4 s
+    const near = this._near || (this._near = []);
+    near.length = 0;
+    for (const c of this.traffic) {
+      const rs = c.s - this.s;
+      if (rs < -700 || rs > 1100) continue;
+      const to = rs + (c.v - this.us) * 1.4;
+      near.push(Math.min(rs, to), Math.max(rs, to), c.d, c.el, c.ew);
+    }
     for (const e of list) {
-      const D = e.drive, [l, w] = BODY[e.vehicle] || BODY.suv, by = e.vehicle === 'bike' ? 70 : 96;
+      // (D189: the car slow or standing — they stand off it: room to drive out, not a box round it)
+      const D = e.drive, [l, w] = BODY[e.vehicle] || BODY.suv, by = (e.vehicle === 'bike' ? 70 : 96) + clamp((140 - Math.abs(this.us)) / 140, 0, 1) * 70;
       if (D.gap0 === undefined) { D.gap0 = D.gap; D.side0 = D.side || 1; }
-      let bestGap = D.gap0, bestLane = this.d + D.side0 * by, put = false;
+      let bestGap = D.gap0, bestLane = dS + D.side0 * by, put = false;
+      // D189: the station it holds stays its own while it is one (free, on the road — a little slack at its edge): the
+      // car is driven across the road all the time now, and a plan made anew each step sent them from side to side
+      if (D.stG !== undefined) {
+        const gap = D.gap0 + STATION_STEPS[D.stG], lane = clamp(dS + (D.stC ? -D.side0 : D.side0) * by, -room, room);
+        if (Math.abs(dS + (D.stC ? -D.side0 : D.side0) * by) <= room + 18 && this._free(gap, lane, l, w)) { bestGap = gap; bestLane = lane; put = true; }
+      }
       for (let g = 0; g < STATION_STEPS.length && !put; g++) {
         const gap = D.gap0 + STATION_STEPS[g];
         for (let c = 0; c < 2 && !put; c++) {
-          const lane = this.d + (c ? -D.side0 : D.side0) * by;
+          const lane = dS + (c ? -D.side0 : D.side0) * by;
           if (Math.abs(lane) > room) continue;
           if (g === 0 && c === 0) { bestGap = gap; bestLane = lane; }
-          let free = true;
-          for (let i = 0; i < taken.length && free; i += 4) {
-            if (Math.abs(gap - taken[i]) < (l + taken[i + 2]) / 2 + 24 && Math.abs(lane - taken[i + 1]) < (w + taken[i + 3]) / 2 + 14) free = false;
-          }
-          if (free) { bestGap = gap; bestLane = lane; put = true; }
+          if (this._free(gap, lane, l, w)) { bestGap = gap; bestLane = lane; put = true; D.stG = g; D.stC = c; }
         }
       }
-      if (!put && Math.abs(bestLane) > room) bestLane = this.d - D.side0 * by; // (nothing free: its own wish, on the road)
-      D.gap = bestGap; D.lane = bestLane; D.side = Math.sign(bestLane - this.d) || D.side0;
+      if (!put) { D.stG = undefined; if (Math.abs(bestLane) > room) bestLane = dS - D.side0 * by; } // (nothing free: its own wish, on the road)
+      D.gap = bestGap; D.lane = bestLane; D.side = Math.sign(bestLane - dS) || D.side0;
       taken.push(bestGap, bestLane, l, w);
     }
+    // D189: before the pier's ramp they pull up (HumanAISystem._drive) — one behind another by their lanes, not all on
+    // one spot (four bikes stood in one another at its end)
+    const J = this.def.jump;
+    if (J && this.s > J[0] - 1600) {
+      list.sort((a, b) => b.drive.gap - a.drive.gap);
+      let left = 0, right = 0;
+      for (const e of list) {
+        const len = (BODY[e.vehicle] || BODY.suv)[0] + 26;
+        if (e.drive.lane >= this.d) { e.drive.endS = J[0] - 90 - left; left += len; } else { e.drive.endS = J[0] - 90 - right; right += len; }
+      }
+    }
+  }
+
+  /** A station (gap along the road from the car, lane across it) for a body l × w: nobody's yet, no traffic in it or coming through. */
+  _free(gap, lane, l, w) {
+    const taken = this._taken, near = this._near;
+    for (let i = 0; i < taken.length; i += 4) if (Math.abs(gap - taken[i]) < (l + taken[i + 2]) / 2 + 24 && Math.abs(lane - taken[i + 1]) < (w + taken[i + 3]) / 2 + 14) return false;
+    for (let i = 0; i < near.length; i += 5) if (Math.abs(lane - near[i + 2]) < (w + near[i + 4]) / 2 + 8 && gap > near[i] - (l + near[i + 3]) / 2 - 20 && gap < near[i + 1] + (l + near[i + 3]) / 2 + 20) return false;
+    return true;
   }
 
   /**
@@ -463,8 +747,10 @@ export class Chase {
     const R = this._roadOf(e);
     if (Math.abs(R.rd - this.d) >= (D.wide + w) / 2 + 10) return gap;
     const clear = (D.len + l) / 2 + 16;
-    if (R.ra < 0 && gap > -clear) return -clear;
-    if (R.ra > 0 && gap < clear) return clear;
+    // (D189: only one behind its tail / ahead of its nose — one beside it that the car swerves into does not drop back
+    // out of its way: it is rammed)
+    if (R.ra < -(clear - 40) && gap > -clear) return -clear;
+    if (R.ra > clear - 40 && gap < clear) return clear;
     return gap;
   }
 
@@ -473,10 +759,10 @@ export class Chase {
    * (`rtx, rty` along, `rnx, rny` across); kept in its `drive`.
    */
   _roadOf(e) {
-    const p = this.run.player, q = this._pt, D = e.drive, r = this._wp || (this._wp = { x: 0, y: 0, a: 0, nx: 0, ny: 0 });
-    // (along the car's own heading first, then onto the road's own line where it is — a hairpin turns back: 510 along it
-    // was ~350 along the car's heading)
-    let ra = (e.x - p.x) * Math.cos(q.a) + (e.y - p.y) * Math.sin(q.a);
+    const q = this._pt, D = e.drive, r = this._wp || (this._wp = { x: 0, y: 0, a: 0, nx: 0, ny: 0 });
+    // (along the road's heading at the car first, then onto the road's own line where it is — a hairpin turns back: 510
+    // along it was ~350 along that heading)
+    let ra = (e.x - this.x) * Math.cos(q.a) + (e.y - this.y) * Math.sin(q.a);
     for (let k = 0; k < 4; k++) {
       this.at(this.s + ra, r);
       const step = (e.x - r.x) * Math.cos(r.a) + (e.y - r.y) * Math.sin(r.a);
@@ -492,9 +778,11 @@ export class Chase {
   /**
    * D186: the chasers' vehicles at their stations (or knocked into one another) never in one another: pushed apart.
    * On their ways to their stations they pass by (held back, two in one lane beside the car locked up for good).
+   * D189: nor in the traffic's cars — a chaser gives way across the road (the car it brushed shoved a little).
    */
   _apart() {
     const E = this.run.enemies;
+    for (const e of E) if (e.drive && e.alive) this._roadOf(e); // (this step's places)
     const loose = (D) => (D.off || 0) > 50 && !D.kvx && !D.kvy; // (on its way, not knocked)
     for (let i = 0; i < E.length; i++) {
       const a = E[i];
@@ -515,14 +803,26 @@ export class Chase {
         const across = swapD ? false : swapS ? true : pd <= ps, k = across ? (Math.sign(dd) || 1) * pd * 0.5 : (Math.sign(ds) || 1) * ps * 0.5;
         const ux = across ? A.rnx : A.rtx, uy = across ? A.rny : A.rty;
         a.x -= ux * k; a.y -= uy * k; b.x += ux * k; b.y += uy * k;
+        A.ra -= across ? 0 : k; B.ra += across ? 0 : k; A.rd -= across ? k : 0; B.rd += across ? k : 0;
+      }
+    }
+    for (const e of E) {
+      if (!e.drive || !e.alive) continue;
+      const A = e.drive, [l, w] = BODY[e.vehicle] || BODY.suv, es = this.s + A.ra;
+      for (const c of this.traffic) {
+        const ds = c.s - es, dd = c.d - A.rd;
+        const ps = (l + c.el) / 2 - Math.abs(ds), pd = (w + c.ew) / 2 + 3 - Math.abs(dd);
+        if (ps <= 0 || pd <= 0) continue;
+        const sd = Math.sign(dd) || -(Math.sign(c.d) || 1);
+        e.x -= A.rnx * sd * pd * 0.85; e.y -= A.rny * sd * pd * 0.85; A.rd -= sd * pd * 0.85;
+        c.d += sd * pd * 0.15; c.w += sd * 30;
       }
     }
   }
 
   /** D186: a chaser down on the road — its vehicle slides on, spinning, slows to a stop (an SUV goes up in flames). */
-  _wreck(e, close, dir) {
-    const q = this._pt;
-    e.wreck = { vx: Math.cos(q.a) * this.speed * 0.6 + q.nx * dir * close * 0.6, vy: Math.sin(q.a) * this.speed * 0.6 + q.ny * dir * close * 0.6, spin: (Math.random() < 0.5 ? -1 : 1) * (2 + close / 120), boomAt: this.run.lastTime + 0.7 + Math.random() * 0.5 };
+  _wreck(e, close, nx, ny) {
+    e.wreck = { vx: this.vx * 0.6 + nx * close * 0.6, vy: this.vy * 0.6 + ny * close * 0.6, spin: (Math.random() < 0.5 ? -1 : 1) * (2 + close / 120), boomAt: this.run.lastTime + 0.7 + Math.random() * 0.5 };
   }
 
   /** The wrecks slide to a stop; an SUV's goes up (the blast's look and sound — no hurt: the FX only). */
@@ -557,15 +857,20 @@ export class Chase {
     }
   }
 
-  /** An SUV's ram (HumanAISystem: its swerve reached the car) — the car hurt, a jolt, a shove away; not too often. */
+  /**
+   * An SUV's ram (HumanAISystem: its swerve reached the car) — the car hurt, a jolt, thrown aside and turned (hit on
+   * its rear quarter its tail goes away from the SUV, its nose to it); not too often.
+   */
   ram(e, time) {
-    const C = TASKS.chase, p = this.run.player;
-    if (time - this.rammedAt < C.ramEvery) return false;
+    const C = TASKS.chase, D = C.drive, p = this.run.player;
+    if (time - this.rammedAt < C.ramEvery || this.inAir || this.landed) return false;
     this.rammedAt = time;
     p.applyDamage(C.ram, time);
-    const q = this._pt, side = Math.sign((e.x - p.x) * q.nx + (e.y - p.y) * q.ny) || 1;
-    this.w -= side * 300; // (shoved away from it)
-    this._hit((p.x + e.x) / 2, (p.y + e.y) / 2, 380, side, 'ram');
+    const cs = Math.cos(this.heading), sn = Math.sin(this.heading), rx = e.x - this.x, ry = e.y - this.y;
+    const along = rx * cs + ry * sn, side = Math.sign(-rx * sn + ry * cs) || 1;
+    this.vx += sn * side * C.ramShove; this.vy -= cs * side * C.ramShove;
+    this.yawRate = clamp(this.yawRate - ((side * clamp(along, -60, 60) * C.ramShove) / D.inertia) * 0.5, -3.6, 3.6);
+    this._hit((this.x + e.x) / 2, (this.y + e.y) / 2, 380, side, 'ram');
     this.run.events.emit('ram', e);
     return true;
   }

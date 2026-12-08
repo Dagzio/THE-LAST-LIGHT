@@ -122,10 +122,10 @@ export function levelLights(level) {
   for (const p of level.props) {
     const list = PROP_LIGHTS[p.type];
     if (!list || p.lit === false) continue;
-    const rot = (p.rot | 0) & 3;
-    const fx = [0, -1, 0, 1][rot], fz = [1, 0, -1, 0][rot]; // the prop's front: south at 0, west at 1, north at 2, east at 3
+    const rot = (p.rot | 0) & 3, B = (rot * Math.PI) / 2 + (p.yaw || 0); // (D189: + its own turn — a lamp along a bending road)
+    const fx = p.yaw ? -Math.sin(B) : [0, -1, 0, 1][rot], fz = p.yaw ? Math.cos(B) : [1, 0, -1, 0][rot]; // the prop's front: south at 0, west at 1, north at 2, east at 3
     for (const [kind, f, s, sx, sz] of list) {
-      const turned = rot % 2 === 1;
+      const turned = p.yaw ? Math.abs(Math.sin(B)) > 0.707 : rot % 2 === 1;
       out.push({ x: p.x + fx * f - fz * s, z: p.y + fz * f + fx * s, kind, sx: turned ? sz : sx, sz: turned ? sx : sz });
     }
   }

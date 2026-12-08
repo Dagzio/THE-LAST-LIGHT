@@ -267,7 +267,7 @@ export class MissionTasks {
     if (o.type === 'inspect') { const s = this._spots(o); return `${s.filter((pk) => pk.taken).length}/${s.length}`; }
     if (o.type === 'defend') return Math.min(100, Math.floor((this.defendTime / o.duration) * 100));
     if (o.type === 'capture') { const t = this._captureTarget(o); return t && t.ai.mode === 'cast' ? Math.max(0, Math.ceil(t.ai.castUntil - this.run.lastTime)) : null; } // D150
-    if (o.type === 'drive' && this.chase) return Math.max(0, Math.round((Math.min(this.chase.length, o.until ?? this.chase.length) - this.chase.s) / 30)); // D177: the m left of the phase
+    if (o.type === 'drive' && this.chase) return Math.max(0, Math.round((Math.min(this.chase.length, o.until ?? this.chase.length) - this.chase.s) / 150) * 5); // D177: the m left of the phase (D189: by 5 — the HUD's line is not rewritten every step)
     if (o.type === 'tail') { // D176: his distance (m); lost from view — the s left (red)
       const c = this._tailOf(o), p = this.run.player;
       if (!c) return null;
@@ -870,9 +870,12 @@ export class MissionTasks {
       const w = run.weaponStates[id];
       if (w) { w.ammo = ammo; w.reserve = reserve; w.reloading = false; }
     }
+    const LO = run.level.loadout || {};
+    if (LO.infiniteAmmo) for (const id of run.inventory) run.weaponStates[id].reserve = Infinity; // D189: the chase's guns (a saved ∞ is no number)
     run.weapon = run.weaponStates[cp.current] || run.weaponStates[run.inventory[0]];
     run.weaponStats = run.weapon.stats;
     for (const t of Object.keys(run.grenades.stock)) run.grenades.stock[t] = cp.grenades[t] | 0;
+    if (LO.fullGrenades) for (const [t, n] of Object.entries(LO.grenades || {})) run.grenades.stock[t] = Math.max(run.grenades.stock[t] | 0, n); // D189 (user): the chase — all of them again at a restart
     Object.assign(run.has, cp.has);
     for (const pk of run.pickups) if (cp.taken.includes(pk.def.id)) { pk.taken = true; pk.openedAt = 0; }
     for (const d of run.doors) if (cp.unlocked.includes(d.id)) d.locked = false;

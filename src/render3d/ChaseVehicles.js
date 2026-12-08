@@ -9,10 +9,16 @@
 // tyres leave black marks and smoke when they slide or lock; a knock throws sparks; the road's traffic (parked, going,
 // oncoming, the jam — their own bodies and lights); a rammed SUV rolls over sliding and goes up in fire and black smoke,
 // a bike lies on its side. Particles on the game clock (a pause holds them); 7 draw calls besides the bodies.
+// D189 (user: "improve the hero's car model; seat him in the passenger's window; cars stood across the road"): Lyra's
+// sedan is built in code now (render3d/ChaseCar.js — its front wheels turn with the wheel); the car is a free body
+// (systems/Chase.js): drawn at its own place and heading, its four tyres mark the road by each axle's slip; a traffic
+// car whose pictures run along z (Marseille's) is turned to its way (they stood across the lanes).
 import * as THREE from '../../lib/three.module.js';
 import { VIEW_ATLASES, propViewTexture } from './propViews.js';
 import { OFFICE_BUILDS } from './officeBuilds.js';
 import { sceneTexture } from './OfficeScene.js';
+import { VEHICLE_HULLS } from '../data/vehicleHulls.js';
+import { buildSedan, SEDAN_SIZE, SEDAN_WHEEL } from './ChaseCar.js';
 
 const SKIDS = 700, SMOKE = 140, GLOW = 160, CONES = 40, SPARKS = 120;
 const P = new THREE.Vector3(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), C = new THREE.Color();
@@ -33,18 +39,25 @@ export class ChaseVehicles {
     // Lyra's car: its turn (yaw) → its body (roll, pitch) → the hull
     this.carYaw = new THREE.Group(); this.carBody = new THREE.Group();
     this.carYaw.add(this.carBody); this.group.add(this.carYaw);
-    this.car = this._hull(def.car || 'europe_l05/sedan_silver_lights_on', 0xffffff, 1.15);
-    if (this.car) this.carBody.add(this.car);
+    // D189: the sedan built in code — its body (rolls, pitches) and its front wheels (on the ground; they turn)
+    const sedan = buildSedan();
+    this.sedan = sedan;
+    this.car = new THREE.Mesh(sedan.body, sedan.material);
+    this.car.castShadow = true;
+    this.car.userData.size = SEDAN_SIZE;
+    this.carBody.add(this.car);
+    this.wheels = [-1, 1].map((sd) => { const w = new THREE.Mesh(sedan.wheel, sedan.material); w.position.set(SEDAN_WHEEL.x, SEDAN_WHEEL.y, sd * SEDAN_WHEEL.z); w.castShadow = true; this.carYaw.add(w); return w; });
     this.roll = 0; this.pitch = 0; this.lastTime = -1;
     const soft = softTexture(), wedge = wedgeTexture();
     // the skid marks (a ring of dark strips on the road), the smoke (normal blending: it can be dark), the glows and
     // sparks and fire (added light), the headlights' light on the road
     this.skids = instanced(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x030303, transparent: true, opacity: 0.68, depthWrite: false }), SKIDS, this.group, 1);
-    this.skidN = 0; this.skidUsed = 0; this.lastWheel = [null, null];
+    this.skidN = 0; this.skidUsed = 0; this.lastWheel = [null, null, null, null];
     this.smoke = new Particles(this.group, SMOKE, THREE.NormalBlending, soft, 6);
     this.fire = new Particles(this.group, SPARKS, THREE.AdditiveBlending, soft, 9);
     this.glows = new Particles(this.group, GLOW, THREE.AdditiveBlending, soft, 10);
-    this.cones = instanced(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({ map: wedge, color: 0xfff0d0, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }), CONES, this.group, 2);
+    // (D189: by daylight the head lights hardly show on the road — level.chase.lampK)
+    this.cones = instanced(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({ map: wedge, color: 0xfff0d0, transparent: true, opacity: 0.55 * (def.lampK ?? 1), depthWrite: false, blending: THREE.AdditiveBlending }), CONES, this.group, 2);
     this.knocks = []; this._unsub = null; this._run = null;
     this.smokeAcc = 0;
   }
@@ -58,7 +71,11 @@ export class ChaseVehicles {
       const [w, d, h] = item.size, W = w * 30, D = d * 30, H = h * 30, out = [];
       OFFICE_BUILDS.hull({ item, A, key }, out, W, D, H);
       if (!out.length) return null;
-      g = { geo: out[0], len: W, wide: D, high: H };
+      // D189 (user's screenshot: the black cars stood across the lanes, in one another): a body whose pictures run
+      // along z (Marseille's cars) is turned so its length — its nose — lies along +x, as the rest
+      const longZ = (VEHICLE_HULLS[key] || {}).long === 'z';
+      if (longZ) out[0].rotateY(Math.PI / 2);
+      g = { geo: out[0], len: longZ ? D : W, wide: longZ ? W : D, high: H };
       this.geos.set(key, g);
     }
     const mk = `${key}|${tint}|${lift}`;
@@ -105,7 +122,7 @@ export class ChaseVehicles {
   /**
    * @param {import('../core/MissionRun.js').MissionRun} run
    * @param {(e) => {x:number,y:number}} posOf interpolated place of a man (or of a traffic car)
-   * @param {{x:number,y:number}} hero interpolated place of the hero
+   * @param {{x:number,y:number}} hero interpolated place of the car's middle (D189: the hero sits in its window)
    * @param {THREE.Quaternion} faceCam the camera-facing turn (the puffs)
    * @param {number} alpha the in-between of the last two steps
    */
@@ -122,21 +139,24 @@ export class ChaseVehicles {
     const dt = this.lastTime < 0 ? 0 : Math.min(0.1, Math.max(0, time - this.lastTime));
     this.lastTime = time;
     this.glows.begin(faceCam); this.coneN = 0;
-    // ---- Lyra's car: along its way, its body rolling / pitching, its drift; its lights
-    const hd = lerpA(ch.prevHeading ?? ch.heading, ch.heading, alpha);
-    if (this.car) {
+    // ---- Lyra's car: at its own place and heading (a free body — it slides), its body rolling / pitching on its
+    // wheels, the front pair turned with the wheel; its lights
+    const hd = lerpA(ch.prevHeading ?? ch.heading, ch.heading, alpha), ch_c = Math.cos(hd), ch_s = Math.sin(hd);
+    {
       const j = ch.jolt > 0 ? Math.sin(time * 70) * 3 * Math.min(1, ch.jolt / 0.35) : 0;
-      this.carYaw.position.set(hero.x + Math.sin(hd) * j, ch.air || 0, hero.y - Math.cos(hd) * j); // (D186: the jump onto the ferry)
+      this.carYaw.position.set(hero.x + ch_s * j, ch.air || 0, hero.y - ch_c * j); // (D186: the jump onto the ferry)
       this.carYaw.rotation.y = -hd;
       const kk = Math.min(1, dt * 7);
-      this.roll += (Math.max(-0.11, Math.min(0.11, ch.latAcc * 0.00008)) - this.roll) * kk;
-      this.pitch += (Math.max(-0.07, Math.min(0.06, ch.lonAcc * 0.00011)) - this.pitch) * kk;
+      // (pulled to its right in a right turn — the body leans out of it, to its left; the nose dips under the brakes)
+      this.roll += (Math.max(-0.085, Math.min(0.085, -ch.latAcc * 0.00016)) - this.roll) * kk;
+      this.pitch += (Math.max(-0.07, Math.min(0.055, ch.lonAcc * 0.00011)) - this.pitch) * kk;
       this.carBody.rotation.set(this.roll, 0, this.pitch);
-      this.carYaw.visible = run.player.alive || true;
+      for (const w of this.wheels) w.rotation.y = -(ch.wheel || 0);
       this._lights(hero.x, hero.y, hd, this.car.userData.size, 1, ch.braking ? 1 : 0.35, true);
+      if (ch.speed < -15) for (const sd of [-1, 1]) this.glows.put(hero.x - ch_c * 69 - ch_s * sd * 11, 22 + (ch.air || 0), hero.y - ch_s * 69 + ch_c * sd * 11, 9, 1, 1, 0.95, 0.8); // (reversing: its white lamps)
     }
     // ---- D186: the ram's lunge — flames from the exhaust; the debris in the lanes
-    if (ch.boosting && dt > 0) for (let i = 0; i < 3; i++) { const c = Math.cos(hd), s = Math.sin(hd), sd = i % 2 ? 1 : -1; this.fire.emit({ x: hero.x - c * 74 - s * sd * 14, y: 9 + (ch.air || 0), z: hero.y - s * 74 + c * sd * 14, vx: -c * 160, vy: 10, vz: -s * 160, s0: 16, s1: 5, life: 0.22, r: 1, gr: 0.62, b: 0.25, a: 0.9 }); }
+    if (ch.boosting && dt > 0) for (let i = 0; i < 3; i++) { const sd = i % 2 ? 1 : -1; this.fire.emit({ x: hero.x - ch_c * 74 - ch_s * sd * 14, y: 9 + (ch.air || 0), z: hero.y - ch_s * 74 + ch_c * sd * 14, vx: -ch_c * 160, vy: 10, vz: -ch_s * 160, s0: 16, s1: 5, life: 0.22, r: 1, gr: 0.62, b: 0.25, a: 0.9 }); }
     this._debris(ch);
     // ---- the traffic
     const seen = this._seenT || (this._seenT = new Set());
@@ -156,7 +176,8 @@ export class ChaseVehicles {
       v.rotation.y = -a;
       if (c.dead && !v.userData.dark) { v.userData.dark = true; v.material = v.material.clone(); v.material.color.multiplyScalar(0.62); }
       // (parked by the kerb: dark; standing in the jam: its brake lights; moving: its headlights, its tail lights)
-      if (!c.dead) { const parked = c.v === 0 && Math.abs(c.lane) > 140; if (!parked) this._lights(at.x, at.y, a, v.userData.size, c.v !== 0 ? 0.55 : 0, c.v !== 0 ? 0.3 : 0.65, false); }
+      // (D189: by what it was doing before the car came — one shoved on does not switch its lights on; a roadblock's car stands dark)
+      if (!c.dead && !c.turn0) { const parked = !c.v0 && Math.abs(c.lane) > 140; if (!parked) this._lights(at.x, at.y, a, v.userData.size, c.v0 ? 0.55 : 0, c.v0 ? 0.3 : 0.65, false); }
     }
     for (const [id, v] of this.cars) if (!seen.has(id)) { this.group.remove(v); this.cars.delete(id); }
     // ---- the chasers' vehicles
@@ -203,8 +224,8 @@ export class ChaseVehicles {
   /** D186: the debris in the lanes — a crate (planks), a barrel, a fruit stall's box (its oranges on it): tumbling when hit. */
   _debris(ch) {
     if (!this.debrisMat) {
-      this.debrisMat = { crate: new THREE.MeshLambertMaterial({ map: sceneTexture('istanbul/wood_planks_dark.webp', 4), color: 0xd9b38a }), barrel: new THREE.MeshLambertMaterial({ color: 0x8a3524 }), fruit: new THREE.MeshLambertMaterial({ color: 0xff8a1e }) };
-      this.debrisGeo = { crate: new THREE.BoxGeometry(26, 22, 26).translate(0, 11, 0), barrel: new THREE.CylinderGeometry(10, 10, 28, 12).translate(0, 14, 0), fruit: new THREE.SphereGeometry(13, 8, 6).scale(1, 0.55, 1).translate(0, 22, 0) };
+      this.debrisMat = { crate: new THREE.MeshLambertMaterial({ map: sceneTexture('istanbul/wood_planks_dark.webp', 4), color: 0xd9b38a }), barrel: new THREE.MeshLambertMaterial({ color: 0x8a3524 }), fruit: new THREE.MeshLambertMaterial({ color: 0xff8a1e }), cone: new THREE.MeshLambertMaterial({ color: 0xff6a1a }) };
+      this.debrisGeo = { crate: new THREE.BoxGeometry(26, 22, 26).translate(0, 11, 0), barrel: new THREE.CylinderGeometry(10, 10, 28, 12).translate(0, 14, 0), fruit: new THREE.SphereGeometry(13, 8, 6).scale(1, 0.55, 1).translate(0, 22, 0), cone: new THREE.ConeGeometry(6.5, 19, 10).translate(0, 10.5, 0), foot: new THREE.BoxGeometry(14, 1.6, 14).translate(0, 0.8, 0) }; // (D189: a roadblock's cones)
       this.debrisViews = new Map();
     }
     const seen = this._seenD || (this._seenD = new Set());
@@ -215,6 +236,7 @@ export class ChaseVehicles {
       if (!v) {
         v = new THREE.Group();
         if (o.kind === 'barrel') v.add(new THREE.Mesh(this.debrisGeo.barrel, this.debrisMat.barrel));
+        else if (o.kind === 'cone') { v.add(new THREE.Mesh(this.debrisGeo.cone, this.debrisMat.cone)); v.add(new THREE.Mesh(this.debrisGeo.foot, this.debrisMat.cone)); }
         else { v.add(new THREE.Mesh(this.debrisGeo.crate, this.debrisMat.crate)); if (o.kind === 'fruit') v.add(new THREE.Mesh(this.debrisGeo.fruit, this.debrisMat.fruit)); }
         for (const m of v.children) m.castShadow = true;
         v.rotation.order = 'YXZ';
@@ -254,26 +276,33 @@ export class ChaseVehicles {
     }
   }
 
-  /** The rear tyres' marks (a strip from the last mark) and smoke, while the car slides / its brakes lock. */
+  /**
+   * The tyres' marks (a strip from each wheel's last mark) and smoke. D189: the four of them by their own axle — the
+   * rear's while it slides out (the drift, the hand brake), the front's while it scrubs wide; all four with the brakes
+   * locked. None in the air.
+   */
   _tyres(ch, hero, hd, dt) {
-    const on = ch.slip > 0.22 || ch.braking;
-    const c = Math.cos(hd), s = Math.sin(hd);
-    for (let w = 0; w < 2; w++) {
-      const sd = w ? 1 : -1, x = hero.x - c * 44 - s * sd * 20, y = hero.y - s * 44 + c * sd * 20;
+    const c = Math.cos(hd), s = Math.sin(hd), fly = (ch.air || 0) > 1 || ch.inAir;
+    const going = Math.abs(ch.speed) + Math.abs(ch.side || 0) > 70;
+    const rear = !fly && going && (ch.slipR > 1.3 || (ch.ctl && ch.ctl.hand) || ch.lockup);
+    const front = !fly && going && (ch.slipF > 2.4 || ch.lockup);
+    for (let w = 0; w < 4; w++) {
+      const fw = w < 2 ? -SEDAN_WHEEL.x : SEDAN_WHEEL.x, sd = w % 2 ? 1 : -1, on = w < 2 ? rear : front;
+      const x = hero.x + c * fw - s * sd * 24, y = hero.y + s * fw + c * sd * 24;
       const last = this.lastWheel[w];
       if (!on) { this.lastWheel[w] = null; continue; }
       if (!last) { this.lastWheel[w] = { x, y }; continue; }
       const d = Math.hypot(x - last.x, y - last.y);
       if (d < 7) continue;
-      this._skid(last.x, last.y, x, y, 9);
-      this.lastWheel[w] = { x, y };
+      if (d < 120) this._skid(last.x, last.y, x, y, 8);
+      last.x = x; last.y = y;
     }
-    if (on && dt > 0) {
-      this.smokeAcc += dt * (10 + 40 * ch.slip);
+    if ((rear || front) && dt > 0) {
+      this.smokeAcc += dt * (8 + 44 * ch.slip);
       while (this.smokeAcc >= 1) {
         this.smokeAcc -= 1;
-        const sd = Math.random() < 0.5 ? -1 : 1, x = hero.x - c * 46 - s * sd * 20, y = hero.y - s * 46 + c * sd * 20;
-        this.smoke.emit({ x, y: 4, z: y, vx: -c * 30 + (Math.random() - 0.5) * 30, vy: 8 + Math.random() * 10, vz: -s * 30 + (Math.random() - 0.5) * 30, s0: 14, s1: 64 + 30 * ch.slip, life: 0.9 + Math.random() * 0.6, r: 0.72, gr: 0.72, b: 0.74, a: 0.34 + 0.25 * ch.slip });
+        const sd = Math.random() < 0.5 ? -1 : 1, fw = rear ? -SEDAN_WHEEL.x - 4 : SEDAN_WHEEL.x, x = hero.x + c * fw - s * sd * 24, y = hero.y + s * fw + c * sd * 24;
+        this.smoke.emit({ x, y: 4, z: y, vx: (ch.vx || 0) * 0.12 + (Math.random() - 0.5) * 30, vy: 8 + Math.random() * 10, vz: (ch.vy || 0) * 0.12 + (Math.random() - 0.5) * 30, s0: 14, s1: 64 + 30 * ch.slip, life: 0.9 + Math.random() * 0.6, r: 0.78, gr: 0.78, b: 0.8, a: 0.26 + 0.22 * ch.slip });
       }
     } else this.smokeAcc = 0;
   }
@@ -327,8 +356,8 @@ export class ChaseVehicles {
       this.dmgAcc -= 1;
       const ox = (Math.random() - 0.5) * 18, oz = (Math.random() - 0.5) * 18;
       const dark = st >= 2 ? 0.12 : 0.6;
-      this.smoke.emit({ x: fx + ox, y: 30, z: fy + oz, vx: -c * ch.speed * 0.5, vy: 30, vz: -s * ch.speed * 0.5, s0: 12, s1: 70, life: 1.2, r: dark, gr: dark, b: dark * 1.05, a: 0.55 });
-      if (st >= 2 && Math.random() < 0.5) this.fire.emit({ x: fx + ox, y: 34, z: fy + oz, vx: -c * ch.speed * 0.4, vy: 30, vz: -s * ch.speed * 0.4, s0: 14, s1: 4, life: 0.35, r: 1, gr: 0.55, b: 0.15, a: 0.9 });
+      this.smoke.emit({ x: fx + ox, y: 30, z: fy + oz, vx: (ch.vx || 0) * 0.25, vy: 34, vz: (ch.vy || 0) * 0.25, s0: 12, s1: 70, life: 1.2, r: dark, gr: dark, b: dark * 1.05, a: 0.55 });
+      if (st >= 2 && Math.random() < 0.5) this.fire.emit({ x: fx + ox, y: 34, z: fy + oz, vx: (ch.vx || 0) * 0.5, vy: 30, vz: (ch.vy || 0) * 0.5, s0: 14, s1: 4, life: 0.35, r: 1, gr: 0.55, b: 0.15, a: 0.9 });
     }
     void time;
   }
@@ -341,6 +370,7 @@ export class ChaseVehicles {
     for (const o of [this.skids, this.cones]) { o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
     for (const p of [this.smoke, this.fire, this.glows]) p.dispose();
     if (this.debrisGeo) { for (const g of Object.values(this.debrisGeo)) g.dispose(); for (const m of Object.values(this.debrisMat)) m.dispose(); }
+    if (this.sedan) { this.sedan.body.dispose(); this.sedan.wheel.dispose(); this.sedan.material.dispose(); this.sedan.sky.dispose(); }
   }
 }
 

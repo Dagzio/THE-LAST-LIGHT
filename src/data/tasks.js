@@ -94,42 +94,70 @@ export const TASKS = {
     smoke: 0.75,        // part of the health below which the car smokes…
     fire: 0.5,          // …burns…
     slow: 0.25,         // …and loses speed
-    slowMult: 0.65,     // its speed then
-    accel: 1.6,         // 1/s: how fast the car takes its road's speed
+    slowMult: 0.72,     // its top speed then
+    armor: 0.5,         // D189: the hurt he takes in the car × (its body takes the rest: twice the chasers, the wheel in his hands)
     ram: 12,            // an SUV's ram: the car's damage…
     ramEvery: 2.5,      // …not more often than this (s)
-    ramReach: 64,       // units: a swerving SUV this near the car hits it
+    ramReach: 74,       // units: a swerving SUV this near the car's middle hits it (their bodies touch at ~61 side by side)
+    ramShove: 210,      // units/s: the car thrown aside by it (and turned, hit on its rear / front quarter)
     catchUp: { bike: 230, suv: 160 }, // units/s over the car's speed a chaser closes in at
     sight: 760,         // units: a chaser fires at the car this near (and on the screen — D82)
-    ride: 26,           // the hero's height in the sunroof (presentation)
-    maxRiding: 6,       // chasers riding at once at most (a road's spawn waits for room)
+    maxRiding: 7,       // chasers riding at once at most (a road's spawn waits for room) — D189: 6 → 7 (more of them)
     leftBehind: 1400,   // units: a chaser (or a wreck) this far from the car is gone
-    // D186 (user: "the driving physics as in Smash Cops" — on rails, but driven): the stick / keys steer across the road
-    // and work the throttle (Lyra keeps her lane plan when they are let go); the tyres' grip, the slide, the knocks
+    // D189 (user: "seat him in the passenger's seat, leaning out of the window"): the hero in the front passenger's
+    // window — his place in the car's frame (units: forward of its middle, to its right), his feet's height, his lean
+    // out of it (rad, about the car's length); his shots come from there
+    seat: { fwd: 4, side: 25, lift: 1, lean: 0.36 },
+    // D189 (user: "free driving, no auto-driving — a realistic car: the speed building up, slides, a light drift"):
+    // the car is a body on the plane (30 units — a metre): its engine pulls along its nose (the less the faster it
+    // goes), its front wheels are turned (the faster, the less lock), each axle's tyres hold a sideways pull up to
+    // their grip by their slip angle — beyond it they slide (the rear on the gas in a hard corner, under the hand
+    // brake: the drift); the kerbs, the traffic and the chasers knock it by their closing speed (it turns hit off
+    // its middle).
     drive: {
-      steer: 330,        // units/s: the sideways speed the stick asks for (full)
-      grip: 820,         // units/s²: the sideways pull the tyres hold…
-      slideGrip: 560,    // …while sliding
-      cornerGrip: 0.29,  // a corner's pull beyond this part of the grip slides the car outward (a hairpin at ~290 units/s: the
-                         // road's 250 holds, the gas drifts it)
-      drift: 0.0035,     // rad of the body's drift per unit/s² of that excess
-      boost: 0.32,       // the stick forward: the road's speed × (1 + this)
-      brakeTo: 0.5,      // the stick back: down to the road's speed × this
-      accel: 300, brake: 760, // units/s²
-      edge: 34,          // the car's half width + a little: how near the road's edge it comes
-      bounce: 0.38,      // a kerb hit: the sideways speed back ×
-      scrape: 0.93,      // …the speed ×
-      maxDrift: 0.62,    // rad: the body's angle off its way in a slide at most
+      keys: 'car',       // the keyboard: 'car' — W the gas, S the brake / reverse, A / D the wheel; 'screen' — as the phone's
+                         // stick (pushed where to go: the wheel and the gas follow)
+      top: 470,          // units/s (~56 km/h at the level's scale): the engine's pull is gone at this speed
+      accel: 250,        // units/s²: its pull from a stand (× (1 − speed / top))
+      revTop: 150, revAccel: 190, // reverse
+      brake: 430,        // units/s²
+      handBrake: 120,    // …the hand brake's own (the rear wheels locked)
+      roll: 26,          // units/s²: rolling on, the gas let go…
+      dragK: 0.1,        // …+ this × the speed
+      grip: 400,         // units/s²: the sideways pull all four tyres hold together
+      rearBias: 1.08,    // the rear axle's part of it × (over 1: the nose pushes wide first — a stable car)
+      slipPeak: 0.12,    // rad: a tyre's slip angle at its full grip…
+      slideGrip: 0.85,   // …sliding well beyond it it holds this part
+      slipEps: 30,       // units/s: (the slip angle's sum at a crawl — no shiver standing)
+      handGrip: 0.3,     // the rear's grip under the hand brake ×
+      powerSlide: 0.32,  // the rear's grip lost to full gas at its limit (the tail steps out on the gas)
+      transfer: 0.15,    // the grip moved to the front axle under full brakes (to the rear on the gas)
+      lock: 0.6,         // rad: the front wheels' lock at a crawl…
+      lockGrip: 0.85, lockOver: 1, // …at speed: what this part of the grip takes + this many slip peaks (full lock — the front at its peak)
+      steerRate: 3.4,    // 1/s: the wheel turned from the keys (to full lock in ~0.3 s)…
+      steerBack: 6,      // …and let go
+      caster: 0.85,      // the wheel let go follows the front's own way (a slide straightens itself)
+      pointGain: 2.4,    // the stick: the wheel's part of its lock per rad between the nose and the stick
+      wheelbase: 84, inertia: 2100, // units; units² (its turning about its middle)
+      substeps: 4,
+      maxDrift: 0.5,     // rad: the body's angle off its way a slide is held within…
+      driftHold: 14,     // …1/s² per rad beyond it (it does not spin round by itself)
       len: 140, wide: 58, // the car's body (units)
+      kerbBounce: 0.2, kerbRub: 0.35, // a kerb: the speed into it given back ×, the rub along it
+      carBounce: 0.2,    // a car hit: the same
+      spin: 0.4,         // a knock off its middle turns it × (1 — a free body)
       hit: 0.035,        // hp per unit/s of a knock's closing speed (over `hitFrom`)
       hitFrom: 90,
-      ram: 0.11,         // a chaser rammed: its hp per unit/s of the closing speed
-      lyraSteer: 3.2,    // 1/s: Lyra's pull back to her lane plan
+      ram: 0.055,        // a chaser rammed: its hp per unit/s of the car's speed into it (× its health / 10: an SUV takes two or three good swerves)
+      runOver: 90,       // units/s: a man on foot in the car's way goes down from this speed
+      rolling: 260,      // units/s: the car's speed at a later phase's start (a restart there); the level's start — a stand
+      lane: -62,         // …its place across the road there (our half's middle)
+      jumpMin: 300, jumpMax: 420, // units/s: its speed over the pier's end (Lyra floors it; the ferry's deck is short)
     },
-    // units: the traffic comes in this far ahead, goes this far behind; a knocked car's share of the push
-    traffic: { ahead: 1500, behind: 900, kick: 0.9 },
-    // D186: the ram (DASH — Space / the button, Smash Cops' lunge): the speed ×mult (units/s² to it) for `time` s, the ram's
-    // hurt ×ram; again in `every` s (its cooldown fills the button's ring)
-    boost: { mult: 1.65, accel: 900, time: 0.65, every: 2.8, ram: 1.9 },
+    // units: the traffic comes in this far ahead, goes this far behind
+    traffic: { ahead: 1500, behind: 900 },
+    // D186: the ram (DASH — Space / the button, Smash Cops' lunge): a burst (units/s² up to the top speed ×mult) for
+    // `time` s, the ram's hurt ×ram; again in `every` s (its cooldown fills the button's ring)
+    boost: { mult: 1.35, accel: 620, time: 0.65, every: 2.8, ram: 1.9 },
   },
 };

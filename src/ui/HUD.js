@@ -512,8 +512,9 @@ export class HUD {
     }
     if (w.ammo !== c.ammo) { c.ammo = w.ammo; el.ammo.textContent = String(w.ammo); }
     // D87: a gun with counted rounds shows the reserve after the slash (else the magazine size, as before)
-    const mag = Number.isFinite(w.reserve) ? w.reserve : w.stats.magazineSize;
-    if (mag !== c.mag) { c.mag = mag; el.mag.textContent = String(mag); }
+    // D189 (user: the chase — "infinite rounds, the infinity sign"): rounds not counted — ∞
+    const mag = Number.isFinite(w.reserve) ? w.reserve : '∞';
+    if (mag !== c.mag) { c.mag = mag; el.mag.textContent = String(mag); el.mag.classList.toggle('inf', mag === '∞'); }
     // D167 (user): two slots — 1 the pistol, 2 the other gun (an empty one shown dim)
     const slotIds = [run.slotWeapon(0) || 'pistol', run.slotWeapon(1) || 'smg'];
     const slotN = (id) => slotOf(id) + 1; // (its key: 1 / 2)
@@ -585,6 +586,8 @@ export class HUD {
         c.objKey = fullKey; c.objIdx = run.objectiveIndex;
         el.objKicker.textContent = T('hud.objective', { n: Math.min(run.objectiveIndex + 1, run.level.objectives.length), total: run.level.objectives.length });
         el.objText.textContent = o ? T(tk, { p: pr ?? 0 }) : '';
+        // D189: an objective's own keys as chips (the chase: the driving keys) — the PC only
+        if (o && o.keys && !this.game.touchMode) for (const k of o.keys) { const b = document.createElement('kbd'); b.className = 'obj-key'; b.textContent = k.startsWith('key.') ? T(k) : k; el.objText.append(' ', b); }
         this._fitObjective();
         if (fresh) { el.objective.classList.remove('pop'); void el.objective.offsetWidth; el.objective.classList.add('pop'); invalidateHudBlockers(); }
       }
@@ -632,6 +635,9 @@ export class HUD {
     const fd = running || run.transit ? Math.round((run.transitFade || 0) * 100) : 0;
     if (fd !== c.fade && el.stairFade) { c.fade = fd; el.stairFade.style.opacity = String(fd / 100); }
     // D149: sneaking — the touch button lit, the "C · SNEAKING" tag on the HUD plate
+    // D189: in the car — no sneaking: its button / its tag are not shown
+    const inCar = !!run.chase;
+    if (inCar !== c.inCar) { c.inCar = inCar; el.screen.classList.toggle('in-car', inCar); }
     const sneak = running && run.modeId === 'mission' && !!run.player.sneak;
     if (sneak !== c.sneak) { c.sneak = sneak; if (el.sneakBtn) el.sneakBtn.classList.toggle('active', sneak); if (el.sneak) el.sneak.classList.toggle('on', sneak); }
 

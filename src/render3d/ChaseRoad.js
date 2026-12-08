@@ -42,6 +42,17 @@ export class ChaseRoad {
     const faces = [this._strip(walkOk, HALF, HALF, WALK_Y, ROAD_Y, 0, 0.12, 60), this._strip(walkOk, -HALF, -HALF, ROAD_Y, WALK_Y, 0, 0.12, 60),
       this._strip(walkOk, HALF + WALK, HALF + WALK, 0, WALK_Y, 0, 0.12, 60), this._strip(walkOk, -HALF - WALK, -HALF - WALK, WALK_Y, 0, 0, 0.12, 60)];
     this._add(merge(faces), kerb);
+    // D189: guard rails along the hill's road (level.chase.rails: [from s, to s]) — a steel band on the pavements' outer
+    // edges, its posts
+    if (C.rails && C.rails.length) {
+      const railOk = (i) => C.rails.some(([s0, s1]) => cum[i] >= s0 && cum[i] <= s1);
+      const rail = new THREE.MeshLambertMaterial({ color: 0xc3c8ce, side: THREE.DoubleSide });
+      this.disposables.push(rail);
+      const R = HALF + WALK - 3, parts = [this._strip(railOk, R, R, 9, 17, 0, 1, 60), this._strip(railOk, -R, -R, 9, 17, 0, 1, 60)];
+      for (let i = 0; i < P.length; i += 3) if (railOk(i)) for (const sd of [-1, 1]) parts.push(new THREE.BoxGeometry(2.4, 15, 2.4).translate(P[i][0] + nx[i] * sd * (R + 1.4), 4 + 7.5, P[i][1] + ny[i] * sd * (R + 1.4)));
+      const m = this._add(merge(parts.map((g) => { if (g && g.attributes.uv) g.deleteAttribute('uv'); return g; })), rail);
+      if (m) m.castShadow = true;
+    }
     if (C.span) this._cables(C.span);
   }
 

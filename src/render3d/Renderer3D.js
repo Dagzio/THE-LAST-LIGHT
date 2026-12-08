@@ -1262,7 +1262,15 @@ export class Renderer3D {
       this.snipeX = (this.snipeX || 0) + (sx - (this.snipeX || 0)) * k; this.snipeY = (this.snipeY || 0) + (sy - (this.snipeY || 0)) * k;
     }
     fx += this.snipeX || 0; fy += this.snipeY || 0;
-    if (run.chase) { const L = Math.min(300, run.chase.speed * 0.75); fx += Math.cos(run.chase.heading) * L; fy += Math.sin(run.chase.heading) * L; } // D177: ahead of the car
+    // D177: ahead of the car. D189 (the car is driven now — what is round it matters; going up the screen at speed it
+    // sat at the bottom edge, on a phone — below it): the way it goes (it slides), a fifth of the view at most (the
+    // view's own height up / down, its width sideways), eased (a spin does not throw the camera about)
+    if (run.chase) {
+      const ch = run.chase, sp = Math.hypot(ch.vx, ch.vy), v = this.rig.view, k = Math.min(1, sp / 380) * 0.2;
+      const lx = sp > 1 ? (ch.vx / sp) * v.w * k : 0, ly = sp > 1 ? (ch.vy / sp) * v.h * k : 0, e = paused ? 0 : Math.min(1, frameDt * 3);
+      this.chLeadX = (this.chLeadX || 0) + (lx - (this.chLeadX || 0)) * e; this.chLeadY = (this.chLeadY || 0) + (ly - (this.chLeadY || 0)) * e;
+      fx += this.chLeadX; fy += this.chLeadY;
+    }
     { // QA D176: following Sokol the camera leans towards him (0.45 of the way, ≤ 250) — he stays on the screen
       const o = run.objective, c = o && o.type === 'tail' && !paused ? run.enemies.find((e) => e.tail && e.alive && !e.gone) : null;
       let tx = 0, ty = 0;
@@ -1273,18 +1281,18 @@ export class Renderer3D {
     }
     // D107 (user, the phone): the camera leads ahead of the moving hero (~18 % of the view towards where he walks, eased),
     // centred on him again when he stands; a level zone may frame higher on a phone (the top hint covered the targets)
-    if (!paused && run.autoFire) {
+    if (!paused && run.autoFire && !run.chase) { // (D189: the car has its own lead — above)
       const sp = Math.hypot(p.vx, p.vy), v = this.rig.view, k = Math.min(1, frameDt * 2.2);
       const lx = sp > 8 && !p.cover ? (p.vx / sp) * v.w * CAM_LEAD : 0, ly = sp > 8 && !p.cover ? (p.vy / sp) * v.h * CAM_LEAD : 0;
       const zid = run.levelWorld.zoneAt(p.x, p.y), zo = (this.map.touchFrame || {})[zid];
       this.leadX = (this.leadX || 0) + (lx - (this.leadX || 0)) * k;
       this.leadY = (this.leadY || 0) + (ly + (zo ? zo * v.h : 0) - (this.leadY || 0)) * k;
-    } else if (!run.autoFire) { this.leadX = 0; this.leadY = 0; }
+    } else if (!run.autoFire || run.chase) { this.leadX = 0; this.leadY = 0; }
     // D148: a zone may pull the camera back (the watch platform: the crane and the quay on the screen) — eased
     if (!paused) {
       const zz = this._camZone(run, p) || {};
       let want = (TOUCH && zz.zoomTouch) || zz.zoom || 1; // (D149: a phone sees less — its own zoom)
-      if (run.chase) want = (TOUCH ? 1.38 : 1.22) + Math.min(0.36, run.chase.speed / 1100); // D177: the faster, the further out (D186: a little nearer — the car and its slide in view)
+      if (run.chase) want = (TOUCH ? 1.38 : 1.22) + Math.min(0.36, Math.abs(run.chase.speed) / 1100); // D177: the faster, the further out (D186: a little nearer — the car and its slide in view)
       want *= this.cheatZoom || 1; // D180: the debug panel's camera (CHEATS builds only)
       this.zoom += (want - this.zoom) * Math.min(1, frameDt * 2.2);
       if (Math.abs(this.zoom - this.rig.zoom) > 0.002) { this.rig.setZoom(this.zoom); this._fitShadow(); }
@@ -1415,8 +1423,16 @@ export class Renderer3D {
     const hk = Math.min(1, (this.frameDt || 0) * 12);
     this.hugX = (this.hugX || 0) + ((hugOn ? -p.cover.nx * hug : 0) - (this.hugX || 0)) * hk;
     this.hugY = (this.hugY || 0) + ((hugOn ? -p.cover.ny * hug : 0) - (this.hugY || 0)) * hk;
-    h.group.position.set(hx + this.hugX, this._elevAt(run, hx, hy) + (run.chase ? TASKS.chase.ride + (run.chase.air || 0) : 0), hy + this.hugY); // (D148: up on a platform / a stair; D177: in the car's sunroof)
+    h.group.position.set(hx + this.hugX, this._elevAt(run, hx, hy) + (run.chase ? TASKS.chase.seat.lift + (run.chase.air || 0) : 0), hy + this.hugY); // (D148: up on a platform / a stair; D189: in the car's window)
     h.group.rotation.y = -(this.bodyYaw - h.aimYaw);
+    // D189 (user: "in the passenger's seat, leaning out of the window"): he sits in the window's sill, his body leant
+    // out of the car — about its length, whichever way he aims (his legs are inside it)
+    if (run.chase) {
+      const ch = run.chase, th = (ch.prevHeading ?? ch.heading) + Math.atan2(Math.sin(ch.heading - (ch.prevHeading ?? ch.heading)), Math.cos(ch.heading - (ch.prevHeading ?? ch.heading))) * this.alpha;
+      const lean = TASKS.chase.seat.lean, psi = h.group.rotation.y;
+      h.group.rotation.order = 'YXZ';
+      h.group.rotation.x = lean * Math.cos(th + psi); h.group.rotation.z = lean * Math.sin(th + psi);
+    } else if (h.group.rotation.x || h.group.rotation.z) { h.group.rotation.x = 0; h.group.rotation.z = 0; }
     h.settleLegs(); // D124: the legs turn on the spot in steps (after the model is placed)
     if (h.xray) h.xray.visible = p.alive && !(this.map && this.map.noXray); // D86; D90: off where the level says so
     h.flash.visible = p.alive && time - w.lastShotAt >= 0 && time - w.lastShotAt < SHOT_FLASH;
@@ -1524,7 +1540,7 @@ export class Renderer3D {
 
     // D148: the cleaners' torches, the searchlights, the crane sniper's laser
     const fxAt = this._fxAt || (this._fxAt = { x: 0, y: 0 });
-    if (this.chaseVis) this.chaseVis.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, { x: hx, y: hy }, FACE_CAM, this.alpha); // D177 (D186: the in-between for the traffic's turn)
+    if (this.chaseVis && run.chase) this.chaseVis.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, { x: this._lx(run.chase), y: this._ly(run.chase) }, FACE_CAM, this.alpha); // D177 (D186: the in-between for the traffic's turn)
     this.fx.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, (x, y) => this._onScreen(x, y, 120), (x, y) => this._elevAt(run, x, y), FACE_CAM, { x: hx, y: hy }, this.rig, this.camera); // (D151: the helicopter in the view's corner)
     if (this.rain) this.rain.sync(time, this.rig.x, this.rig.y, this.camera.projectionMatrix.elements[5] * this.renderer.domElement.height * 0.5); // D151 (D165: the flakes' px scale)
     if (this.areaLight) { const ar = this._areaAt(p.x, p.y); if (ar !== this._litArea) { this._litArea = ar; this._applyLight({ ...this.baseLight, ...(this.areaLight[ar] || {}) }); } } // D176

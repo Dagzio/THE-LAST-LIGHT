@@ -463,7 +463,9 @@ export class HumanAISystem {
     // hairpins' insides)
     const ra = ch._roadOf ? ch._roadOf(e).ra : gap; // (its place along the road from the car)
     const step = Math.max(ra - 80, Math.min(gap, ra + 80));
-    const q = ch.at(ch.s + step, DRIVE_PT), room = (ch.half || 180) - 34, by = e.vehicle === 'bike' ? 70 : 96;
+    // D189: the road's end for them — before the pier's ramp (the car jumps: they pull up there)
+    const sEnd = D.endS ?? (ch.def && ch.def.jump ? ch.def.jump[0] - 90 : ch.length), held = ch.s + step > sEnd;
+    const q = ch.at(Math.min(sEnd, ch.s + step), DRIVE_PT), room = (ch.half || 180) - 34, by = e.vehicle === 'bike' ? 70 : 96;
     let lane = D.lane ?? ch.offset + D.side * by; // (D186: its own station — systems/Chase.js _stations)
     if (D.lane === undefined && Math.abs(lane) > room) lane = ch.offset - D.side * by;
     const tx = q.x + q.nx * (ramming ? ch.offset : lane), ty = q.y + q.ny * (ramming ? ch.offset : lane);
@@ -472,9 +474,17 @@ export class HumanAISystem {
     // D186: its station goes on with the car — its speed carried, the gap closed on top (by the gap alone it trailed its
     // station by the car's speed / 3.2 — 80–110 units, always behind)
     // (across — the gap alone: the car swerving into him meets him there, the ram)
-    let vx = Math.cos(q.a) * ch.speed + dx * 3.2, vy = Math.sin(q.a) * ch.speed + dy * 3.2;
-    const vmax = ch.speed + (C.catchUp[e.vehicle] || 180), v = Math.hypot(vx, vy);
+    // D189: the car's own speed along the road (it is driven any way now — sideways in a slide, backwards)
+    const us = held ? 0 : ch.us ?? ch.speed;
+    let vx = Math.cos(q.a) * us + dx * 3.2, vy = Math.sin(q.a) * us + dy * 3.2;
+    const vmax = Math.abs(us) + (C.catchUp[e.vehicle] || 180), v = Math.hypot(vx, vy);
     if (v > vmax) { vx *= vmax / v; vy *= vmax / v; }
+    // D189: touching the car (systems/Chase.js _knocks) — its own going into it dropped (it gives way; the ram's swerve
+    // is its own hit)
+    if (!ramming && time - (D.touchAt ?? -9) < 0.12) {
+      const rel = (vx - (ch.vx || 0)) * D.touchX + (vy - (ch.vy || 0)) * D.touchY;
+      if (rel > 0) { vx -= rel * D.touchX; vy -= rel * D.touchY; }
+    }
     const x0 = e.x, y0 = e.y;
     e.x += vx * dt; e.y += vy * dt;
     // D186: knocked by the car (systems/Chase.js — rammed): thrown off his line, it dies away
@@ -494,7 +504,8 @@ export class HumanAISystem {
     if (ai.sees) { ai.lastSeenX = p.x; ai.lastSeenY = p.y; ai.lastSeenAt = time; }
     const da = angDiff(Math.atan2(py, px), e.faceAngle), mt = 7 * dt;
     e.faceAngle += Math.abs(da) <= mt ? da : Math.sign(da) * mt;
-    if (ramming && pd < C.ramReach && ch.ram(e, time)) D.ramUntil = 0; // (a hit: back to his station)
+    // (D189: the car's own middle — the hero sits in its right window now: an SUV on its left never reached him)
+    if (ramming && Math.hypot((ch.x ?? p.x) - e.x, (ch.y ?? p.y) - e.y) < C.ramReach && ch.ram(e, time)) D.ramUntil = 0; // (a hit: back to his station)
   }
 
   /** D165: the blizzard's sight factor for a target there (1 under a roof / no blizzard). */

@@ -735,7 +735,7 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
     g.rotateX(-Math.PI / 2);
     g.translate(l.x, 0.35, l.z);
     const ng = g.toNonIndexed(), n = ng.attributes.position.count, a = new Float32Array(n * 3);
-    const k = K.power * POOL_GAIN;
+    const k = K.power * POOL_GAIN * (level.lampGain ?? 1); // (D189: a level by daylight — its lamps hardly show yet)
     for (let i = 0; i < n; i++) { a[i * 3] = K.color[0] * k; a[i * 3 + 1] = K.color[1] * k; a[i * 3 + 2] = K.color[2] * k; }
     ng.setAttribute('color', new THREE.BufferAttribute(a, 3));
     put('lightPool', ng);
@@ -767,8 +767,8 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
   for (const p of allProps) {
     const L = LAMP_GLOWS[p.type];
     if (!L || p.lit === false) continue;
-    const [f, sd, hy, size, kind, wetToo] = L, K = LIGHT_KINDS[kind], rot = (p.rot | 0) & 3;
-    const fx = [0, -1, 0, 1][rot], fz = [1, 0, -1, 0][rot];
+    const [f, sd, hy, size, kind, wetToo] = L, K = LIGHT_KINDS[kind], rot = (p.rot | 0) & 3, B = (rot * Math.PI) / 2 + (p.yaw || 0);
+    const fx = p.yaw ? -Math.sin(B) : [0, -1, 0, 1][rot], fz = p.yaw ? Math.cos(B) : [1, 0, -1, 0][rot]; // (D189: + its own turn)
     // (a picture standing turned to the camera — render3d/propViews.js m.sprite — leans back: its head is on it)
     const spr = (PROP_MODELS[p.type] || {}).sprite, lean = spr ? (Math.PI / 2 - TILT) * (spr.lean ?? 1) : 0;
     const x = p.x + fx * f - fz * sd, y = (p.elev || 0) + hy * Math.cos(lean);
@@ -777,7 +777,7 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
       const g = new THREE.PlaneGeometry(sz, sz);
       g.rotateX(TILT - Math.PI / 2); // (its face to the camera)
       g.translate(x, y + Math.cos(TILT) * 8, z + Math.sin(TILT) * 8); // (a little towards it: clear of the lamp's faces)
-      glow(g, K.color, k);
+      glow(g, K.color, k * (level.lampGain ?? 1));
     }
     if (wet && wetToo && !p.elev) {
       const g = new THREE.PlaneGeometry(size * 0.36, size * 2.0);
