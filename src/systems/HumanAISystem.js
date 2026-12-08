@@ -786,8 +786,16 @@ export class HumanAISystem {
     g.reloadEndsAt = time + g.stats.reloadDuration;
   }
 
-  /** Bodies are solid: enemies push each other apart and step out of the hero (he is never moved by them). */
+  /**
+   * Bodies are solid: the NPCs push each other apart. D192 (user: "the NPCs are blocks — the hero does not shove them,
+   * they have the way when the two meet on the move"): an NPC keeps his place and his path, the hero is the one moved
+   * out of him (he slides round a standing man; a walking one pushes him out of the way). A hero held by something
+   * else — his cover, a takedown, a stairs door, the chase's car — keeps his place: there the NPC steps out, as before.
+   * A hero with a wall behind him is not pressed into it: what is left of the overlap goes back to the NPC.
+   */
   _separate(enemies, p) {
+    const held = !!(p.cover || p.peek || p.takedown || this.chase || (this.unseen && this.unseen()));
+    let pushed = false;
     // D88: a victim held in a takedown is never pushed (the hero stands closer than the bodies' radii — the push made
     // both slide away across the map)
     for (let i = 0; i < enemies.length; i++) {
@@ -804,9 +812,23 @@ export class HumanAISystem {
       }
       if (p.alive) {
         const dx = a.x - p.x, dy = a.y - p.y, R = a.radius + p.radius, d2 = dx * dx + dy * dy;
-        if (d2 < R * R && d2 > 1e-9) { const d = Math.sqrt(d2), k = (R - d) / d; a.x += dx * k; a.y += dy * k; }
+        if (d2 < R * R && d2 > 1e-9) {
+          const d = Math.sqrt(d2), k = (R - d) / d;
+          if (held) { a.x += dx * k; a.y += dy * k; } else { p.x -= dx * k; p.y -= dy * k; pushed = true; }
+        }
       }
-      if (!a.drive) this.world.pushOut(a); // (D177: a chaser's vehicle keeps the road past the stalled traffic)
+      this.world.pushOut(a);
+    }
+    if (!pushed) return;
+    this.world.pushOut(p); // (the walls and the furniture hold him as ever)
+    for (let i = 0; i < enemies.length; i++) { // pinned (or between two men): the rest of the overlap is the NPC's
+      const a = enemies[i];
+      if (!a.alive || a.ai.mode === 'grabbed' || a.drive) continue;
+      const dx = a.x - p.x, dy = a.y - p.y, R = a.radius + p.radius, d2 = dx * dx + dy * dy;
+      if (d2 >= R * R - 1e-6 || d2 < 1e-9) continue;
+      const d = Math.sqrt(d2), k = (R - d) / d;
+      a.x += dx * k; a.y += dy * k;
+      this.world.pushOut(a);
     }
   }
 }
