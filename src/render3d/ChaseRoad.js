@@ -37,6 +37,14 @@ export class ChaseRoad {
     const city = this._mat(sceneTexture(T.road, aniso)), deck = this._mat(sceneTexture(T.deck, aniso));
     this._add(this._strip((i) => !inBridge(i) && !noRoad(i), HALF, -HALF, ROAD_Y, ROAD_Y, 0, 1, C.along || ALONG), city);
     if (C.bridge) this._add(this._strip(inBridge, HALF, -HALF, ROAD_Y, ROAD_Y, 0, 1, ALONG), deck);
+    // D200 (the audit CH-09: the bridge read as a causeway lying on the water): the deck's shadow on the water along both
+    // its edges — its height read from above
+    if (C.bridge) {
+      const shade = new THREE.MeshBasicMaterial({ color: 0x02060c, transparent: true, opacity: 0.4, depthWrite: false });
+      this.disposables.push(shade);
+      const m = this._add(merge([this._strip(inBridge, HALF + 72, HALF + 14, 0.12, 0.12, 0, 1, 60), this._strip(inBridge, -HALF - 14, -HALF - 72, 0.12, 0.12, 0, 1, 60)]), shade);
+      if (m) { m.renderOrder = 1; m.receiveShadow = false; }
+    }
     // the pavements (their top: the grey paving, a picture a 72 units; the kerb's face to the road: the kerb stone)
     const pave = this._mat(sceneTexture(T.walk, aniso), true), kerb = this._mat(sceneTexture(T.kerb, aniso), true);
     const walkOk = (i) => WALK > 0 && !noWalk(i);
@@ -132,6 +140,20 @@ export class ChaseRoad {
     m.castShadow = true;
     this.group.add(m);
     this.disposables.push(g);
+    // D200 (the audit CH-09: the cables unlit at night — the Bosphorus bridges' strings of light): warm lamps along both
+    // main cables, the towers' red warning lamps on their tops (unlit: they glow)
+    const warm = [], red = [];
+    for (const sd of [-1, 1]) {
+      const z = S.y + sd * (S.side - 6);
+      for (let x = S.x0 + 60; x < S.x1 - 30; x += 95) if (Math.abs(x - t0) > 30 && Math.abs(x - t1) > 30) warm.push(new THREE.SphereGeometry(3.2, 6, 4).translate(x, cableY(x) + 3, z));
+      for (const t of [t0, t1]) red.push(new THREE.SphereGeometry(4.5, 6, 4).translate(t, top + 8, S.y + sd * S.side));
+    }
+    for (const [list, color] of [[warm, 0xffd59a], [red, 0xff3b2a]]) {
+      const lg = merge(list.map((q) => { q.deleteAttribute('uv'); return q; }));
+      const lm = new THREE.MeshBasicMaterial({ color });
+      this.disposables.push(lg, lm);
+      this.group.add(new THREE.Mesh(lg, lm));
+    }
   }
 
   dispose() {

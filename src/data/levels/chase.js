@@ -112,7 +112,7 @@ const zones = [
   { id: 'hill', rect: [HILL_X0, minY - 900, BX0, SHORE_TOP], floor: 'rs_lawn', light: 'dark', wallLights: false },
   { id: 'shore', rect: [HILL_X0, SHORE_TOP, BX0, COAST_Y], floor: 'ch_walk', light: 'dark', wallLights: false },
   { id: 'bridge', rect: [BX0, BY - HALF - 40, BX1, BY + HALF + 40], floor: 'ch_bridge', light: 'dark', wallLights: false },
-  { id: 'far', rect: [BX1, FRB.y0 - 900, FAR_X1, BY + HALF + 300], floor: 'ch_walk', light: 'dark', wallLights: false },
+  { id: 'far', rect: [BX1, FRB.y0 - 900, FAR_X1, BY + HALF + 300], floor: 'rs_lawn', light: 'dark', wallLights: false }, // (D200, the audit CH-10: lawns between its houses, not one grey paving)
   { id: 'pier', rect: [FAR_X1, P_PIER.y - HALF - 60, P_JUMP.x + 10, P_PIER.y + HALF + 60], floor: 'ch_deck', light: 'dark', wallLights: false },
 ];
 const openings = [
@@ -279,6 +279,30 @@ for (let s = S_SHORE + 120, k = 0; s < S_BRIDGE - 120; s += 120, k++) {
   if (k % 3 === 0) put(k % 2 ? 'rs_flowering_shrub_pink' : 'rs_flowering_shrub_ivory', s + 50, HALF + WALK - 36, 22, false);
   if (k % 2 === 0) put('rs_street_bollard', s + 30, -(HALF + 12), 5, false);
 }
+// D200 (the audit CH-08: the promenade 150–250 of bare paving, one small thing every 120): the quay's iron railing on its
+// parapet, lamp posts along the water, a row of olives and cypresses, café tables, boats moored off it
+const freeAt = (x, y, r) => !props.some((q) => Math.hypot(q.x - x, q.y - y) < r) && !spots.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + r);
+for (let x = HILL_X0 + 36; x < BX0 - 30; x += 72) props.push({ type: 'ib_railing', x: Math.round(x), y: COAST_Y, rot: 0, elev: 30, solid: false });
+for (let x = HILL_X0 + 150; x < BX0 - 100; x += 240) if (freeAt(x, COAST_Y - 26, 22)) { props.push({ type: 'rs_garden_lamp_lit', x: Math.round(x), y: COAST_Y - 26 }); spots.push({ x, y: COAST_Y - 26, r: 12 }); }
+for (let x = HILL_X0 + 250, k = 0; x < BX0 - 150; x += 200, k++) {
+  const y = COAST_Y - 72;
+  if (roadDist(x, y) < HALF + WALK + 40 || !freeAt(x, y, 40)) continue;
+  props.push({ type: k % 3 ? 'ib_olive' : 'rs_cypress', x: Math.round(x), y }); spots.push({ x, y, r: 30 });
+}
+for (const x of [HILL_X0 + 1020, HILL_X0 + 2380, HILL_X0 + 3740]) {
+  const y = COAST_Y - 118;
+  if (roadDist(x, y) < HALF + WALK + 46 || !freeAt(x, y, 50)) continue;
+  props.push({ type: 'ib_cafe_table', x: Math.round(x), y }, { type: 'ib_cafe_chair', x: Math.round(x - 24), y, rot: 3 }, { type: 'ib_cafe_chair', x: Math.round(x + 24), y, rot: 1 });
+  spots.push({ x, y, r: 40 });
+}
+[[600, 0.12], [1750, -0.08], [2950, 0.06], [4150, -0.1]].forEach(([dx, yaw]) => props.push({ type: 'mt_boat', x: HILL_X0 + dx, y: COAST_Y + 70, rot: 3, yaw, elev: -16, solid: false }));
+// D200 (the audit CH-10: the far shore one grey paving, its edges hard cuts into the water): its quay walls along the
+// water (the pier's mouth open), lawns between its houses (its floor: below), a second ring of trees
+{
+  const Y = BY + HALF + 300, X0 = BX1, X1 = FAR_X1, top = FRB.y0 - 900;
+  for (const r of [[X0, Y - 10, X1, Y], [X0, top, X0 + 10, BY - HALF - 40], [X0, BY + HALF + 40, X0 + 10, Y], [X1 - 10, top, X1, P_PIER.y - HALF - 60], [X1 - 10, P_PIER.y + HALF + 60, X1, Y]])
+    blocks.push({ rect: r.map(Math.round), h: 10, wall: 'ch_quay', roof: 'flat', top: 'ch_kerb', lip: false });
+}
 // the hill's trees (cypresses, olives) along the serpentine's edges and in its hairpins, shrubs under them
 const TREES = ['rs_cypress', 'ib_olive', 'ib_citrus', 'rs_cypress', 'rs_ornamental_tree'];
 for (let s = S_SERP - 200, k = 0; s < S_SHORE + 360; s += 120, k++) {
@@ -295,6 +319,8 @@ for (let s = S_FAR + 60, k = 0; s < S_PIER - 40; s += 130, k++) {
     if (k % 4 === 2) put('rs_dumpster_closed', s + 60, side * (HALF + WALK - 30), 30);
   }
 }
+// (D200, the audit CH-10: a second ring of the far shore's trees, further from the road)
+for (let s = S_FAR + 120, k = 0; s < S_PIER - 80; s += 150, k++) for (const side of [-1, 1]) put(TREES[(k + (side > 0 ? 1 : 3)) % TREES.length], s, side * (HALF + WALK + 210 + (k % 2) * 70), 30, false);
 // the hill's groves away from the road (seen from it): olives, citrus, a cypress now and then
 for (let k = 0; k < 420; k++) {
   const s = S_SERP - 400 + rnd() * (S_SHORE + 500 - S_SERP + 400), off = (rnd() < 0.5 ? -1 : 1) * (HALF + WALK + 130 + rnd() * 520);
