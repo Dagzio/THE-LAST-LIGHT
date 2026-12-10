@@ -17,6 +17,7 @@ import { PROP_MODELS } from '../data/propModels.js';
 import { buildCustomProps } from './confTable.js';
 import { buildWorkstations } from './workstation.js';
 import { buildTrees } from './trainingTree.js';
+import { buildParkedCars } from './parkedCars.js'; // D199
 import { buildConsoles } from './securityConsole.js';
 import { buildPropModels } from './propModels3d.js';
 
@@ -975,7 +976,7 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
   }
   // D116: props built in code (the conference table)
   // D117: the workstations (the new PC equipment) too
-  for (const cm of [...buildCustomProps(allProps, shadows), ...buildWorkstations(allProps, shadows, lights), ...buildTrees(allProps, shadows), ...buildConsoles(allProps, shadows, lights)]) { group.add(cm); meshes.push(cm); } // D120: + the trees
+  for (const cm of [...buildCustomProps(allProps, shadows), ...buildWorkstations(allProps, shadows, lights), ...buildTrees(allProps, shadows), ...buildConsoles(allProps, shadows, lights), ...buildParkedCars(allProps, shadows)]) { group.add(cm); meshes.push(cm); } // D120: + the trees; D199: + the parked cars
   // D96: the props drawn from the user's 3D models (impostor pictures / instanced meshes)
   const modelMeshes = buildPropModels(level.props, shadows);
   for (const mm of modelMeshes) group.add(mm);

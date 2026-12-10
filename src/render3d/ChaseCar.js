@@ -9,7 +9,9 @@
 // Local: x — its nose, y — up, z — its right. Units as the game's (140 long, 58 wide, 44 high).
 import * as THREE from '../../lib/three.module.js';
 
-const PAINT = 0xa9b0ba, PAINT_HI = 0xc9cfd8, PAINT_LO = 0x8d949e, PAINT_DARK = 0x4a4e55, GLASS_HI = 0x101a26, GLASS_LO = 0x05080c, CABIN = 0x07090b;
+let PAINT = 0xa9b0ba, PAINT_HI = 0xc9cfd8, PAINT_LO = 0x8d949e, PAINT_DARK = 0x4a4e55, FLANK = 0x7c838c; // (D199: a parked car's own paint — buildSedan's `paint`)
+const SILVER = { base: PAINT, hi: PAINT_HI, lo: PAINT_LO, dark: PAINT_DARK, flank: FLANK };
+const GLASS_HI = 0x101a26, GLASS_LO = 0x05080c, CABIN = 0x07090b;
 const TRIM = 0x26282c, BLACK = 0x101113, CHROME = 0xd4d9e0, TYRE = 0x141516, RIM = 0x9aa0a9;
 const LAMP = 0xfff3cf, TAIL = 0xb81414, AMBER = 0xff9a1e, PLATE = 0xeef0f2;
 
@@ -91,8 +93,12 @@ function wheelParts(M, x, y, z) {
   }
 }
 
-/** → { body: BufferGeometry, wheel: BufferGeometry (a front wheel round its own middle), material } */
-export function buildSedan() {
+/**
+ * → { body: BufferGeometry, wheel: BufferGeometry (a front wheel round its own middle), material }. D199: `paint` — the body's
+ * colours ({ base, hi, lo, dark, flank }: a parked car's own), `openWindow` — the front passenger's window down (Lyra's).
+ */
+export function buildSedan(paint = SILVER, openWindow = true) {
+  PAINT = paint.base; PAINT_HI = paint.hi; PAINT_LO = paint.lo; PAINT_DARK = paint.dark; FLANK = paint.flank;
   const M = new Mesher();
   // ---- the body: rings along its length, smooth
   const ring = ([x, hw, yb, yt]) => [
@@ -101,7 +107,7 @@ export function buildSedan() {
   ];
   const R = BODY.map(ring), NR = R.length, NJ = R[0].length;
   // (the sill dark, the flanks a shade down, the shoulders the paint, the deck's middle lighter: the light lies on it)
-  const ringCol = [PAINT_DARK, 0x7c838c, PAINT_LO, PAINT, PAINT, PAINT_HI, PAINT, PAINT, PAINT_LO, 0x7c838c, PAINT_DARK];
+  const ringCol = [PAINT_DARK, FLANK, PAINT_LO, PAINT, PAINT, PAINT_HI, PAINT, PAINT, PAINT_LO, FLANK, PAINT_DARK];
   // smooth normals: each point's, from its neighbours along and round the ring
   const N = R.map((r, i) => r.map((p, j) => {
     const a = R[Math.max(0, i - 1)][j], b = R[Math.min(NR - 1, i + 1)][j], c = r[Math.max(0, j - 1)], d = r[Math.min(NJ - 1, j + 1)];
@@ -129,7 +135,7 @@ export function buildSedan() {
     M.quad(top(X2, s), [XC, deckY(XC) - 0.4, s * HB], [XC, deckY(XC) - 0.4, 0], crown(X2), GLASS_LO, GLASS_HI, GLASS_HI, GLASS_LO, mid); // the windscreen
     M.quad(top(X1, s), [XA, deckY(XA) - 0.4, s * HB], [XA, deckY(XA) - 0.4, 0], crown(X1), GLASS_LO, GLASS_HI, GLASS_HI, GLASS_LO, mid); // the rear window
     M.tri(base(XA, s), base(X1, s), top(X1, s), PAINT, PAINT, PAINT, mid);                                // the rear pillar
-    const open = s > 0; // (the front passenger's window: down — the hero in it)
+    const open = openWindow && s > 0; // (the front passenger's window: down — the hero in it)
     M.quad(base(X1, s), base(XB - 2, s), top(XB - 2, s), top(X1, s), GLASS_HI, GLASS_HI, GLASS_LO, GLASS_LO, mid); // the rear door's glass
     M.quad(base(XB - 2, s), base(XB + 2, s), top(XB + 2, s), top(XB - 2, s), PAINT, PAINT, PAINT, PAINT, mid);     // the middle pillar
     M.quad(base(XB + 2, s), base(X2, s), top(X2, s), top(XB + 2, s), open ? CABIN : GLASS_HI, open ? CABIN : GLASS_HI, open ? CABIN : GLASS_LO, open ? CABIN : GLASS_LO, mid);
@@ -167,6 +173,7 @@ export function buildSedan() {
   M.box(0.6, 0.35, 50, -46.5, deckY(-46.5) + 0.15, 0, PAINT_DARK); // the boot's lid
   M.box(0.6, 0.35, 46, -66, deckY(-66) + 0.2, 0, PAINT_DARK);
   const body = M.build();
+  PAINT = SILVER.base; PAINT_HI = SILVER.hi; PAINT_LO = SILVER.lo; PAINT_DARK = SILVER.dark; FLANK = SILVER.flank; // (the module's own silver back)
   const W = new Mesher();
   wheelParts(W, 0, 0, 0);
   const wheel = W.build();
