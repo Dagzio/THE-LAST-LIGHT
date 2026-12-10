@@ -123,7 +123,7 @@ export class StealthOverlay {
       const e = list[k], ai = e.ai, c = this._cone(e);
       for (let i = 0; i <= R; i++) c.dist[i] += (c.tgt[i] - c.dist[i]) * ease;
       const s = ai.suspicion || 0;
-      const state = ai.mode === 'combat' ? 'combat' : ai.investigate || ai.mode === 'alert' || ai.mode === 'search' ? 'investigate' : s >= 0.05 ? 'notice' : 'calm';
+      const state = ai.mode === 'combat' ? 'combat' : ai.mode === 'search' || ai.mode === 'body' ? 'notice' : ai.investigate || ai.mode === 'alert' ? 'investigate' : s >= 0.05 ? 'notice' : 'calm'; // (D199: the search — yellow)
       const tc = COLORS[state];
       for (let q = 0; q < 3; q++) c.col[q] += (tc[q] - c.col[q]) * easeC;
       c.s += ((state === 'combat' ? 0 : s) - c.s) * Math.min(1, dt * 10);

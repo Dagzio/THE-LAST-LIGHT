@@ -78,9 +78,13 @@ export class HumanAISystem {
       if (e.drive) { this._drive(e, player, dt, time); this._shoot(e, player, time); continue; } // D177: a chaser in a vehicle
       if (time >= ai.thinkAt) {
         ai.thinkAt = time + T.thinkInterval * (0.85 + 0.3 * this.rng.next());
+        const s0 = ai.suspicion || 0;
         if (this.stealth && ai.mode !== 'combat') this._perceiveStealth(e, player, time);
         else this._perceive(e, player, enemies, time);
-        if (this.stealth && !this.noBodies && ai.mode !== 'combat') this._lookForBodies(e, enemies, time); // D95: not in the lessons
+        // D199 (user: whoosh low on a first glimpse): the meter starts filling from empty
+        if (ai.mode !== 'combat' && s0 < STEALTH.missionSpot.noticeAt * 0.2 && (ai.suspicion || 0) >= STEALTH.missionSpot.noticeAt * 0.2) this.events.emit('noticed', e);
+        // D95: not in the lessons; D199: every level (a body found, as in the stealth games)
+        if (!this.noBodies && (ai.mode === 'idle' || ai.mode === 'patrol' || ai.mode === 'return' || ai.mode === 'alert' || ai.mode === 'search')) this._lookForBodies(e, enemies, time);
       }
       this._behave(e, player, dt, time);
       this._shoot(e, player, time);
@@ -204,26 +208,49 @@ export class HumanAISystem {
     if (kind === 'loud') this.searchUntil = Math.max(this.searchUntil, time + S.search.duration);
   }
 
-  /** D85: a dead body in sight raises the search (each body is found once). */
+  /**
+   * D85: a dead body in sight raises the search (each body is found once). D199 (user: as in the stealth games, every
+   * level): he runs to it, stands over it, searches round it (STEALTH.bodyFind) — `_behave` 'body' / 'search'.
+   */
   _lookForBodies(e, enemies, time) {
-    const S = this.stealth, ai = e.ai, V = e.type.view;
-    if (time < (ai.bodyCheckAt || 0)) return;
-    ai.bodyCheckAt = time + S.bodies.every;
+    const S = this.stealth, B = STEALTH.bodyFind, ai = e.ai, V = e.type.view;
+    if (time < (ai.bodyCheckAt || 0) || e.type.unarmed || e.type.sniper) return;
+    ai.bodyCheckAt = time + B.every;
     const half = (V.fov * Math.PI) / 360;
     for (const b of enemies) {
-      if (b === e || b.alive || b.found) continue;
-      const dark = this.lightAt && this.lightAt(b.x, b.y) < S.light.dark;
-      const reach = V.range * S.bodies.rangeMult * (dark ? S.bodies.darkMult : 1);
+      if (b === e || b.alive || b.found || b.removedAt >= 0 || b.civilian || b.drive || b.captured) continue;
+      const dark = this.lightAt && this.lightAt(b.x, b.y) < STEALTH.light.dark;
+      const reach = V.range * B.rangeMult * (dark ? B.darkMult : 1);
       const dx = b.x - e.x, dy = b.y - e.y;
       if (dx * dx + dy * dy > reach * reach) continue;
       if (Math.abs(angDiff(Math.atan2(dy, dx), e.faceAngle)) > half || !this.world.clear(e.x, e.y, b.x, b.y)) continue;
       b.found = true;
-      const second = this.searching(time); // D87: found while the search is on — the director raises the alarm
-      this.searchUntil = Math.max(this.searchUntil, time + S.search.duration);
-      this.investigate(e, b.x, b.y, time, 0.6);
+      let second = false;
+      if (S) { // the stealth mode's rules: the global search; a second body while it is on — the alarm (D87)
+        second = this.searching(time);
+        this.searchUntil = Math.max(this.searchUntil, time + S.search.duration);
+      }
+      this._toBody(e, b, time);
       this.events.emit('bodyFound', e, b, second);
       return;
     }
+  }
+
+  /** D199: off to a body just seen — at a run. */
+  _toBody(e, b, time) {
+    const ai = e.ai;
+    ai.mode = 'body'; ai.body = b; ai.bodyPhase = 'run'; ai.bodyUntil = Infinity;
+    ai.investigate = true;
+    ai.lastSeenX = b.x; ai.lastSeenY = b.y;
+    ai.seenAt = Math.max(ai.seenAt || 0, time);
+    ai.routeGoalX = NaN;
+  }
+
+  /** D199: the search round a body over — it is taken away (faded), unless it carries what the hero still needs. */
+  _takeAway(b, time) {
+    if (!b || b.alive || b.carries || b.noFade || b.removedAt >= 0) return;
+    b.removedAt = time;
+    this.events.emit('bodyTaken', b);
   }
 
   /**
@@ -588,7 +615,7 @@ export class HumanAISystem {
       ai.progressAt = time; ai.progressX = e.x; ai.progressY = e.y;
     } else switch (ai.mode) {
       case 'idle': {
-        face = ai.post.angle;
+        face = ai.post.angle + (e.scan ? e.scan.amp * Math.sin((time / e.scan.period) * Math.PI * 2 + e.scan.phase) : 0); // (D199: a post that looks round)
         if (Math.hypot(e.x - ai.post.x, e.y - ai.post.y) > 24) ai.mode = 'return';
         break;
       }
@@ -671,11 +698,37 @@ export class HumanAISystem {
         if (ai.sees) face = Math.atan2(p.y - e.y, p.x - e.x);
         break;
       }
+      case 'body': { // D199: to the body at a run, then a moment over it, then the search round it
+        const b = ai.body, B = STEALTH.bodyFind;
+        if (!b) { ai.mode = 'return'; ai.routeGoalX = NaN; ai.investigate = false; break; }
+        const bx = b.x - e.x, by = b.y - e.y, bd = Math.hypot(bx, by);
+        if (ai.bodyPhase === 'run') {
+          if (bd <= B.stopAt || !this._next(e, b.x, b.y, NEXT)) {
+            ai.bodyPhase = 'stand'; ai.bodyUntil = time + this._rand(B.stand[0], B.stand[1]);
+            face = Math.atan2(by, bx); turn = 6;
+            break;
+          }
+          const dx = NEXT.x - e.x, dy = NEXT.y - e.y, d = Math.hypot(dx, dy) || 1;
+          mx = dx / d; my = dy / d; speed = S.combat; face = Math.atan2(dy, dx); turn = 8;
+          break;
+        }
+        face = Math.atan2(by, bx); turn = 5; // standing over it
+        ai.progressAt = time; ai.progressX = e.x; ai.progressY = e.y;
+        if (time >= ai.bodyUntil) {
+          ai.mode = 'search'; ai.searchStart = time; ai.lookBase = face;
+          ai.searchUntil = time + this._rand(B.search[0], B.search[1]);
+          ai.searchBody = b; ai.body = null;
+        }
+        break;
+      }
       case 'search': {
         const k = time - (ai.searchStart || time);
         face = (ai.lookBase || 0) + Math.sin(k * 1.4) * 1.3;
         turn = 3;
-        if (time >= ai.searchUntil) { ai.mode = 'return'; ai.routeGoalX = NaN; ai.investigate = false; }
+        if (time >= ai.searchUntil) {
+          if (ai.searchBody) { this._takeAway(ai.searchBody, time); ai.searchBody = null; } // (D199: quiet again — the body taken away)
+          ai.mode = 'return'; ai.routeGoalX = NaN; ai.investigate = false;
+        }
         break;
       }
       case 'return': {

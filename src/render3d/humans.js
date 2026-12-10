@@ -575,10 +575,10 @@ export class HumanView {
   }
 
   /** Adds a gun model (shared geometry, baked: grip at 0, barrel +X, game units) for weapon key `id`. */
-  addGun(id, geometry, material) {
+  addGun(id, geometry, material, k = 1) {
     if (!this.hand) return;
     const g = new THREE.Mesh(geometry, material);
-    g.scale.setScalar(1 / this.tpl.scale);
+    g.scale.setScalar(k / this.tpl.scale); // (D199: `k` — an enemy's pistol a size up)
     g.castShadow = true;
     g.visible = false;
     g.userData.tip = geometry.userData.tip || { x: 10, y: 0 };
@@ -1045,7 +1045,7 @@ export class HumanView {
     const gq = this.group.getWorldQuaternion(_q2);
     // the target: the right wrist, moved to the character's left (−Z of its frame) and a little down / back
     const s = this.tpl.height / 56;
-    const T = R.getWorldPosition(new THREE.Vector3()).add(_v.set(-0.6 * s, -1.0 * s, -2.4 * s).applyQuaternion(gq));
+    const T = R.getWorldPosition(new THREE.Vector3()).add(_v.set(-1.3 * s, -1.3 * s, -2.1 * s).applyQuaternion(gq)); // (D199: lower and further back — cupping the grip under the right hand, the slide clear)
     const A = UA.getWorldPosition(new THREE.Vector3()), B = FA.getWorldPosition(new THREE.Vector3()), C = H.getWorldPosition(new THREE.Vector3());
     T.lerp(C, 1 - k);
     const a = A.distanceTo(B), b = B.distanceTo(C), d = Math.min(a + b - 1e-3, Math.max(Math.abs(a - b) + 1e-3, A.distanceTo(T)));
@@ -1148,6 +1148,23 @@ export class HumanView {
       if (need) this.legSeq = this._startSteps(twist);
     }
     this.turnStepping = !!this.legSeq;
+  }
+
+  /**
+   * D199 (user: in the car, when it turned, he stepped round on his legs and ended up out at its side): seated — the
+   * legs held to `yaw` (the car's own heading, three's yaw), never stepping; the torso turned over them towards the aim,
+   * as far as `max` rad (an aim further round turns the whole of him: his legs stay inside the car).
+   */
+  seatLegs(yaw, max = 1.75) {
+    const hips = this.bones.get('Hips'), spine = this.bones.get('Spine');
+    this.legSeq = null; this.turnStepping = false;
+    if (!hips || !spine) return;
+    this.group.updateMatrixWorld(true);
+    const gY = this.group.rotation.y;
+    let off = wrapA(yaw - gY);
+    if (Math.abs(off) > max) off = Math.sign(off) * max;
+    this.legYaw = gY + off; this.lastBodyYaw = gY; this.legQuiet = 0;
+    if (Math.abs(off) > 1e-4) { this._rotateWorld(hips, UPW, off); this._rotateWorld(spine, UPW, -off); }
   }
 
   /** D124: two steps begin — by the turn clip (the enemies / crouched) or from the stance (the hero). */

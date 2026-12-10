@@ -28,6 +28,7 @@ export const MUSIC_FILES = [`${DIR}bg1.mp3`, `${DIR}bg2.mp3`];
  * (`click`, `buy`, `kill`, `flare`, `defeat`, `victory`, `boom`). Played at the file's own level (gain 1); long tails are
  * kept, the voice limits in the callers keep them from piling up.
  */
+// D199: a reload cue may play a slice of its file — `from` s into it, `dur` s long (WEAPON_SOUNDS below).
 export const SFX_FILES = {
   click: { file: 'click.mp3', trim: 0.025, gain: 1 },
   buy: { file: 'buy.mp3', trim: 0.045, gain: 1 },
@@ -81,17 +82,65 @@ export const SFX_FILES = {
   'enemy.rifle.shot': { file: 'enemies/rifle-shot.mp3', gain: 1 },
   // D196 (user file): the camera's shutter — the photo of the deal taken (one shot of the file: SHUTTER)
   shutter: { file: 'sfx/camera-shutter.mp3', gain: 1 },
+  // D199 (user files, NEW/audio): the pump shotgun's shells loaded one by one and its pump (WEAPON_SOUNDS.shotgun); the
+  // bolt rifle's reload — sliced into its three moves (bolt open, the magazine, bolt home); the second sniper report (the
+  // heavy rifle's and the enemy marksman's — the long rolling tail; the M24 and the DMR keep the first one)
+  'shotgun.reload': { file: 'shotgun/shotgun-reload.mp3', gain: 1 },
+  'shotgun.rack': { file: 'shotgun/shotgun-rack.mp3', trim: 0.02, gain: 1 },
+  'sniper.reload': { file: 'sniper/sniper-reload.mp3', gain: 1 },
+  'sniper.shot2': { file: 'sniper/sniper-shot-2.mp3', trim: 0.02, gain: 1 },
+  // D199 (user files): the guards' attention — a first glimpse (the meter starts filling), the hero spotted (the meter
+  // full), the search for him begins (STEALTH_CUES); the long one's silent lead cut
+  whooshLow: { file: 'sfx/whoosh-low.mp3', gain: 1 },
+  whoosh: { file: 'sfx/whoosh.mp3', trim: 0.08, gain: 1 },
+  whooshFinding: { file: 'sfx/whoosh-finding.mp3', trim: 0.22, gain: 1 },
+};
+
+/**
+ * D199 (user: whoosh low on a first glimpse, whoosh when spotted, whoosh finding when they search for him; the alarm
+ * when the cameras raise it): one cue per moment, never again within `gap` s (several guards at once — one sound).
+ * `alarm` — the alarm's sound (TODO the user's recording: NEW/audio has none yet — need.txt; silent until the file
+ * `sfx/alarm.mp3` is in LEVEL_SFX). `noticeFrom` — a glimpse counts when the guard's meter starts from below it.
+ */
+export const STEALTH_CUES = {
+  notice: { sfx: 'whooshLow', gap: 2.5, gain: 1 },
+  spotted: { sfx: 'whoosh', gap: 1.5, gain: 1 },
+  search: { sfx: 'whooshFinding', gap: 6, gain: 1 },
+  alarm: { sfx: 'alarm', gap: 8, gain: 1 },
+  noticeFrom: 0.02,
 };
 
 /** D196: the shutter's one shot in its file (the mirror's clack, the shutter's close) — [s from its start, s long]. */
 export const SHUTTER = { sfx: 'shutter', at: 0.16, dur: 0.42 };
 
 /**
- * D196: the chase's engine (sfx/engine-loop.wav — tools/build-chase-engine.py: the user's drive.mp3, its first gear's
- * sweep held at one note and looped): its pitch follows the car's revs in its gear (rate = idle + rev × revs, a touch
- * higher on the nitro), its level the throttle (gain = off + gas × the rest); `ease` s to follow; `fade` s in / out.
+ * D196: the chase's engine — its note follows the car's revs in its gear (note = fRef × (idle + rev × revs), a touch
+ * higher on the nitro), its level the throttle; `ease` s to follow; `fade` s in / out.
+ * D199 (user: "the car's sound is poor and does not fit — redo it carefully"): no more one loop held at one note (its
+ * timbre never changed, read far off its pitch it whined). GRANULAR (platform/Sfx.js granular): short grains of the
+ * user's own recording (sfx/engine-drive.mp3 = NEW/audio/drive.mp3) read at the spot where the real car had that note —
+ * `map` [note Hz, s in the file, the note there] (tools/build-chase-engine-map.py: its two gears tracked; the slow second
+ * gear wherever it reaches) — so each rev sounds as the car did at it; only the last few % are pitched. On the gas — full
+ * (`gas`) and open; off it — quieter (`off`) and muffled (`muffle` Hz: the engine braking); `grain` s, `jitter` s.
  */
-export const ENGINE = { sfx: 'engine', idle: 0.62, rev: 0.72, nitro: 0.1, reverse: 0.75, off: 0.55, gas: 0.45, ease: 0.08, fade: 0.5 };
+export const ENGINE = {
+  sfx: 'engine', fRef: 240, idle: 0.62, rev: 0.72, nitro: 0.1, reverse: 0.75, gas: 0.66, off: 0.4, open: 11000, muffle: 1900,
+  grain: 0.09, jitter: 0.008, ease: 0.08, fade: 0.5,
+  map: [[140, 1.8, 164.5], [150, 1.8, 164.5], [160, 1.8, 164.5], [170, 1.874, 170.0], [180, 2.007, 180.0], [190, 2.138, 190.0], [200, 4.758, 200.0], [210, 5.107, 210.0], [220, 5.453, 220.0], [230, 5.795, 230.0], [240, 6.134, 240.0], [250, 6.468, 250.0], [260, 6.801, 260.0], [270, 7.129, 270.0], [280, 7.454, 280.0], [290, 3.386, 290.0], [300, 3.505, 300.0], [310, 3.622, 310.0], [320, 3.739, 320.0], [330, 3.825, 327.5], [340, 3.825, 327.5]],
+};
+
+/** D199: the engine's grain spot and its rate for a note (Hz): the map's nearest row below, the rest pitched. */
+export function engineGrainAt(hz, out = { pos: 0, rate: 1 }) {
+  const M = ENGINE.map;
+  let r = M[0];
+  for (const q of M) if (q[0] <= hz) r = q; else break;
+  const n = hz - r[0] < 10 && r !== M[M.length - 1] ? M[M.indexOf(r) + 1] : null;
+  // between two rows of the same gear: the spot in between (its note rises with it); across gears — the lower row's
+  const k = n && Math.abs(n[1] - r[1]) < 0.6 ? (hz - r[0]) / (n[0] - r[0]) : 0;
+  const pos = r[1] + (n ? (n[1] - r[1]) * k : 0), note = r[2] + (n ? (n[2] - r[2]) * k : 0);
+  out.pos = pos; out.rate = hz / note;
+  return out;
+}
 
 /**
  * Keeper footsteps (D56, user decision): the whole `steps` file loops only while he walks and stops at once when he
@@ -126,7 +175,22 @@ export const STEP_SETS = {
     sfx: 'waterSteps', gain: 1,
     slices: [[0.28, 0.36, 1.07], [0.885, 0.36], [1.475, 0.36], [2.08, 0.28], [2.53, 0.36, 1.04], [3.215, 0.36, 0.93], [3.81, 0.36], [4.395, 0.36], [4.975, 0.36], [5.54, 0.36], [6.13, 0.36], [6.7, 0.36], [7.285, 0.36], [8.25, 0.36, 0.82], [9.06, 0.36, 0.63], [9.625, 0.36], [10.2, 0.36], [10.82, 0.36]],
   },
+  // D199 (user file: steps in the snow — the plant's yards, the mansion's garden, the Alps): 24 crunches cut at each one's
+  // onset (measured on its loudness), each ending before the next (≤ 0.34 s); the loud / quiet ones brought within
+  // ±2.5 dB of the rest (median −46.4 dB against the hard floor's −45.9 — no gain of the set's own)
+  snow: {
+    sfx: 'snowSteps', gain: 1,
+    slices: [[0.365, 0.28, 1.06], [0.675, 0.29], [0.995, 0.34], [1.57, 0.34], [1.94, 0.34], [2.325, 0.34, 0.69], [2.71, 0.34], [3.165, 0.34, 0.83], [3.805, 0.34, 0.92], [4.33, 0.34], [4.765, 0.3, 1.53], [5.095, 0.34, 0.82], [5.58, 0.34], [6.13, 0.34], [6.5, 0.25, 0.89], [6.775, 0.29], [7.095, 0.34], [7.75, 0.34], [8.21, 0.34], [8.64, 0.34, 0.75], [9.005, 0.34], [9.375, 0.28], [9.69, 0.34], [10.18, 0.34]],
+  },
 };
+/** D199: the floors (zones' `floor`, the level's `outside`) that crunch like snow; the deep snow (level.snow) too. */
+export const SNOW_FLOORS = new Set(['snow', 'snow_path', 'snow_soil', 'snow_concrete', 'av_snow', 'av_trodden', 'av_slush']);
+/**
+ * D199 (user file: a bomb's tick — "once, looped, from the first charge planted"): the loop starts with the first charge
+ * set and runs while any is set; its level follows the hero's distance to the nearest one: `near` × (1 − d / range)^k
+ * (the file is quiet — −37 dB at its peak — so `near` lifts it to the steps' level beside a charge), eased over `ease` s.
+ */
+export const BOMB_TICK = { sfx: 'bombTick', near: 3, range: 720, k: 1.5, ease: 0.2, fade: 0.4 };
 /**
  * D196: the enemies' steps in the water are heard too (in the dark cistern: someone wading near) — one splash per foot
  * their animation puts down, out to `range` units from the hero, fading with the distance (gain × (1 − d / range)^k),
@@ -161,7 +225,10 @@ export const LEVEL_SFX = {
   boat: { file: 'sfx/boat.wav', gain: 1 },           // the dispatcher's boat started as he casts off
   // D196 (user files): steps in the water (the cistern — STEP_SETS.water), the chase's engine (ENGINE)
   waterSteps: { file: 'player/water-steps.mp3', gain: 1 },
-  engine: { file: 'sfx/engine-loop.wav', gain: 1 },
+  engine: { file: 'sfx/engine-drive.mp3', gain: 1 }, // (D199: the user's drive.mp3 itself — the engine's grains, ENGINE)
+  // D199 (user files): steps in the snow (STEP_SETS.snow), the planted charges' tick (BOMB_TICK)
+  snowSteps: { file: 'player/snow-steps.mp3', gain: 1 },
+  bombTick: { file: 'sfx/bomb-tick.mp3', gain: 1 },
 };
 
 /**
@@ -241,10 +308,35 @@ WEAPON_SOUNDS.rifle = WEAPON_SOUNDS.assault_rifle;
 // D85: the silenced pistol — the pistol's own shot, higher and much quieter (a "pfft"), the same reload
 WEAPON_SOUNDS.pistol_sd = { shot: { sfx: 'pistol.shot', pitch: 0.04, vol: 0, voices: 2, rate: 1.55, gain: 0.32 }, reload: WEAPON_SOUNDS.pistol.reload };
 
-// D196 (user files): the sniper rifles' and the shotguns' own shots (their variants too — `base`); the reloads stay the
-// rifle's (no pump / bolt recordings yet)
-WEAPON_SOUNDS.sniper = { shot: { sfx: 'sniper.shot', pitch: 0.03, vol: 0, voices: 2 }, reload: WEAPON_SOUNDS.assault_rifle.reload };
-WEAPON_SOUNDS.shotgun = { shot: { sfx: 'shotgun.shot', pitch: 0.04, vol: 0, voices: 2 }, reload: WEAPON_SOUNDS.assault_rifle.reload };
+// D196 (user files): the sniper rifles' and the shotguns' own shots (their variants too — `base`).
+// D199 (user files): their own reloads. The bolt rifle's recording is one quick reload (0.9 s) — cut into its three
+// moves (`from` / `dur`: a slice of the file) and laid along the 2.6 s reload: the bolt opened, the magazine swapped
+// mid-way, the bolt home as it ends. The pump gun loads shell after shell (one every 0.38 s in the file) — it starts at
+// the second shell (five heard in the 2.4 s, faded when the pump comes) and the pump racks it as the reload ends; after
+// each shot the pump is worked (`after`: a delay behind the report, not after the last shell — the reload racks it).
+const SNIPER_RELOAD = {
+  refDuration: 2.6,
+  maxRate: 1.12,
+  cues: [
+    { sfx: 'sniper.reload', from: 0.05, dur: 0.37, hit: 0.04, at: 0.03 }, // bolt up and back
+    { sfx: 'sniper.reload', from: 0.42, dur: 0.36, hit: 0.05, at: 0.45 }, // the magazine out and in
+    { sfx: 'sniper.reload', from: 0.8, dur: 0.75, hit: 0.09, at: 1.0 },   // bolt home = ready
+  ],
+};
+WEAPON_SOUNDS.sniper = { shot: { sfx: 'sniper.shot', pitch: 0.03, vol: 0, voices: 2 }, reload: SNIPER_RELOAD };
+WEAPON_SOUNDS.sniper_heavy = { shot: { sfx: 'sniper.shot2', pitch: 0.03, vol: 0, voices: 2 }, reload: SNIPER_RELOAD };
+const SHOTGUN_RELOAD = {
+  refDuration: 2.4,
+  maxRate: 1.12,
+  cues: [
+    { sfx: 'shotgun.reload', hit: 0.63, at: 0.05, cut: true }, // the shells, one by one (from the second)
+    { sfx: 'shotgun.rack', hit: 0.37, at: 1.0 },               // the pump racked = ready
+  ],
+};
+WEAPON_SOUNDS.shotgun = { shot: { sfx: 'shotgun.shot', pitch: 0.04, vol: 0, voices: 2, after: { sfx: 'shotgun.rack', delay: 0.34, gain: 0.8 } }, reload: SHOTGUN_RELOAD };
+// (the semi-automatic AS-12 and the double-barrel work no pump after a shot)
+WEAPON_SOUNDS.shotgun_auto = { shot: { sfx: 'shotgun.shot', pitch: 0.04, vol: 0, voices: 2 }, reload: SHOTGUN_RELOAD };
+WEAPON_SOUNDS.shotgun_double = WEAPON_SOUNDS.shotgun_auto;
 
 /** Fallback for weapons without own files (user decision 2026-11-09: synthesized, as before). */
 export const DEFAULT_WEAPON_SOUNDS = {

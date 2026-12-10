@@ -143,7 +143,7 @@ export const FACTORY = {
   modes: { mission: {} },
   loadout: { weapons: ['pistol_sd', 'smg'], grenades: { frag: 2 } },
   enemyTypes: ['mercenary', 'gunner', 'enforcer'],
-  sounds: [],
+  sounds: ['snowSteps', 'bombTick'], // D199: steps in the snow, the planted charges' tick
   ambience: { snow: true },
   indoor: { zones: [...HALL_ROOMS, 'office', 'booth', 'walk_n', 'walk', 'stair_n', 'stair_s'] },
   outside: 'snow',
@@ -160,7 +160,11 @@ export const FACTORY = {
     ...PATHS.map((r) => ({ rect: r, h: 0.3, wall: 'masonry', roof: 'flat', top: 'snow_path', lip: false })),
     ...PATHS.flatMap(berms), // (D173, user: "improve the roads" — their hard edges: the snow ploughed into low banks along them)
     ...TRACK.map((y) => ({ rect: [-900, y - 51, 4400, y + 51], h: 0.5, wall: 'masonry', roof: 'flat', top: 'track_bed', lip: false })),
-    ...TRACK.map((y) => ({ rect: [1850, y - 51, 1950, y + 51], h: 0.6, wall: 'masonry', roof: 'flat', top: 'track_bed', lip: false })), // (over the crossing's road)
+    // D199 (user: "the road crossing the railway — an awful overlay of textures"): a level crossing — the road's own way
+    // over the tracks on concrete crossing panels (no gravel, no sleepers under the wheels), the rails running on across
+    // it in steel (the bed's two rails, ±28 off its middle)
+    ...TRACK.map((y) => ({ rect: [1850, y - 51, 1950, y + 51], h: 0.6, wall: 'masonry', roof: 'flat', top: 'snow_concrete', lip: false })),
+    ...TRACK.flatMap((y) => [-28, 28].map((o) => ({ rect: [1850, y + o - 1.4, 1950, y + o + 1.4], h: 1.6, wall: 'painted_steel', roof: 'flat', top: 'chequer', lip: false }))),
   ],
 
   zones: [

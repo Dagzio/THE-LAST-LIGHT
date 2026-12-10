@@ -106,15 +106,17 @@ export const STATION = {
   loadout: { weapons: ['pistol_sd'], grenades: { frag: 0 } },
   enemyTypes: ['stationAgent', 'tacticalAgent'],
   sounds: [],
+  outside: 'cobble', // D199 (user: the street's empty black stretch at the start — the road goes on past the map's edges)
   indoor: { areas: ['upper'], zones: GROUND_ROOMS },
   // D191 (the audit against the references: the garden and the yard stood cold blue-grey — the night there is lit warm by
   // lamps on pale stone): a softer, less blue night; warm lamps along the front, the garden's wall, the garages
   // (the ground's colour is the stone's own bounce onto the walls' faces: they stood dark)
-  lighting: { hemi: 0.95, key: 0.6, exposure: 1.1, sky: 0xb0a8b2, ground: 0x7a6650, sun: 0xdcd0c0, background: 0x04060a, sunDir: [-300, 520, 220] },
+  // D199 (user: the light by the time of the story — night darker, dusk / sunset a little darker and warm, rain darker; indoors the lamps keep theirs, the rest darker): night (the user: more dark)
+  lighting: { hemi: 0.6, key: 0.34, exposure: 1.0, sky: 0x8a92ac, ground: 0x4a4036, sun: 0xb4c0da, background: 0x03050a, sunDir: [-300, 520, 220] },
   areaLighting: {
-    ground: { hemi: 0.78, key: 0.24, exposure: 1.0, sky: 0xffe8cc, ground: 0xc4a47c, sun: 0xffd8b0, background: 0x04060a },
-    upper: { hemi: 0.74, key: 0.2, exposure: 1.0, sky: 0xffe6c6, ground: 0xbc9a70, sun: 0xffd6a8, background: 0x020203 },
-    yard: { hemi: 0.92, key: 0.55, exposure: 1.1, sky: 0xa8aabc, ground: 0x5a5650, sun: 0xd0d0dc, background: 0x020306 },
+    ground: { hemi: 0.56, key: 0.12, exposure: 0.98, sky: 0xffe2c2, ground: 0xa88a66, sun: 0xffd8b0, background: 0x04060a },
+    upper: { hemi: 0.54, key: 0.1, exposure: 0.98, sky: 0xffe0bc, ground: 0xa08660, sun: 0xffd6a8, background: 0x020203 },
+    yard: { hemi: 0.6, key: 0.34, exposure: 1.0, sky: 0x8a90a8, ground: 0x3e3c3a, sun: 0xb4bcd4, background: 0x020306 },
   },
   stairs: STAIRS,
   areaWays: { garden: [1080, 2838] }, // (D187: from the garden the way to the stairs — the front door)
@@ -218,7 +220,7 @@ export const STATION = {
   enemies: [
     // --- the garden (5): the front walk, the side walks, the entrance's sentry, round the fountain
     { type: 'stationAgent', x: 520, y: 3150, angle: 0, patrol: [[520, 3150, 3, -PI / 2], [1700, 3150, 3, -PI / 2]] },
-    { type: 'stationAgent', x: 170, y: 2160, angle: PI / 2, patrol: [[170, 2160, 3, 0], [170, 3120, 3, 0]] },
+    { type: 'stationAgent', x: 170, y: 2160, angle: PI / 2, patrol: [[170, 2160, 4, 0], [170, 2700, 2, PI / 2]] }, // (D199, user: the first task unseen was impossible — he paces the strip's north half: the side door's moment is when his back is turned)
     { type: 'stationAgent', x: 2030, y: 3120, angle: -PI / 2, patrol: [[2030, 3120, 3, PI], [2030, 2160, 3, PI]] },
     { type: 'tacticalAgent', x: 1150, y: 2884, angle: PI / 2, patrol: [[1150, 2884, 4, PI / 2], [1151, 2884, 3, PI / 2 + 0.7]] },
     { type: 'stationAgent', x: 960, y: 2940, angle: 0, patrol: [[960, 2940, 2, 0], [1205, 2940, 2, PI / 2], [1205, 3240, 2, PI], [960, 3240, 2, -PI / 2]] },
@@ -257,7 +259,7 @@ export const STATION = {
   alarm: { radio: 3, first: 999, every: [999, 999], group: [0, 0], maxAlive: 0, types: ['stationAgent'], from: { yard: { x: 1188, y: 1600 } }, during: [] },
   // the cameras: on poles in the garden, on the front of the building, on the back (the yard)
   searchlights: [
-    CAM(180, 3290, -0.45, 0.55, 8, ZONE1), CAM(902, 3077, -PI / 2, 0.7, 9, ZONE1), CAM(2030, 3080, -PI / 2 - 0.3, 0.55, 8, ZONE1),
+    CAM(180, 3290, -1.1, 0.4, 8, ZONE1), // (D199: on the west lawn — the gate's inside its blind spot at its foot) CAM(902, 3077, -PI / 2, 0.7, 9, ZONE1), CAM(2030, 3080, -PI / 2 - 0.3, 0.55, 8, ZONE1),
     CAM(330, 2849, PI / 2 - 0.2, 0.6, 9, ZONE1), CAM(1915, 2849, PI / 2 + 0.2, 0.6, 9, ZONE1),
     CAM(380, 1010.6, PI / 2 - 0.25, 0.6, 9, ['out']), CAM(1290, 1010.6, PI / 2, 0.65, 10, ['out']),
   ],

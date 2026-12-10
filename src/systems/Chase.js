@@ -24,6 +24,7 @@
 // `slipR`, `braking`, `roll`, `pitch`, `air`, `hits` (the knocks of this step: sparks, the shake); the HUD — `gear`,
 // `speed`.
 import { TASKS } from '../data/tasks.js';
+import { PROP_TYPES } from '../data/props.js'; // D199: the pavements' things in the car's way
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)); // a − b, the short way round
@@ -52,6 +53,9 @@ export class Chase {
     for (let i = 1; i < this.pts.length; i++) this.cum.push(this.cum[i - 1] + Math.hypot(this.pts[i][0] - this.pts[i - 1][0], this.pts[i][1] - this.pts[i - 1][1]));
     this.length = this.cum[this.cum.length - 1];
     this.half = C.half || 180;
+    this.walk = C.walk ?? 90; this.noWalk = C.noWalk || []; // D199: the pavements — the car goes up onto them
+    this.wheelsUp = 0; this.walkLift = 0; this.walkLean = 0;
+    this.walkObs = this._walkObstacles();
     this._pt = { x: 0, y: 0, a: 0, nx: 0, ny: 0 };
     this._q2 = { x: 0, y: 0, a: 0, nx: 0, ny: 0 };
     this._hitA = { nx: 0, ny: 0, pen: 0, cx: 0, cy: 0 };
@@ -203,6 +207,7 @@ export class Chase {
     if (this.inAir) this._fly(dt, J);
     else {
       this._controls(live && !this.landed, dt, time);
+      this.clockT = time; if (this.ctl.hand) this.handAt = time; // (D199: the slide held a moment after the hand brake)
       this._physics(dt);
       this._kerbs(time);
       if (J && !this.landed && this.s >= J[0] && this.us > 0) this._takeOff();
@@ -419,9 +424,10 @@ export class Chase {
       const Ff = -capF * tyre(af / D.slipPeak, D.slideGrip), Fr = -capR * tyre(ar / D.slipPeak, D.slideGrip);
       const ax = drive - Ff * sd, ay = Ff * cd + Fr;
       let wd = (a * Ff * cd - b * Fr) / k2;
+      if (c.hand && Math.abs(u) > 80) wd += this.steer * D.handYaw * Math.min(1, (Math.abs(u) - 80) / 120) * su; // (D199: the tail kicked out by the wheel)
       // (a slide held: its nose is pulled back to the way it goes — it does not spin round and end up going backwards,
       // knocked round too; but for the hand brake's own swing, and backing — reverse is its own way)
-      if (!c.hand && c.rev === 0 && u * u + v * v > 6400 && (u > 0 || u < -D.revTop - 30 || Math.abs(v) > 60)) { const beta = Math.atan2(v, u), over = Math.abs(beta) - D.maxDrift; if (over > 0) wd += (Math.abs(w) < 2 || Math.sign(w) !== Math.sign(beta) ? Math.sign(beta) * Math.min(1.2, over) * D.driftHold : 0) - (Math.sign(w) === -Math.sign(beta) ? w * D.driftDamp : 0); }
+      if (!c.hand && c.rev === 0 && u * u + v * v > 6400 && (u > 0 || u < -D.revTop - 30 || Math.abs(v) > 60)) { const beta = Math.atan2(v, u), over = Math.abs(beta) - (this.handAt > this.clockT - D.driftAfter ? D.handDrift : D.maxDrift); if (over > 0) wd += (Math.abs(w) < 2 || Math.sign(w) !== Math.sign(beta) ? Math.sign(beta) * Math.min(1.2, over) * D.driftHold : 0) - (Math.sign(w) === -Math.sign(beta) ? w * D.driftDamp : 0); } // (D199: just after the hand brake — a wider slide held)
       this.vx += (ax * cs - ay * sn) * h; this.vy += (ax * sn + ay * cs) * h;
       // the brakes, the rolling, the air, the engine off the gas: against its going along its nose — never past a stand
       u = this.vx * cs + this.vy * sn;
@@ -464,14 +470,20 @@ export class Chase {
    * off it); the closing speed hurts. The road's start is a wall behind it.
    */
   _kerbs(time) {
-    const D = TASKS.chase.drive, k2 = D.inertia, q = this._pt, lim = this.half - 2;
+    const D = TASKS.chase.drive, k2 = D.inertia, q = this._pt;
     this._locate();
+    // D199 (user: "let it drive up onto the kerbs"): where the road has its pavements the car goes up onto them — its wall
+    // is their outer edge (the houses, the rails); a wheel going over a kerb jolts it (a thud, a little speed); the
+    // pavement's things (the lamps, the trees, the tables, the stalls) stand in its way (_walkThings)
+    const walk = this.walk > 0 && !this.noWalk.some(([a, b]) => this.s >= a && this.s <= b);
+    const lim = walk ? this.half + this.walk - 4 : this.half - 2;
     const cs = Math.cos(this.heading), sn = Math.sin(this.heading), hl = D.len / 2 - 4, hw = D.wide / 2;
-    let hit = 0, hx = 0, hy = 0, hs = 0;
+    let hit = 0, hx = 0, hy = 0, hs = 0, up = 0, upL = 0;
     for (let i = 0; i < 4; i++) {
       const ox = i < 2 ? hl : -hl, oy = i % 2 ? hw : -hw;
       const rx = cs * ox - sn * oy, ry = sn * ox + cs * oy;
       const dc = this.d + rx * q.nx + ry * q.ny, over = Math.abs(dc) - lim;
+      if (walk && Math.abs(dc) > this.half) { up++; upL += oy < 0 ? 1 : -1; } // (this wheel up on the pavement; + its left side)
       if (over <= 0) continue;
       const side = Math.sign(dc), nx = -side * q.nx, ny = -side * q.ny; // (the kerb's push: back into the road)
       this.x += nx * over; this.y += ny * over; this.d -= side * over;
@@ -485,6 +497,18 @@ export class Chase {
       if (-vn > hit) { hit = -vn; hx = this.x + rx; hy = this.y + ry; hs = side; }
     }
     if (hit > 40) { this._hurt(hit, time); this._hit(hx, hy, hit, hs, 'kerb'); }
+    // a wheel up / down a kerb: a jolt (and a little of the speed); the body lifted by the kerb's height, leant by its side
+    const sp = Math.hypot(this.vx, this.vy);
+    if (up !== this.wheelsUp && sp > 50 && time - (this.kerbAt ?? -1) > 0.12) {
+      this.kerbAt = time;
+      const k = Math.min(1, sp / 420) * 0.22;
+      this.vx *= 1 - D.kerbLoss; this.vy *= 1 - D.kerbLoss;
+      this.run.events.emit('chaseKnock', this.x, this.y, k);
+    }
+    this.wheelsUp = up;
+    this.walkLift = (up / 4) * D.kerbH;
+    this.walkLean = (upL / 4) * D.kerbLean;
+    this._walkThings(time);
     if (this.s <= 0.5) { // behind the road's start
       const tx = Math.cos(q.a), ty = Math.sin(q.a), al = (this.x - q.x) * tx + (this.y - q.y) * ty;
       if (al < -30) { this.x += tx * (-30 - al); this.y += ty * (-30 - al); const vb = this.vx * tx + this.vy * ty; if (vb < 0) { this.vx -= vb * tx; this.vy -= vb * ty; } }
@@ -495,6 +519,65 @@ export class Chase {
     }
     this.yawRate = clamp(this.yawRate, -3.6, 3.6);
     this._locate();
+  }
+
+  /**
+   * D199: the pavements' things in the car's way (built once: the level's solid props between the kerb and the houses,
+   * each a circle — its own or its footprint's — with its place along the road `s`, sorted by it).
+   */
+  _walkObstacles() {
+    const out = [], q = { x: 0, y: 0, a: 0, nx: 0, ny: 0 };
+    if (!(this.walk > 0)) return out;
+    const M = this.pts.length;
+    for (const p of this.run.level.props || []) {
+      const t = PROP_TYPES[p.type];
+      if (!t || t.decor || t.flat || p.solid === false || p.elev > 0) continue;
+      // its place along the road: the nearest point of the path's polyline
+      let best = Infinity, bs = 0;
+      for (let i = 1; i < M; i++) {
+        const [ax, ay] = this.pts[i - 1], [bx, by] = this.pts[i], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+        const u = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / L2)), ex = ax + dx * u - p.x, ey = ay + dy * u - p.y, d2 = ex * ex + ey * ey;
+        if (d2 < best) { best = d2; bs = this.cum[i - 1] + Math.sqrt(L2) * u; }
+      }
+      const d = Math.sqrt(best);
+      if (d < this.half - 4 || d > this.half + this.walk + 30) continue;
+      if (this.noWalk.some(([a, b]) => bs >= a && bs <= b)) continue;
+      this.at(bs, q);
+      const r = t.shape === 'circle' ? t.r : Math.max(4, Math.min(p.w || t.w, p.d || t.d) * 0.45);
+      out.push({ x: p.x, y: p.y, r, s: bs });
+    }
+    out.sort((a, b) => a.s - b.s);
+    return out;
+  }
+
+  /** D199: the car against the pavement's things — three circles along its body; pushed out, bounced, rubbed, hurt. */
+  _walkThings(time) {
+    const O = this.walkObs, D = TASKS.chase.drive, k2 = D.inertia;
+    if (!O || !O.length || Math.abs(this.d) < this.half - D.wide) return;
+    let lo = 0, hi = O.length;
+    const s0 = this.s - D.len;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (O[m].s < s0) lo = m + 1; else hi = m; }
+    const cs = Math.cos(this.heading), sn = Math.sin(this.heading), cr = D.wide / 2, off = D.len / 2 - cr;
+    let hit = 0, hx = 0, hy = 0;
+    for (let i = lo; i < O.length && O[i].s <= this.s + D.len; i++) {
+      const o = O[i];
+      for (const k of [-1, 0, 1]) {
+        const rx = cs * off * k, ry = sn * off * k, cx = this.x + rx, cy = this.y + ry;
+        const dx = cx - o.x, dy = cy - o.y, dist = Math.hypot(dx, dy), pen = o.r + cr - dist;
+        if (pen <= 0 || dist < 1e-3) continue;
+        const nx = dx / dist, ny = dy / dist;
+        this.x += nx * pen; this.y += ny * pen;
+        const vcx = this.vx - this.yawRate * ry, vcy = this.vy + this.yawRate * rx, vn = vcx * nx + vcy * ny;
+        if (vn >= 0) continue;
+        const rn = rx * ny - ry * nx, j = (-(1 + D.kerbBounce) * vn) / (1 + (rn * rn) / k2);
+        this.vx += j * nx; this.vy += j * ny; this.yawRate += (j * rn) / k2;
+        const tx = -ny, ty = nx, vt = vcx * tx + vcy * ty, rt = rx * ty - ry * tx;
+        const jt = clamp(-vt / (1 + (rt * rt) / k2), -D.kerbRub * j, D.kerbRub * j);
+        this.vx += jt * tx; this.vy += jt * ty; this.yawRate += (jt * rt) / k2;
+        if (-vn > hit) { hit = -vn; hx = o.x; hy = o.y; }
+      }
+    }
+    if (hit > 40) { this._hurt(hit, time); this._hit(hx, hy, hit, 0, 'kerb'); }
   }
 
   /** The car's place in the road's terms (`s` along it — from where it was, `d` across) and its speed in them. */

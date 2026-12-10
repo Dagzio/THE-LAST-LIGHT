@@ -104,19 +104,21 @@ export const VILLA = {
   wallThickness: 20,
   outdoor: true,
   noCivilianKills: true, // (a guest killed — the failure)
-  disguiseModel: 'bodyguard', disguiseTint: 0xd0d4dc, // (the hero in the guards' uniform: their model — render3d)
+  disguiseModel: 'alpsKane', disguiseTint: 0xffffff, // (the hero in the guards' uniform: D199 — the guard's model changed for Kane; render3d)
   playerSpawn: { x: 186, y: 2880, angle: -PI / 2 }, // on the road, below the first bend
   menuModes: ['mission'],
   modes: { mission: {} },
   loadout: { weapons: ['pistol_sd'], grenades: { frag: 0 } },
   enemyTypes: ['villaGuard', 'villaOfficer', 'villaChief', 'guestA', 'guestB', 'guestC'],
-  sounds: [],
+  sounds: ['snowSteps'], // D199: steps in the snow (the road, the slopes)
+  outside: 'av_snow', // D199: the camera on the hero sees past the map's edges — the ground goes on (no black void)
   ambience: { snow: true },
   indoor: { areas: ['villa'], zones: [...LOCKER_ROOMS, ...GARAGE.zones.map((z) => z.id)] },
   // the mountain at night (cold, the warm lamps along the road and the villa's front); the villa's floor warm
-  lighting: { hemi: 0.85, key: 0.5, exposure: 1.1, sky: 0x9fb0c8, ground: 0x6a6e78, sun: 0xc8d4ec, background: 0x03050a, sunDir: [-260, 520, 180] },
+  // D199 (user: the light by the time of the story — night darker, dusk / sunset a little darker and warm, rain darker; indoors the lamps keep theirs, the rest darker): a snowy night
+  lighting: { hemi: 0.62, key: 0.34, exposure: 1.02, sky: 0x8c9cb8, ground: 0x4e525c, sun: 0xb8c6e2, background: 0x03050a, sunDir: [-260, 520, 180] },
   areaLighting: {
-    villa: { hemi: 0.8, key: 0.26, exposure: 1.05, sky: 0xffe6c8, ground: 0xb89a7a, sun: 0xffdcb4, background: 0x05070c },
+    villa: { hemi: 0.62, key: 0.14, exposure: 1.0, sky: 0xffe0c0, ground: 0xa88a6c, sun: 0xffdcb4, background: 0x05070c },
   },
   road: { path: VILLA_ROAD, half: VILLA_ROAD_HALF, walk: 0, along: 720, tex: { road: 'alps/road_mountain.webp' } },
   // the deep snow: the slopes and the strip below the garage (the road, the plaza, the ramp, the garage trodden)
@@ -181,7 +183,7 @@ export const VILLA = {
     // --- the mountain (8): the road's patrols, the post's guard (his pass), the parking, the garage, the locker room
     { type: 'villaGuard', x: 520, y: 2560, angle: -PI / 2, torch: true, patrol: [[520, 2560, 3, -PI / 2], [300, 2140, 3, PI], [180, 1940, 2, -PI / 2], [300, 2140, 2, 0]] },
     { type: 'villaGuard', x: 640, y: 1720, angle: PI, patrol: [[640, 1720, 4, PI], [300, 1760, 3, PI / 2]] },
-    { type: 'villaGuard', x: 1010, y: 1790, angle: PI, tag: 'post', busy: true }, // the post's guard at the barrier, looking down the road
+    { type: 'villaGuard', x: 1010, y: 1790, angle: PI, tag: 'post', busy: true, carries: 'pass' }, // the post's guard at the barrier, looking down the road (D199: the pass on him — taken from his body)
     { type: 'villaGuard', x: 1300, y: 1880, angle: 0, patrol: [[1300, 1880, 3, -PI / 2], [2050, 1880, 3, -PI / 2], [2050, 1950, 2, PI / 2]] },
     { type: 'villaGuard', x: 2140, y: 2300, angle: PI / 2, patrol: [[2140, 2300, 3, PI / 2], [2140, 2700, 3, -PI / 2]] },
     { type: 'villaGuard', x: 1300, y: 2400, angle: 0, patrol: [[1300, 2400, 3, PI / 2], [1600, 2690, 3, PI], [1100, 2660, 3, -PI / 2]] },
@@ -217,7 +219,9 @@ export const VILLA = {
   searchlights: [CAM(776, 1624, PI * 0.85, 0.5, 8, ZONE1), CAM(1540, 1520, PI / 2, 0.6, 9, ZONE1)],
 
   objectives: [
-    { id: 'pass', type: 'clear', tag: 'post', noAlarm: true, alarmFail: 'villaAlarm', textKey: 'obj.vl.pass', gives: 'pass', done: 'pass' },
+    // D199 (user: the pass is taken from the downed guard, the words after it): done when it is picked up off his body (the
+    // marker on him, then on his body)
+    { id: 'pass', noAlarm: true, alarmFail: 'villaAlarm', textKey: 'obj.vl.pass', target: 'pass', done: 'pass' },
     { id: 'uniform', type: 'inspect', noAlarm: true, alarmFail: 'villaAlarm', textKey: 'obj.vl.uniform', target: [1395, 2030], done: 'uniform', startDialogue: 'vl.pass' },
     { id: 'lift', type: 'reach', room: VILLA_ROOM_IDS, noAlarm: true, disguise: true, alarmFail: 'villaAlarm', textKey: 'obj.vl.lift', target: [1930, 2010], done: 'upstairs', startDialogue: 'vl.dressed' },
     { id: 'bugs', type: 'plant', disguise: true, spotFail: 'disguiseBlown', textKey: 'obj.vl.bugs', done: 'bugged', startDialogue: 'vl.reception' },

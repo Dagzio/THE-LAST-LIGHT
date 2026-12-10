@@ -1,7 +1,8 @@
 // Game start (imported by boot.js after the preload): wires platform services, the runtime and the UI.
 // No globals are created (except window.__game while the dev viewer or the test cheats are on — never in a release).
 import { DEBUG_ENABLED, DEBUG_MODELS, CHEATS } from './config/constants.js';
-import { MUSIC_FILES, SFX_FILES, AUDIO_DIR, ENEMY_KILL_SFX, FOOTSTEPS, STEP_SETS, CARPET_FLOORS, CARPET_PROPS, FOOTSTEP_GAIN, PLAYER_HURT_SFX, HEARTBEAT, LEVEL_SFX, AMBIENCE, SHUTTER, ENGINE, WADE_HEARD } from './data/sounds.js';
+import { MUSIC_FILES, SFX_FILES, AUDIO_DIR, ENEMY_KILL_SFX, FOOTSTEPS, STEP_SETS, CARPET_FLOORS, CARPET_PROPS, FOOTSTEP_GAIN, PLAYER_HURT_SFX, HEARTBEAT, LEVEL_SFX, AMBIENCE, SHUTTER, ENGINE, WADE_HEARD, SNOW_FLOORS, BOMB_TICK, STEALTH_CUES, engineGrainAt } from './data/sounds.js';
+const ENGINE_AT = { pos: 0, rate: 1 }; // D199: the engine's grain spot (reused)
 import { propBox } from './data/props.js';
 import { STATES } from './core/GameStateMachine.js';
 import { WeaponAudio } from './platform/WeaponAudio.js';
@@ -23,7 +24,8 @@ import { initDebugOverlay } from './ui/DebugOverlay.js';
 import { CheatPanel } from './ui/CheatPanel.js';
 
 // D196 (user files): the enemies' own pistol / rifle shots (not the hero's), the shotgun's and the sniper rifle's own
-const ENEMY_SHOT_SFX = { enemy_pistol: 'enemy.pistol.shot', enemy_rifle: 'enemy.rifle.shot', enemy_heavy: 'enemy.rifle.shot', enemy_sniper: 'sniper.shot', enemy_shotgun: 'shotgun.shot' };
+// (D199: the enemy marksman — the user's second sniper report, its long rolling tail far off)
+const ENEMY_SHOT_SFX = { enemy_pistol: 'enemy.pistol.shot', enemy_rifle: 'enemy.rifle.shot', enemy_heavy: 'enemy.rifle.shot', enemy_sniper: 'sniper.shot2', enemy_shotgun: 'shotgun.shot' };
 
 /** Gameplay facts → sounds. Repeated sounds get a small cosmetic pitch variation. */
 function wireCombatSounds(events, game) {
@@ -45,7 +47,7 @@ function wireCombatSounds(events, game) {
     const d = Math.hypot(x - p.x, y - p.y);
     const gain = Math.max(0.12, Math.min(0.75, 1 - d / 900));
     // (D148: the crane sniper's rifle — always loud: it is the warning; D196: its own recorded report)
-    if (weaponId === 'enemy_sniper') { Sfx.play('sniper.shot', 0.97 + Math.random() * 0.06, { gain: 0.9, voices: 1 }); return; }
+    if (weaponId === 'enemy_sniper') { Sfx.play(ENEMY_SHOT_SFX.enemy_sniper, 0.97 + Math.random() * 0.06, { gain: 0.9, voices: 1 }); return; }
     Sfx.play(ENEMY_SHOT_SFX[weaponId] || 'enemy.pistol.shot', 0.9 + Math.random() * 0.12, { gain, voices: 3 });
   });
   // D148: the helicopter's gunner (level 2's roofs) — rifle rounds from above
@@ -71,6 +73,24 @@ function wireCombatSounds(events, game) {
   events.on('grenadeThrow', () => Sfx.play('throw'));
   // (D150: the stairs' black fade follows the run — ui/HUD.js)
   events.on('grenadeBlast', () => Sfx.play('boom'));
+  // D199 (user files): the guards' attention — a first glimpse (whoosh low), spotted (whoosh), the search for him begins
+  // (whoosh finding: a guard goes to look, a body found); the alarm raised (a camera, a radio call — the user's alarm
+  // recording when there is one: STEALTH_CUES.alarm). Several guards at once — one sound (each cue's `gap`).
+  const cueAt = {};
+  const cue = (k) => {
+    const C = STEALTH_CUES[k], t = performance.now() / 1000;
+    if (!C || t - (cueAt[k] ?? -Infinity) < C.gap) return;
+    if (k === 'notice' && t - (cueAt.spotted ?? -Infinity) < 1.5) return; // (a glimpse right after being spotted says nothing)
+    cueAt[k] = t;
+    Sfx.play(C.sfx, 1, { gain: C.gain, voices: 1 });
+  };
+  events.on('noticed', () => cue('notice'));
+  events.on('spotted', () => cue('spotted'));
+  events.on('suspicion', (e, kind) => { if (kind === 'investigate') cue('search'); });
+  events.on('bodyFound', () => cue('search'));
+  events.on('alarm', () => cue('alarm'));
+  events.on('cameraAlarm', () => cue('alarm'));
+  events.on('lockdown', () => cue('alarm')); // (D199: the lab's lockdown — its alarm instead of the turrets' tracers)
   // D186: the chase's knocks — a thud, a crash for a hard one (the recordings at hand; D196: the engine is the user's
   // file — TODO the tyres' screech, the crash)
   let knockAt = 0;
@@ -135,7 +155,7 @@ function wireCombatSounds(events, game) {
  */
 function wireLevelSounds(events, game) {
   const asked = new Set();
-  let level = null, boat = null, engine = null;
+  let level = null, boat = null, engine = null, tick = null;
   const loops = {};
   events.on('doorOpen', () => Sfx.play('door', 0.96 + Math.random() * 0.08, { voices: 2 }));
   events.on('casting', () => { if (boat) boat.stop(0.2); boat = Sfx.play('boat', 1, { cut: true }); });
@@ -175,14 +195,20 @@ function wireLevelSounds(events, game) {
     const ch = live && run.chase && run.player.alive ? run.chase : null;
     if (engine && engine.done) engine = null;
     if (ch && Sfx.has(ENGINE.sfx)) {
-      if (!engine) engine = Sfx.loop(ENGINE.sfx, ENGINE.idle, ENGINE.fade, Math.random() * 2);
+      // D199: granular — the grains read where the real car had this note (ENGINE.map), the gas opens it up
+      if (!engine) engine = Sfx.granular(ENGINE.sfx, ENGINE.grain, ENGINE.jitter);
       if (engine) {
         const rpm = Number.isFinite(ch.rpm) ? ch.rpm : 0, c = ch.ctl;
         const load = Math.min(1, Math.max(c.gas || 0, c.rev || 0, ch.boosting ? 1 : 0));
-        engine.rate(ENGINE.idle + ENGINE.rev * rpm * (ch.gear < 0 ? ENGINE.reverse : 1) + (ch.boosting ? ENGINE.nitro : 0));
-        engine.gain(ENGINE.off + ENGINE.gas * load, ENGINE.ease);
+        const hz = ENGINE.fRef * (ENGINE.idle + ENGINE.rev * rpm * (ch.gear < 0 ? ENGINE.reverse : 1) + (ch.boosting ? ENGINE.nitro : 0));
+        const g = engineGrainAt(hz, ENGINE_AT);
+        engine.set(g.pos, g.rate);
+        engine.gain(ENGINE.off + (ENGINE.gas - ENGINE.off) * load, ENGINE.ease);
+        engine.muffle(ENGINE.muffle + (ENGINE.open - ENGINE.muffle) * load, ENGINE.ease);
+        engine.pump();
       }
     } else if (engine) { engine.stop(ENGINE.fade); engine = null; }
+    tick = bombTick(run, live, tick); // D199
   });
 }
 
@@ -212,14 +238,38 @@ function wadersHeard(game, run, p, steps) {
   }
 }
 
-/** D93: which step recording the floor under him asks for (the level's own set, else carpet / hard; D196: the water). */
+/**
+ * D93: which step recording the floor under him asks for (the level's own set, else carpet / hard; D196: the water;
+ * D199: the snow — a snowy floor, the level's snowy ground outside its zones, the deep snow).
+ */
 function stepSetAt(run, p, rugs) {
   if (run.level.footsteps && STEP_SETS[run.level.footsteps]) return run.level.footsteps;
   const wade = wadingOf(run);
   if (wade && wade.wet(p.x, p.y) && Sfx.has(STEP_SETS.water.sfx)) return 'water';
   for (const r of rugs) if (p.x >= r[0] && p.x <= r[2] && p.y >= r[1] && p.y <= r[3]) return 'carpet';
   const zid = run.levelWorld.zoneAt(p.x, p.y), z = zid && run.level.zones.find((q) => q.id === zid);
+  if (Sfx.has(STEP_SETS.snow.sfx)) {
+    const deep = run.mode && run.mode.tasks && run.mode.tasks.snow;
+    if ((deep && deep.deep(p.x, p.y)) || SNOW_FLOORS.has(z ? z.floor : run.level.outside)) return 'snow';
+  }
   return z && CARPET_FLOORS.has(z.floor) ? 'carpet' : 'hard';
+}
+
+/**
+ * D199 (user file): the planted charges tick — one loop from the first charge set, as loud as the nearest one is near
+ * (BOMB_TICK); stopped when none is set any more or the level does not run.
+ */
+function bombTick(run, live, h) {
+  let best = Infinity;
+  if (live && run.pickups) {
+    const p = run.player;
+    for (const pk of run.pickups) if (pk.planted && pk.def.kind === 'plant') best = Math.min(best, Math.hypot(pk.def.x - p.x, pk.def.y - p.y));
+  }
+  if (h && h.done) h = null;
+  if (!Number.isFinite(best) || !Sfx.has(BOMB_TICK.sfx)) { if (h) h.stop(BOMB_TICK.fade); return null; }
+  if (!h) h = Sfx.loop(BOMB_TICK.sfx, 1, 0.05);
+  if (h) h.gain(BOMB_TICK.near * Math.pow(Math.max(0, 1 - best / BOMB_TICK.range), BOMB_TICK.k), BOMB_TICK.ease);
+  return h;
 }
 
 /** Light camera shake for heavy impacts (presentation only, on the game clock). */

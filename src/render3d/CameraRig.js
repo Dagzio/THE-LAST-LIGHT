@@ -15,7 +15,8 @@ export function distanceFor(viewH, cfg = CAMERA) {
   return viewH / 2 / Math.tan(((cfg.fov * Math.PI) / 180) / 2);
 }
 
-function clampAxis(v, half, size, margin) {
+function clampAxis(v, half, size, margin, on = true) {
+  if (!on) return v; // D199: not clamped — the camera on the hero wherever he is
   if (size + 2 * margin <= 2 * half) return size / 2;     // map smaller than the view on this axis: centre it
   const min = half - margin, max = size - half + margin;
   return v < min ? min : v > max ? max : v;
@@ -39,16 +40,16 @@ export class CameraRig {
   _apply() { const z = this.zoom || 1; this.view = z === 1 ? this.base : { w: this.base.w * z, h: this.base.h * z }; }
 
   /** Instantly centre on a point (map start). */
-  snap(x, y, mapW, mapH) {
-    this.x = clampAxis(x, this.view.w / 2, mapW, this.cfg.edgeMargin);
-    this.y = clampAxis(y, this.view.h / 2, mapH, this.cfg.edgeMargin);
+  snap(x, y, mapW, mapH, clamp = this.cfg.clampEdges !== false) {
+    this.x = clampAxis(x, this.view.w / 2, mapW, this.cfg.edgeMargin, clamp);
+    this.y = clampAxis(y, this.view.h / 2, mapH, this.cfg.edgeMargin, clamp);
   }
 
   /** Smoothly follow (frame-rate independent). dt is clamped so a hitch never overshoots. */
-  follow(tx, ty, dt, mapW, mapH) {
+  follow(tx, ty, dt, mapW, mapH, clamp = this.cfg.clampEdges !== false) { // (D199: `clamp` — a level's own say: the chase's road starts at the map's edge)
     if (!Number.isFinite(tx) || !Number.isFinite(ty)) return; // never let a bad target poison the camera
-    const cx = clampAxis(tx, this.view.w / 2, mapW, this.cfg.edgeMargin);
-    const cy = clampAxis(ty, this.view.h / 2, mapH, this.cfg.edgeMargin);
+    const cx = clampAxis(tx, this.view.w / 2, mapW, this.cfg.edgeMargin, clamp);
+    const cy = clampAxis(ty, this.view.h / 2, mapH, this.cfg.edgeMargin, clamp);
     const hl = this.cfg.followHalfLife;
     const k = hl > 0 ? 1 - Math.pow(0.5, Math.min(0.1, Math.max(0, dt)) / hl) : 1;
     this.x += (cx - this.x) * k;

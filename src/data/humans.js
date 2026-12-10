@@ -142,19 +142,29 @@ export const HUMAN_TYPES = {
     reaction: 1, keepRange: 0, tint: 0xb9c6dc,
   },
   passerA: {
-    id: 'passerA', nameKey: 'enemy.passer', model: 'dispatcher', weapon: 'enemy_pistol', unarmed: true,
+    id: 'passerA', nameKey: 'enemy.passer', model: 'passerIstA', weapon: 'enemy_pistol', unarmed: true, // (D199: Istanbul's own)
     hp: 30, armor: 0, radius: 14, scale: 1, speed: { patrol: 28, combat: 70 }, view: { range: 0, fov: 0, near: 0 },
-    reaction: 1, keepRange: 0, tint: 0xe8d6c0,
+    reaction: 1, keepRange: 0, tint: 0xffffff,
   },
   passerB: {
-    id: 'passerB', nameKey: 'enemy.passer', model: 'crew', weapon: 'enemy_pistol', unarmed: true,
+    id: 'passerB', nameKey: 'enemy.passer', model: 'passerIstB', weapon: 'enemy_pistol', unarmed: true,
     hp: 30, armor: 0, radius: 14, scale: 1, speed: { patrol: 28, combat: 70 }, view: { range: 0, fov: 0, near: 0 },
-    reaction: 1, keepRange: 0, tint: 0xd8e0d0,
+    reaction: 1, keepRange: 0, tint: 0xffffff,
   },
   passerC: {
-    id: 'passerC', nameKey: 'enemy.passer', model: 'mirek', weapon: 'enemy_pistol', unarmed: true,
+    id: 'passerC', nameKey: 'enemy.passer', model: 'passerIstC', weapon: 'enemy_pistol', unarmed: true,
     hp: 30, armor: 0, radius: 14, scale: 1, speed: { patrol: 26, combat: 66 }, view: { range: 0, fov: 0, near: 0 },
-    reaction: 1, keepRange: 0, tint: 0xf0e0d0,
+    reaction: 1, keepRange: 0, tint: 0xffffff,
+  },
+  passerD: {
+    id: 'passerD', nameKey: 'enemy.passer', model: 'passerIstD', weapon: 'enemy_pistol', unarmed: true, // D199
+    hp: 30, armor: 0, radius: 14, scale: 1, speed: { patrol: 27, combat: 68 }, view: { range: 0, fov: 0, near: 0 },
+    reaction: 1, keepRange: 0, tint: 0xffffff,
+  },
+  passerE: {
+    id: 'passerE', nameKey: 'enemy.passer', model: 'passerIstE', weapon: 'enemy_pistol', unarmed: true, // D199
+    hp: 30, armor: 0, radius: 14, scale: 1, speed: { patrol: 24, combat: 60 }, view: { range: 0, fov: 0, near: 0 },
+    reaction: 1, keepRange: 0, tint: 0xffffff,
   },
   // D177 (Istanbul, level 8 — the chase): Vance's cleaners after the car — a biker (the cleaner's model, crouched on his
   // bike), an SUV's gunner (the assaulter's, standing in its roof; his health — the SUV's: down, it is a wreck); the
@@ -182,17 +192,24 @@ export const HUMAN_TYPES = {
   // D197 (the Alps, levels 9–10 — STORY_DESIGN_D133.md §7): the villa's private security — the guard (black uniform; the
   // hero wears one in the reception), the officer (`checksPass`: he knows the faces — the uniform does not fool him up
   // close), the security chief (the private lift's key in his pocket — level 9's pickpocket); the auction's guests
-  // (civilians). TODO the user's own models of the Alps (now Eastern Europe's bodyguard / enforcer / Corvin and
-  // Marseille's men, tinted)
+  // (civilians). D199: the guard and the officer in the user's own models (NEW/enemies: Villa guard, Security officer);
+  // the lab's guards are the response team's (Villa response guard). TODO the chief's and the guests' own models (now
+  // Eastern Europe's Corvin, Istanbul's agent and Marseille's Moro, tinted)
   villaGuard: {
-    id: 'villaGuard', nameKey: 'enemy.villaGuard', model: 'bodyguard', weapon: 'enemy_pistol',
+    id: 'villaGuard', nameKey: 'enemy.villaGuard', model: 'alpsGuard', weapon: 'enemy_pistol',
     hp: 60, armor: 0, radius: 15, scale: 1, speed: { patrol: 30, combat: 76 },
-    view: { range: 360, fov: 115, near: 80 }, reaction: 0.6, keepRange: 230, tint: 0xd0d4dc,
+    view: { range: 360, fov: 115, near: 80 }, reaction: 0.6, keepRange: 230, tint: 0xffffff,
   },
   villaOfficer: {
-    id: 'villaOfficer', nameKey: 'enemy.villaOfficer', model: 'enforcer', weapon: 'enemy_pistol', checksPass: true,
+    id: 'villaOfficer', nameKey: 'enemy.villaOfficer', model: 'alpsOfficer', weapon: 'enemy_pistol', checksPass: true,
     hp: 70, armor: 0, radius: 15, scale: 1, speed: { patrol: 32, combat: 76 },
     view: { range: 380, fov: 120, near: 90 }, reaction: 0.5, keepRange: 240, tint: 0xffffff,
+  },
+  // D199: the lab's and the burning villa's guards — the response team (the villa guard's numbers, its own model)
+  responseGuard: {
+    id: 'responseGuard', nameKey: 'enemy.responseGuard', model: 'alpsResponse', weapon: 'enemy_pistol',
+    hp: 60, armor: 0, radius: 15, scale: 1, speed: { patrol: 30, combat: 76 },
+    view: { range: 360, fov: 115, near: 80 }, reaction: 0.6, keepRange: 230, tint: 0xffffff,
   },
   villaChief: {
     id: 'villaChief', nameKey: 'enemy.villaChief', model: 'corvin', weapon: 'enemy_pistol', checksPass: true,

@@ -101,11 +101,13 @@ const doorFrame = (s) => { const type = s.door.view === 'mf_alley_door' ? 'mf_fr
  * given — on an east-west wall swung back towards it (150°: the camera sees their faces), on a north-south wall at 95° (+1: east / south of the wall, −1: west / north). `axis` 'x' — a wall running east-west at y = `at`,
  * 'y' — north-south at x = `at`; g0…g1 — the gap along it (local units).
  */
-function doorway(P, axis, at, g0, g1, side, frame, leaf) {
+// D199 (the audit FL-04…06: leaves swung into the walls beside a narrow doorway): `o.angle` — the leaves' swing (°;
+// 95 lays them along the walls), `o.single` — one leaf only (its first jamb's)
+function doorway(P, axis, at, g0, g1, side, frame, leaf, o = {}) {
   const ex = axis === 'x', a0 = ex ? P.X(g0) : P.Y(g0), a1 = ex ? P.X(g1) : P.Y(g1), line = ex ? P.Y(at) : P.X(at);
-  const jw = PROP_MODELS[frame].frame[0] * PROP_MODELS[frame].frame[2], gap = a1 - a0, L = gap / 2 - 1, th = ((ex ? 150 : 95) * Math.PI) / 180;
+  const jw = PROP_MODELS[frame].frame[0] * PROP_MODELS[frame].frame[2], gap = a1 - a0, L = o.single ? gap - 2 : gap / 2 - 1, th = ((o.angle ?? (ex ? 150 : 95)) * Math.PI) / 180;
   const out = [{ type: frame, x: ex ? (a0 + a1) / 2 : line, y: ex ? line : (a0 + a1) / 2, w: gap + 2 * jw, d: T2 * 2 + 4.5, h: PROP_TYPES[frame].h, rot: ex ? FACE_S : FACE_E, through: true }];
-  for (const [hinge, dir] of [[a0 + 1, 1], [a1 - 1, -1]]) {
+  for (const [hinge, dir] of o.single ? [[a0 + 1, 1]] : [[a0 + 1, 1], [a1 - 1, -1]]) {
     // the leaf's line from its hinge: along the wall (closed) turned out to `side`
     const along = dir * Math.cos(th), off = side * Math.sin(th);
     const dx = ex ? along : off, dy = ex ? off : along;
@@ -213,7 +215,15 @@ export const FLAT = {
   // air; D157: the houses round fill the old void — their roofs and the street below take the rain too)
   ambience: { rain: true, rainTop: 50, rainAlpha: 0.34, rainDensity: 0.6, siren: 'cleared' }, // (D157: on the houses too; fewer, fainter)
   indoor: { areas: ['A', 'B', 'C'], zones: ['r_hut'], outdoor: ['c_alley', 'c_fire'] },
-  lighting: { hemi: 0.85, key: 0.95, exposure: 1.22, sky: 0xbfcfec, ground: 0x22252c, sun: 0xd6e0f5, background: 0x05070b },
+  // D199 (user: the light by the time of the story — night darker, dusk / sunset a little darker and warm, rain darker; indoors the lamps keep theirs, the rest darker): a rainy night
+  lighting: { hemi: 0.62, key: 0.62, exposure: 1.12, sky: 0xa8b8d8, ground: 0x1c1f26, sun: 0xc4d0ea, background: 0x04060a },
+  // D199 (the audit FL-01: the house lit like an overcast afternoon): inside, a night lit by its lamps — the fill and the
+  // key low and warm (the lamps' pools keep theirs: data/lighting.js)
+  areaLighting: {
+    A: { hemi: 0.5, key: 0.15, exposure: 1.0, sky: 0xffe2c4, ground: 0x5a4636, sun: 0xffd6a8 },
+    B: { hemi: 0.5, key: 0.15, exposure: 1.0, sky: 0xffe2c4, ground: 0x5a4636, sun: 0xffd6a8 },
+    C: { hemi: 0.52, key: 0.18, exposure: 1.0, sky: 0xffe0c0, ground: 0x4e4034, sun: 0xffd2a0 },
+  },
 
   zones: [
     // ===== A — the 4th floor, Moro's flat
@@ -245,12 +255,12 @@ export const FLAT = {
     C.z('c_street', 0, 356, 300, 440, 'setts', { area: null }),
     // ===== the roofs
     R.z('r_left', 0, 280, 310, 660, 'roof'),
-    R.z('r_plank1', 310, 470, 390, 530, 'planks'),
+    R.z('r_plank1', 310, 470, 390, 530, 'planks', { noFloor: true }), // (D199, the audit FL-18: a plank over a drop — no slab under it)
     R.z('r_mid', 390, 300, 950, 660, 'roof'),
     R.z('r_mid_nw', 390, 220, 560, 300, 'roof'),
     R.z('r_hut', 560, 150, 720, 300, 'planks', { light: 'dim' }),
     R.z('r_mid_ne', 720, 220, 950, 300, 'roof'),
-    R.z('r_plank2', 950, 250, 1030, 310, 'planks'),
+    R.z('r_plank2', 950, 250, 1030, 310, 'planks', { noFloor: true }),
     R.z('r_terrace', 1030, 100, 1330, 400, 'roof'),
   ],
 
@@ -309,13 +319,13 @@ export const FLAT = {
     ...STAIRS.map(doorFrame),
     // D156: every doorway framed, its leaves hung on the jambs (the flat's rooms, the 3rd floor's flats, the alley door,
     // the stair hut on the roof)
-    ...doorway(A, 'y', 120, 78, 130, 1, 'mf_frame_interior', 'mf_door_leaf'),       // the bathroom — open into the hall
-    ...doorway(A, 'x', 135, 126, 178, 1, 'mf_frame_stair', 'mf_door_leaf'),         // the flat's door — into the living room
+    ...doorway(A, 'y', 120, 78, 130, 1, 'mf_frame_interior', 'mf_door_leaf', { single: true }), // the bathroom — open into the hall (D199: one leaf, the reference's)
+    ...doorway(A, 'x', 135, 126, 178, 1, 'mf_frame_stair', 'mf_door_leaf', { angle: 95 }), // the flat's door — into the living room (D199: along the walls — not through the kitchen's)
     ...doorway(A, 'y', 120, 258, 310, -1, 'mf_frame_interior', 'mf_door_leaf'),     // the bedroom — open into it
     ...doorway(B, 'y', 106, 154, 206, -1, 'mf_frame_stair', 'mf_door_leaf'),        // the left flat
     ...doorway(B, 'y', 208, 154, 206, 1, 'mf_frame_stair', 'mf_door_leaf'),         // the right flat
     ...doorway(B, 'x', 220, 131, 183, 1, 'mf_frame_stair', 'mf_door_central'),      // the flat behind the middle door
-    ...doorway(C, 'x', 126, 202, 254, 1, 'mf_frame_roof', 'mf_alley_door'),         // the side door to the alley — open in
+    ...doorway(C, 'x', 126, 202, 254, 1, 'mf_frame_roof', 'mf_alley_door', { angle: 95 }), // the side door to the alley — open in (D199: along the annex's walls)
     ...doorway(R, 'x', 300, 610, 670, 1, 'mf_frame_roof', 'mf_alley_door'),         // the stair hut's door — open out
     // ======================= A — the 4th floor (L02-1, left) =======================
     // the bathroom: toilet, basin, bidet on the west wall; the bath on the north wall (D151: the stash behind its tiled
@@ -330,13 +340,13 @@ export const FLAT = {
     A.p('mf_plaster_patch', 222, 7.75, { rot: FACE_S }), A.p('mf_trunk', 196, 13.6, { rot: FACE_S }), A.p('mf_basket', 226, 24),
     A.p('mf_sconce', 130, 10.2, { rot: FACE_S }),
     // the kitchen: the L-shaped counter (hob, sink, board, bottles), the fridge, the pan rail
-    A.p('mf_kitchen', 50, 178, { rot: FACE_S }), A.p('mf_fridge', 90, 153, { rot: FACE_S }), // (D181: clear of the front door's open leaf) A.p('mf_pan_rail', 44, 143.7, { rot: FACE_S }),
+    A.p('mf_kitchen', 50, 178, { rot: FACE_S }), A.p('mf_fridge', 104, 153, { rot: FACE_S }), A.p('mf_pan_rail', 44, 143.7, { rot: FACE_S }), // (D181: clear of the front door's open leaf; D199, the audit FL-09 / FL-10: the fridge off the counter, the rail back — a comment had swallowed it)
     A.p('mf_hob', 76, 152, { elev: 27.3 }), A.p('mf_sink_double', 20, 196, { elev: 27.3, rot: FACE_E }), A.p('mf_board', 56, 151, { elev: 27.3 }),
     A.p('mf_bottle', 30, 150, { elev: 27.3 }), A.p('mf_jar', 16, 160, { elev: 27.3 }), A.p('mf_plates', 17, 212, { elev: 27.3 }),
     A.p('mf_pan', 88, 151, { elev: 27.3 }), A.p('mf_basket_small', 103, 230), A.p('mf_moss', 60, 142.75, { rot: FACE_S }),
     // the bedroom: the bed (head on the west wall), the wardrobe, the nightstand's lamp, the runner, the door open
-    A.p('mf_wardrobe', 15.4, 268, { rot: FACE_E }), A.p('mf_bed', 38.4, 318, { rot: FACE_W }), A.p('mf_nightstand', 62, 261.2, { rot: FACE_S }),
-    A.p('mf_lamp_small', 62, 261, { elev: 18.6 }), A.p('mf_runner_bed', 86, 318), A.p('mf_sconce', 100, 257.2, { rot: FACE_S }),
+    A.p('mf_wardrobe', 15.4, 268, { rot: FACE_E }), A.p('mf_bed', 38.4, 318, { rot: FACE_E }), A.p('mf_nightstand', 14, 285, { rot: FACE_E }), // (D199, the audit FL-07: the head on the west wall)
+    A.p('mf_lamp_small', 14, 285, { elev: 18.6 }), A.p('mf_runner_bed', 86, 318), A.p('mf_sconce', 40, 257.2, { rot: FACE_S }), // (FL-08: off the open door's leaf)
     A.p('mf_case', 100, 336),
     // the living room / study: the bookcase, the desk (the laptop, papers, a mug), the rug, the leather sofa (its
     // throw), the lamp table, the knocked-over chair, the blood — and Moro (enemies, below); boxes along the south wall
@@ -393,8 +403,11 @@ export const FLAT = {
     // ======================= C — the ground floor (L02-1, right) =======================
     // the hall: the mailboxes, lamps, the potted tree, the bicycle on the wall, the runner at the stairs' foot
     C.p('mf_mailboxes', 72, 9.9, { rot: FACE_S }), C.p('mf_mailboxes', 100, 9.9, { rot: FACE_S }), C.p('mf_sconce', 28, 10.2, { rot: FACE_S }),
-    C.p('mf_sconce', 128, 10.2, { rot: FACE_S }), C.p('mf_tree_pot', 26, 200), C.p('mf_bicycle', 15.1, 282, { rot: FACE_E }),
+    C.p('mf_sconce', 128, 10.2, { rot: FACE_S }), C.p('mf_tree_pot', 26, 200), C.p('mf_bicycle', 45, 15, { rot: FACE_S }), // (D199, the audit FL-15: its side to the camera)
     C.p('mf_runner_lobby', 162, 300), // (D181: the damp streak — a black dithered blot under the alpha test: left out)
+    // D199 (the audit FL-13: 170 × 436 of bare tiles): runners on the way from the door to the stairs, a second potted tree,
+    // a trunk under the mailboxes
+    C.p('mf_runner_lobby', 68, 272), C.p('mf_runner_lobby', 68, 192), C.p('mf_tree_pot', 116, 328), C.p('mf_trunk', 86, 26, { rot: FACE_S }), // (local × 1.25 = the world)
     C.p('mf_newel', 136, 245),
     // the mailboxes' corner (the annex): baskets, the meters' cabinet; the side door to the alley standing open
     C.p('mf_basket', 245, 300), C.p('mf_basket_small', 247, 330), C.p('mf_service_cabinet', 250, 200, { rot: FACE_W }),
@@ -409,6 +422,10 @@ export const FLAT = {
     C.p('mf_pot', 283, 90), C.p('mf_pot', 283, -40), C.p('mf_pot', 205, -150), C.p('mf_planter', 202, 40, { rot: FACE_E }),
     C.p('mf_alley_lantern', 214, -310.5, { rot: FACE_S }), C.p('mf_neon_pink', 280, -310.5, { rot: FACE_S }),
     C.p('mf_alley_lantern', 290.5, -60, { rot: FACE_W }), // D164 (user: a lamp where the street is lit): the alley's middle — its pool came from nothing
+    // D199 (the audit FL-14: 15 m of bare setts): more lanterns on its west wall, a stack of crates with a canister and
+    // planks, a downpipe, a drain
+    C.p('mf_alley_lantern', 194, -176, { rot: FACE_E }), C.p('mf_alley_lantern', 194, 24, { rot: FACE_E }), C.p('mf_crate', 284, -176), C.p('mf_canister', 281, -152),
+    C.p('mf_planks', 289, -200, { yaw: 0.3 }), C.p('mf_downpipe', 298.4, -96, { rot: FACE_W }), C.p('mf_drain', 244, -16),
 
     // ======================= the roofs (L02-2) =======================
     // the west roof: the open hatch (out), the clothesline and its washing, the air conditioner, pots, a lamp
@@ -416,15 +433,15 @@ export const FLAT = {
     R.p('mf_linen', 160, 331, { elev: 30.5 }), R.p('mf_towel', 178, 331, { elev: 30.5 }), R.p('mf_ac', 21, 380, { rot: FACE_E }),
     R.p('mf_pot', 30, 310), R.p('mf_pot', 280, 610), R.p('mf_drain', 200, 640), R.p('mf_pipe', 200, 420),
     R.p('mf_roof_lantern', 250, 291, { rot: FACE_S }), R.p('mf_window_narrow', 80, 287.75, { rot: FACE_S }), R.p('mf_neon_pink', 190, 287.75, { rot: FACE_S }),
-    R.p('mf_planks', 350, 500),
+    R.p('mf_planks', 350, 500, { w: 92 }), // (D199: on both parapets)
     // the middle roof: the water tank on its legs, the stair hut (its lamp, a ladder), units, the chimney, the skylight
     R.p('mf_water_tank', 470, 260), R.p('mf_canister', 520, 240), R.p('mf_roof_lantern', 690, 311, { rot: FACE_S }),
-    R.p('mf_ladder', 575, 311.4, { rot: FACE_S }), // (D156: clear of the hut door's leaf) R.p('mf_hvac', 610, 340, { rot: FACE_S }), R.p('mf_ac', 780, 324, { rot: FACE_S }),
+    R.p('mf_ladder', 575, 311.4, { rot: FACE_S }), R.p('mf_hvac', 860, 345, { rot: FACE_S }), R.p('mf_ac', 780, 324, { rot: FACE_S }), // (D156: clear of the hut door's leaf) (D199, the audit FL-10: back — a comment had swallowed it; off the hut's door)
     R.p('mf_ac_top', 540, 640, { rot: FACE_N }), R.p('mf_chimney', 465, 620, { rot: FACE_S }), R.p('mf_chimney', 495, 620, { rot: FACE_S }), R.p('mf_skylight', 860, 590),
     R.p('mf_pump', 640, 645), R.p('mf_pipe', 680, 645), R.p('mf_pump', 720, 645), R.p('mf_pipe', 760, 645),
     R.p('mf_drain', 500, 500), R.p('mf_drain', 800, 450), R.p('mf_roof_lantern', 450, 231, { rot: FACE_S }), R.p('mf_roof_lantern', 850, 231, { rot: FACE_S }),
     R.p('mf_window_narrow', 900, 227.75, { rot: FACE_S }), R.p('mf_window_narrow', 760, 227.75, { rot: FACE_S }),
-    chimneyOn(R, 'mf_chimney_ochre', 420, 220), chimneyOn(R, 'mf_chimney', 640, 150), R.p('mf_pot', 930, 640), R.p('mf_planks', 990, 280),
+    chimneyOn(R, 'mf_chimney_ochre', 420, 220), chimneyOn(R, 'mf_chimney', 640, 150), R.p('mf_pot', 930, 640), R.p('mf_planks', 990, 280, { w: 92 }),
     // the terrace: air conditioners, the dish, plants, a unit by the railing; the chimney behind
     R.p('mf_ac', 1100, 118, { rot: FACE_S }), R.p('mf_ac', 1160, 118, { rot: FACE_S }), R.p('mf_dish', 1250, 140, { rot: FACE_S, yaw: -0.5 }),
     R.p('mf_pot', 1050, 370), R.p('mf_pot', 1300, 370), R.p('mf_hvac', 1200, 385, { rot: FACE_N }), R.p('mf_pipe', 1098, 300),
@@ -440,10 +457,12 @@ export const FLAT = {
     { t: 'scuff', x: B.X(157), y: B.Y(180), w: 70 }, { t: 'scuff', x: C.X(80), y: C.Y(200), w: 90, r: 0.6 }, { t: 'coffee', x: B.X(250), y: B.Y(110), w: 20 },
   ],
   lights: [
-    { x: C.X(110), y: C.Y(400), kind: 'red', sx: 1.8, sz: 1.0 }, { x: C.X(200), y: C.Y(410), kind: 'screen', sx: 1.8, sz: 1.0 }, // the police at the front door
+    // (D199, the audit FL-03: the police's pools at the front door are gone — baked from the start, they lit the empty
+    // street; the police cars bring their own flashers when they come)
     { x: A.X(200), y: A.Y(70), kind: 'dim', sx: 0.9, sz: 0.6 }, { x: B.X(157), y: B.Y(90), kind: 'dim', sx: 0.7, sz: 0.9 },
     { x: C.X(166), y: C.Y(120), kind: 'dim', sx: 0.6, sz: 1.2 },
     { x: R.X(640), y: R.Y(225), kind: 'dim', sx: 0.9, sz: 0.8 },
+    { x: R.X(130), y: R.Y(560), kind: 'lamp', sx: 0.5, sz: 0.5 }, // D199 (the audit FL-20): the way out — light from below the hatch
   ],
 
   enemies: [

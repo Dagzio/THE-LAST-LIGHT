@@ -40,6 +40,20 @@ export const HUMAN_MODELS = {
   rifleman: { file: `${DIR}istanbul_rifleman.glb`, height: 56, lazy: true },
   stationAgent: { file: `${DIR}istanbul_station_agent.glb`, height: 56, lazy: true },
   tacticalAgent: { file: `${DIR}istanbul_tactical_agent.glb`, height: 56, lazy: true },
+  // D199 (the user's NEW/enemies — Tripo's Mixamo rig, textures 4096 → 1024): the Alps — the villa's guard, its security
+  // officer, the response team's guard (the lab, the fire); Kane in the guards' uniform (the guard's model, its texture
+  // changed — his own chestnut hair, a burgundy tie, a lighter charcoal suit: tools/build-kane-disguise.py)
+  // D199 (user: the bazaar's passers-by in its own style, not the earlier levels' men): five people of Istanbul — the
+  // game's rigged civilians in the city's clothes (tools/build-istanbul-passers.py; TODO the user's own: need.txt C2)
+  passerIstA: { file: `${DIR}istanbul_passer_a.glb`, height: 55, lazy: true },
+  passerIstB: { file: `${DIR}istanbul_passer_b.glb`, height: 55, lazy: true },
+  passerIstC: { file: `${DIR}istanbul_passer_c.glb`, height: 54, lazy: true },
+  passerIstD: { file: `${DIR}istanbul_passer_d.glb`, height: 55, lazy: true },
+  passerIstE: { file: `${DIR}istanbul_passer_e.glb`, height: 55, lazy: true },
+  alpsGuard: { file: `${DIR}alps_villa_guard.glb`, height: 57, lazy: true },
+  alpsOfficer: { file: `${DIR}alps_security_officer.glb`, height: 58, lazy: true },
+  alpsResponse: { file: `${DIR}alps_response_guard.glb`, height: 57, lazy: true },
+  alpsKane: { file: `${DIR}alps_kane_guard.glb`, height: 58, lazy: true },
 };
 
 /** Enemy model of a level (level.enemyModel) — the key of HUMAN_MODELS; the office keeps the default enemy. */

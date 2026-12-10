@@ -90,8 +90,10 @@ export const DIALOGUES = {
   'st.safe': [K('dlg.st.7')],                                              // the safe: the photo — Elliot
   'st.alarm': [K('dlg.st.8'), K('dlg.st.9')],                              // the safe's alarm: out unseen
   'st.lyra': [H('dlg.st.10'), K('dlg.st.11'), H('dlg.st.12')],             // the back street: Lyra's car (the key moment)
-  'ch.start': [H('dlg.ch.1'), K('dlg.ch.2')],                               // out of the station's gate
-  'ch.shore': [H('dlg.ch.3')],                                              // the waterfront: the SUVs
+  // D199 (user): at the start Lyra's hints — the car speeds up by itself, only the wheel is his; the nitro, the hand brake,
+  // the brake (the phone: its buttons); her line about the black SUVs on the waterfront is gone
+  'ch.start': [H('dlg.ch.1'), K('dlg.ch.2'), H('dlg.ch.drive'), H('dlg.ch.keys'), H('dlg.ch.hand')], // out of the residence's gate
+  'ch.start.touch': [H('dlg.ch.1'), K('dlg.ch.2'), H('dlg.ch.drive'), H('dlg.ch.keys.touch')],
   'ch.elliot': [E('dlg.ch.4'), H('dlg.ch.5'), E('dlg.ch.6'), K('dlg.ch.7')], // the bridge: Elliot on Sokol's phone
   'ch.ferry': [H('dlg.ch.8')],                                              // the pier: the ferry leaving
   'ch.jump': [K('dlg.ch.9'), H('dlg.ch.10')],                               // the jump onto the ferry

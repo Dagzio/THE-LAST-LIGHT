@@ -30,6 +30,8 @@ export class WeaponAudio {
     const s = this.sounds(weaponId).shot;
     // Only ever quieter than the file level (no clipping on overlaps); pitch both ways.
     Sfx.play(s.sfx, (s.rate || 1) * (1 + spread(s.pitch)), { gain: (s.gain ?? 1) * (1 - Math.random() * (s.vol || 0)), voices: s.voices });
+    // D199: a sound after the report (the pump worked) — timed on the simulation clock (update), so a pause holds it
+    this.after = s.after && Sfx.has(s.after.sfx) ? { a: s.after, weaponId, due: NaN } : null;
   }
 
   /** Reload plan: where each cue starts on this reload's timeline (s from its start) and from where in its file. */
@@ -39,10 +41,12 @@ export class WeaponAudio {
     const rate = r.refDuration > 0 && duration > 0 ? Math.min(r.maxRate || 1, Math.max(1, r.refDuration / duration)) : 1;
     const cues = r.cues.map((q) => {
       const startAt = q.at * duration - q.hit / rate; // the key click lands at `at` of the reload
-      const c = startAt >= 0 ? { sfx: q.sfx, startAt, offset: 0 } : { sfx: q.sfx, startAt: 0, offset: -startAt * rate };
+      const from = q.from > 0 ? q.from : 0; // (D199: a slice of the file — `from` s into it, `dur` s long)
+      const c = startAt >= 0 ? { sfx: q.sfx, startAt, offset: from } : { sfx: q.sfx, startAt: 0, offset: from - startAt * rate };
+      c.end = q.dur > 0 ? from + q.dur : Infinity;
       c.cut = !!q.cut;
       return c;
-    }).sort((a, b) => a.startAt - b.startAt);
+    }).filter((c) => c.offset < c.end).sort((a, b) => a.startAt - b.startAt);
     // a `cut` clip fades out when the next cue starts (the shotgun shells stop when the pump comes)
     for (let i = 0; i < cues.length; i++) cues[i].stopAt = cues[i].cut && i + 1 < cues.length ? cues[i + 1].startAt : Infinity;
     return { w, start: w.reloadStartedAt, rate, cues, next: 0, live: [] };
@@ -58,6 +62,12 @@ export class WeaponAudio {
   /** Called after every simulation step (Game.update). */
   update(run, time) {
     const w = run ? run.weapon : null;
+    const af = this.after;
+    if (af) { // D199: the pump after a shot — not if he put the gun away, ran dry (the reload racks it) or reloads
+      if (!Number.isFinite(af.due)) af.due = time + af.a.delay;
+      if (!w || w.weaponId !== af.weaponId || w.reloading || w.ammo <= 0) this.after = null;
+      else if (time >= af.due) { this.after = null; Sfx.play(af.a.sfx, 0.97 + Math.random() * 0.06, { gain: af.a.gain ?? 1, voices: 1 }); }
+    }
     if (w && w.reloading && (!this.cur || this.cur.w !== w || this.cur.start !== w.reloadStartedAt)) {
       if (this.cur) this._stopLive(this.cur);
       this.cur = this.plan(w);
@@ -68,7 +78,9 @@ export class WeaponAudio {
     const t = time - c.start;
     while (c.next < c.cues.length && c.cues[c.next].startAt <= t) {
       const q = c.cues[c.next++];
-      const h = Sfx.play(q.sfx, c.rate, { offset: q.offset + (t - q.startAt) * c.rate, cut: q.cut });
+      const off = q.offset + (t - q.startAt) * c.rate;
+      if (off >= q.end) continue; // (its slice already over)
+      const h = Sfx.play(q.sfx, c.rate, { offset: off, cut: q.cut, dur: Number.isFinite(q.end) ? q.end - off : 0 });
       if (h) c.live.push({ h, stopAt: q.stopAt });
     }
     this._stopLive(c, t);

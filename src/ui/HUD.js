@@ -444,9 +444,19 @@ export class HUD {
     if (!lw || !lw.route) return t;
     if (now >= st.at || t.x !== st.tx || t.y !== st.ty) {
       st.at = now + 250; st.tx = t.x; st.ty = t.y; st.ok = false;
-      if (lw.zoneAt(p.x, p.y) !== lw.zoneAt(t.x, t.y) && lw.route(p.x, p.y, t.x, t.y, st.route) && st.route.length > 1) {
-        const w = st.route.find((q) => Math.hypot(q.x - p.x, q.y - p.y) > 60) || st.route[st.route.length - 1];
-        st.pt.x = w.x; st.pt.y = w.y; st.ok = true;
+      // D199 (user: "the pointer often shows a wrong way"): the shortest way by its length (not the fewest rooms), through
+      // the doors he can open; then the furthest point of it he sees straight from where he stands (the next doorway at
+      // least — never one beyond it through a wall, as the first point 60 units off could be)
+      const open = (d) => !!(d.def.lock && run.has && run.has[d.def.lock] === true);
+      const way = lw.routeShortest || lw.route;
+      if (lw.zoneAt(p.x, p.y) !== lw.zoneAt(t.x, t.y) && way.call(lw, p.x, p.y, t.x, t.y, st.route, open) && st.route.length > 1) {
+        const R = st.route, w8 = lw.world;
+        let i = 0;
+        while (i < R.length && Math.hypot(R[i].x - p.x, R[i].y - p.y) < 24) i++; // (a doorway he stands in — passed)
+        i = Math.min(i, R.length - 1);
+        let j = i;
+        while (j + 1 < R.length && w8 && w8.clear(p.x, p.y, R[j + 1].x, R[j + 1].y)) j++;
+        st.pt.x = R[j].x; st.pt.y = R[j].y; st.ok = true;
       }
     }
     return st.ok ? st.pt : t;

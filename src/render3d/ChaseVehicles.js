@@ -144,12 +144,12 @@ export class ChaseVehicles {
     const hd = lerpA(ch.prevHeading ?? ch.heading, ch.heading, alpha), ch_c = Math.cos(hd), ch_s = Math.sin(hd);
     {
       const j = ch.jolt > 0 ? Math.sin(time * 70) * 3 * Math.min(1, ch.jolt / 0.35) : 0;
-      this.carYaw.position.set(hero.x + ch_s * j, ch.air || 0, hero.y - ch_c * j); // (D186: the jump onto the ferry)
+      this.carYaw.position.set(hero.x + ch_s * j, (ch.air || 0) + (ch.walkLift || 0), hero.y - ch_c * j); // (D186: the jump onto the ferry; D199: up on a pavement)
       this.carYaw.rotation.y = -hd;
       const kk = Math.min(1, dt * 7);
       // (pulled to its right in a right turn — the body leans out of it, to its left; the nose dips under the brakes)
       // (D190: the body's own sway on its springs — systems/Chase.js `roll` / `pitch`; eased over the frames)
-      this.roll += ((ch.roll ?? 0) - this.roll) * Math.min(1, dt * 30);
+      this.roll += ((ch.roll ?? 0) + (ch.walkLean || 0) - this.roll) * Math.min(1, dt * 30); // (D199: one side up a kerb)
       this.pitch += ((ch.pitch ?? 0) - this.pitch) * Math.min(1, dt * 30);
       this.carBody.rotation.set(this.roll, 0, this.pitch);
       void kk;

@@ -11,6 +11,7 @@
 import * as THREE from '../../lib/three.module.js';
 import { TREE_ATLAS as T } from '../data/treeAtlas.js';
 import { PROP_MODELS } from '../data/propModels.js';
+import { PROP_TYPES } from '../data/props.js';
 
 const HEIGHT = 150;            // units: the tree's height (as before)
 const CROWN_FILE = 'assets/models/props/tree_crown.bin';
@@ -124,19 +125,198 @@ function treeRandom(p) {
   return () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296 - 0.5; };
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// D199 (user: "the flat trees look awful in every level — use our model or make similar ones in each level's style"):
+// the levels' trees as real low-poly 3D, built in code and drawn as ONE instanced mesh per kind (each tree turned and
+// sized a little differently, seeded by its spot):
+//   - conifer — tiers of branches round a trunk (the fir / the pine / the spruce of the references): each tier a cone
+//     with a ragged rim (the branch tips out and down), the needles' greens, the snow on the tiers' tops (`snow`);
+//   - cypress — a slim column of foliage, its clumps bulging (Istanbul's gardens);
+//   - bare — a winter sapling: a slim trunk, its limbs and twigs (the plant's field);
+//   - crown — our tree (the training ground's crown model) at the kind's size and tint (the residence's garden).
+// Sizes: the prop's catalogue (data/props.js w / h). Vertex colours only (no textures) — the stylised low-poly look of the
+// level atlases. Collision stays in data/props.js.
+const CONIFER_DEF = { tiers: 7, seg: 11, snow: 0.6, dark: 0x22382b, green: 0x36593f, tip: 0x4c7a55, snowCol: 0xe4ecf2, bark: 0x4a3426, lift: 0.16 };
+
+const _c = new THREE.Color(), _c2 = new THREE.Color();
+const mix = (a, b, k) => _c.set(a).lerp(_c2.set(b), Math.max(0, Math.min(1, k)));
+
+/** A conifer's geometry (game units; foot at the origin): height H, radius R; vertex colours. */
+function coniferGeometry(H, R, o, rnd) {
+  const pos = [], col = [];
+  const tri = (a, b, c, ca, cb, cc) => { pos.push(...a, ...b, ...c); col.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cc.r, cc.g, cc.b); };
+  // the trunk (6 sides, up into the tiers)
+  const tr = Math.max(1.6, R * 0.09), th = H * 0.62, bark = new THREE.Color(o.bark);
+  for (let i = 0; i < 6; i++) {
+    const a0 = (i / 6) * Math.PI * 2, a1 = ((i + 1) / 6) * Math.PI * 2;
+    const p0 = [Math.cos(a0) * tr, 0, Math.sin(a0) * tr], p1 = [Math.cos(a1) * tr, 0, Math.sin(a1) * tr];
+    const q0 = [Math.cos(a0) * tr * 0.5, th, Math.sin(a0) * tr * 0.5], q1 = [Math.cos(a1) * tr * 0.5, th, Math.sin(a1) * tr * 0.5];
+    const k = 0.75 + 0.35 * Math.cos(a0 - 0.8);
+    const cb = bark.clone().multiplyScalar(k);
+    tri(p0, q0, p1, cb, cb, cb); tri(p1, q0, q1, cb, cb, cb);
+  }
+  // the tiers: from the lowest (widest) up to the top
+  const n = o.tiers, base = H * o.lift;
+  for (let t = 0; t < n; t++) {
+    const u = t / (n - 1);                                      // 0 the lowest … 1 the top
+    const y0 = base + (H - base) * 0.92 * Math.pow(u, 0.92);    // the tier's rim height
+    const r = R * Math.pow(1 - u * 0.93, 1.05) * (0.94 + 0.12 * (rnd() + 0.5));
+    const h = (H - base) * (0.26 - 0.1 * u);                    // its cone's rise
+    const apex = [0, Math.min(H, y0 + h), 0];
+    const seg = Math.max(7, Math.round(o.seg * (0.75 + 0.35 * (1 - u))));
+    const off = rnd() * Math.PI;
+    const rim = [];
+    for (let i = 0; i < seg * 2; i++) {
+      const a = off + (i / (seg * 2)) * Math.PI * 2, tipK = i % 2 === 0;
+      const rr = r * (tipK ? 1 : 0.7) * (0.92 + 0.16 * (rnd() + 0.5));
+      const dy = tipK ? -h * 0.18 : h * 0.06;                  // the tips droop, the gaps between them lie higher
+      rim.push([Math.cos(a) * rr, y0 + dy, Math.sin(a) * rr, tipK]);
+    }
+    for (let i = 0; i < rim.length; i++) {
+      const A = rim[i], B = rim[(i + 1) % rim.length];
+      // the tier's top: snow lies on it (whiter towards the trunk and on the upper tiers), green at the tips
+      const snowA = o.snow * (A[3] ? 0.35 : 0.85) * (0.75 + 0.5 * (rnd() + 0.5)), snowB = o.snow * (B[3] ? 0.35 : 0.85) * (0.75 + 0.5 * (rnd() + 0.5));
+      const ca = mix(A[3] ? o.tip : o.green, o.snowCol, snowA).clone(), cb = mix(B[3] ? o.tip : o.green, o.snowCol, snowB).clone();
+      const cApex = mix(o.green, o.snowCol, o.snow * 0.9).clone().multiplyScalar(0.92 + 0.1 * u);
+      tri([A[0], A[1], A[2]], apex, [B[0], B[1], B[2]], ca, cApex, cb);
+      // its underside, back in to the trunk (dark — seen from the low camera at the near side)
+      const inner = [A[0] * 0.25, A[1] + h * 0.22, A[2] * 0.25], innerB = [B[0] * 0.25, B[1] + h * 0.22, B[2] * 0.25];
+      const dk = _c.set(o.dark).clone();
+      tri([A[0], A[1], A[2]], [B[0], B[1], B[2]], inner, dk, dk, dk);
+      tri([B[0], B[1], B[2]], innerB, inner, dk, dk, dk);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A cypress: a slim column of foliage (a lathe of bulging clumps), H tall, R wide. */
+function cypressGeometry(H, R, o, rnd) {
+  const rings = 14, seg = 10, pos = [], col = [];
+  const P = [];
+  const trunkH = H * 0.06;
+  for (let j = 0; j <= rings; j++) {
+    const v = j / rings, y = trunkH + (H - trunkH) * v;
+    const prof = Math.pow(Math.sin(Math.PI * Math.min(1, v * 0.92 + 0.04)), 0.55) * (1 - 0.35 * v);
+    const row = [];
+    for (let i = 0; i < seg; i++) {
+      const a = (i / seg) * Math.PI * 2 + j * 0.31, r = R * prof * (0.82 + 0.3 * (rnd() + 0.5));
+      row.push([Math.cos(a) * r, y + (rnd() * 0.04) * H, Math.sin(a) * r]);
+    }
+    P.push(row);
+  }
+  const C = (j, i) => { const k = 0.7 + 0.45 * (j / rings) + 0.25 * (rnd() + 0.5); return mix(o.dark, o.tip, k * 0.7).clone(); };
+  for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) {
+    const a = P[j][i], b = P[j][(i + 1) % seg], c = P[j + 1][i], d = P[j + 1][(i + 1) % seg];
+    const ca = C(j, i), cb = C(j, i + 1), cc = C(j + 1, i), cd = C(j + 1, i + 1);
+    pos.push(...a, ...c, ...b, ...b, ...c, ...d);
+    for (const q of [ca, cc, cb, cb, cc, cd]) col.push(q.r, q.g, q.b);
+  }
+  // the cap and the short trunk
+  const top = [0, H, 0], ct = mix(o.tip, o.tip, 0).clone();
+  for (let i = 0; i < seg; i++) { const a = P[rings][i], b = P[rings][(i + 1) % seg]; pos.push(...a, ...b, ...top); for (let k = 0; k < 3; k++) col.push(ct.r, ct.g, ct.b); }
+  const bark = new THREE.Color(o.bark), tr = R * 0.12;
+  for (let i = 0; i < 5; i++) {
+    const a0 = (i / 5) * Math.PI * 2, a1 = ((i + 1) / 5) * Math.PI * 2;
+    const p0 = [Math.cos(a0) * tr, 0, Math.sin(a0) * tr], p1 = [Math.cos(a1) * tr, 0, Math.sin(a1) * tr], q0 = [p0[0], trunkH * 1.6, p0[2]], q1 = [p1[0], trunkH * 1.6, p1[2]];
+    pos.push(...p0, ...q0, ...p1, ...p1, ...q0, ...q1); for (let k = 0; k < 6; k++) col.push(bark.r, bark.g, bark.b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A bare winter sapling: a slim trunk, its limbs and their twigs (tapered 5-sided tubes), H tall. */
+function bareGeometry(H, R, o, rnd) {
+  const pos = [], col = [], bark = new THREE.Color(o.bark), light = new THREE.Color(o.tip);
+  const tube = (A, B, r0, r1, c) => {
+    const d = new THREE.Vector3(B[0] - A[0], B[1] - A[1], B[2] - A[2]), L = d.length();
+    if (L < 1e-3) return;
+    d.normalize();
+    const u = Math.abs(d.y) < 0.9 ? new THREE.Vector3(0, 1, 0).cross(d).normalize() : new THREE.Vector3(1, 0, 0).cross(d).normalize(), w = d.clone().cross(u);
+    const ring = (P, r) => { const o5 = []; for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; o5.push([P[0] + (u.x * Math.cos(a) + w.x * Math.sin(a)) * r, P[1] + (u.y * Math.cos(a) + w.y * Math.sin(a)) * r, P[2] + (u.z * Math.cos(a) + w.z * Math.sin(a)) * r]); } return o5; };
+    const a = ring(A, r0), b = ring(B, r1);
+    for (let i = 0; i < 5; i++) {
+      const j = (i + 1) % 5, k = 0.75 + 0.3 * Math.cos((i / 5) * Math.PI * 2);
+      const cc = c.clone().multiplyScalar(k);
+      pos.push(...a[i], ...b[i], ...a[j], ...a[j], ...b[i], ...b[j]);
+      for (let q = 0; q < 6; q++) col.push(cc.r, cc.g, cc.b);
+    }
+  };
+  const tr = Math.max(1.1, H * 0.022);
+  tube([0, 0, 0], [0, H * 0.96, 0], tr, tr * 0.25, light);
+  const limbs = 7;
+  for (let k = 0; k < limbs; k++) {
+    const y = H * (0.32 + 0.55 * (k / limbs)) + rnd() * H * 0.05, a = (k / limbs) * Math.PI * 2 * 1.618 + rnd(), L = R * (1.15 - 0.55 * (k / limbs));
+    const B = [Math.cos(a) * L, y + L * (0.65 + 0.3 * rnd()), Math.sin(a) * L];
+    tube([0, y, 0], B, tr * 0.45, tr * 0.12, bark);
+    for (let s = 0; s < 2; s++) { // two twigs off it
+      const f = 0.45 + 0.3 * s, P = [B[0] * f, y + (B[1] - y) * f, B[2] * f], b2 = a + (s ? 0.7 : -0.7);
+      tube(P, [P[0] + Math.cos(b2) * L * 0.4, P[1] + L * 0.35, P[2] + Math.sin(b2) * L * 0.4], tr * 0.18, tr * 0.06, bark);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+let kindMat = null;
+/** The kinds' material: vertex colours, lit (shadows cast by the caller's flag). */
+function kindMaterial() { return kindMat || (kindMat = new THREE.MeshLambertMaterial({ vertexColors: true })); }
+
+/**
+ * D199: the levels' 3D trees (propModels `custom: 'tree'` with `tree: { kind, … }`) → one instanced mesh per type (its
+ * geometry built once for the type's size; each tree turned and sized ±8 % by its spot).
+ */
+function buildKindTrees(props, shadows) {
+  const byType = new Map();
+  for (const p of props) {
+    const m = PROP_MODELS[p.type];
+    if (!m || m.custom !== 'tree' || !m.tree || m.tree.kind === 'crown' || p.drawn === false) continue;
+    if (!byType.has(p.type)) byType.set(p.type, []);
+    byType.get(p.type).push(p);
+  }
+  const out = [];
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  for (const [type, list] of byType) {
+    const m = PROP_MODELS[type], t = PROP_TYPES[type] || { w: 40, d: 40, h: 80 }, o = { ...CONIFER_DEF, ...m.tree };
+    const H = t.h, R = Math.max(t.w, t.d) / 2;
+    let seed = 7; for (const ch of type) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    const rnd = treeRandom({ x: seed % 997, y: seed % 571 });
+    const geo = o.kind === 'cypress' ? cypressGeometry(H, R, o, rnd) : o.kind === 'bare' ? bareGeometry(H, R, o, rnd) : coniferGeometry(H, R, o, rnd);
+    const mesh = new THREE.InstancedMesh(geo, kindMaterial(), list.length);
+    list.forEach((p, i) => {
+      const r = treeRandom(p), s = (p.scale || 1) * (0.92 + 0.16 * (r() + 0.5));
+      mesh.setMatrixAt(i, M.compose(Pv.set(p.x, p.elev || 0, p.y), Q.setFromAxisAngle(UP, (r() + 0.5) * Math.PI * 2), S.set(s, s * (0.95 + 0.1 * (r() + 0.5)), s)));
+    });
+    mesh.castShadow = shadows; mesh.receiveShadow = false;
+    mesh.computeBoundingSphere();
+    out.push(mesh);
+  }
+  return out;
+}
+
 /** Every tree of a level (data/propModels.js custom: 'tree') → [trunks mesh, crowns instanced mesh] ([] when none). */
 export function buildTrees(props, shadows) {
-  const trees = props.filter((p) => { const m = PROP_MODELS[p.type]; return m && m.custom === 'tree' && p.drawn !== false; });
-  if (!trees.length) return [];
+  const kinds = buildKindTrees(props, shadows); // D199
+  const trees = props.filter((p) => { const m = PROP_MODELS[p.type]; return m && m.custom === 'tree' && (!m.tree || m.tree.kind === 'crown') && p.drawn !== false; });
+  if (!trees.length) return kinds;
   const { barkMat: bm, leafMat: lm } = materials();
   const parts = [], places = [];
   for (const p of trees) {
-    const rnd = treeRandom(p), own = [];
-    const s = (HEIGHT / T.size[2]) * (p.scale || 1) * (0.92 + 0.16 * (rnd() + 0.5));
+    const rnd = treeRandom(p), own = [], mt = PROP_MODELS[p.type].tree;
+    const s = ((mt && PROP_TYPES[p.type] ? PROP_TYPES[p.type].h : HEIGHT) / T.size[2]) * (p.scale || 1) * (0.92 + 0.16 * (rnd() + 0.5)); // (D199: a crown kind — its own height)
     const yaw = (rnd() + 0.5) * Math.PI * 2;
     trunkFaces(s, rnd, own);
     for (const g of own) { g.rotateY(yaw); g.translate(p.x, p.elev || 0, p.y); parts.push(g); }
-    places.push({ p, s, yaw });
+    places.push({ p, s, yaw, tint: mt && mt.leaf });
   }
   const out = [];
   let n = 0;
@@ -161,10 +341,11 @@ export function buildTrees(props, shadows) {
     const crowns = new THREE.InstancedMesh(crownGeo, lm, places.length);
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
     places.forEach(({ p, s, yaw }, i) => crowns.setMatrixAt(i, M.compose(Pv.set(p.x, p.elev || 0, p.y), Q.setFromAxisAngle(UP, yaw), S.set(s, s, s))));
+    if (places.some((q) => q.tint)) { const C = new THREE.Color(); places.forEach((q, i) => crowns.setColorAt(i, C.set(q.tint || 0xffffff))); } // (D199: a kind's own leaf tint)
     crowns.castShadow = shadows; crowns.receiveShadow = false;
     crowns.frustumCulled = false;
     crowns.userData.sharedGeometry = true; // (the crown model is kept for the next level)
     out.push(crowns);
   }
-  return out;
+  return kinds.length ? [...kinds, ...out] : out;
 }

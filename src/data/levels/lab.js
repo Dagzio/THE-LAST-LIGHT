@@ -59,15 +59,17 @@ export const LAB = {
   menuModes: ['mission'],
   modes: { mission: {} },
   loadout: { weapons: ['pistol_sd', 'smg'], grenades: { frag: 2 } },
-  enemyTypes: ['villaGuard', 'mercenary', 'mirek'],
-  sounds: ['heliLoop'],
+  enemyTypes: ['responseGuard', 'mercenary', 'mirek'], // (D199: the response team's guards — the user's model)
+  sounds: ['heliLoop', 'snowSteps'], // (D199: steps in the snow — the terrace, the pad)
+  outside: 'av_rock', // D199: the camera on the hero sees past the map's edges — the mountain's rock goes on (no black void; the lab is under it)
   indoor: { areas: ['lab'], zones: V_IDS.filter((id) => id !== 'v_east_n') },
   // the night round the villa cold (the snow white); the burning floor warm (its fires' own light — LevelFx); the lab cool
-  lighting: { hemi: 0.85, key: 0.5, exposure: 1.1, sky: 0x9fb0c8, ground: 0x6a6e78, sun: 0xc8d4ec, background: 0x03050a, sunDir: [-260, 520, 180] },
+  // D199 (user: the light by the time of the story — night darker, dusk / sunset a little darker and warm, rain darker; indoors the lamps keep theirs, the rest darker): night (the lab underground, the villa on fire)
+  lighting: { hemi: 0.62, key: 0.34, exposure: 1.02, sky: 0x8c9cb8, ground: 0x4e525c, sun: 0xb8c6e2, background: 0x03050a, sunDir: [-260, 520, 180] },
   areaLighting: {
-    lab: { hemi: 0.9, key: 0.2, exposure: 1.05, sky: 0xdfeaff, ground: 0x9aa6b8, sun: 0xd8e6ff, background: 0x020305 },
-    villa: { hemi: 0.82, key: 0.3, exposure: 1.08, sky: 0xffd2a8, ground: 0x9a6448, sun: 0xffb27a, background: 0x05060c },
-    ledge: { hemi: 0.9, key: 0.45, exposure: 1.1, sky: 0xa6b4cc, ground: 0x5a5e6a, sun: 0xc8d4ec, background: 0x03050a },
+    lab: { hemi: 0.66, key: 0.12, exposure: 1.0, sky: 0xd8e4fa, ground: 0x8894a8, sun: 0xd8e6ff, background: 0x020305 },
+    villa: { hemi: 0.68, key: 0.2, exposure: 1.02, sky: 0xffc89a, ground: 0x8a5a40, sun: 0xffa86c, background: 0x05060c },
+    ledge: { hemi: 0.62, key: 0.34, exposure: 1.02, sky: 0x96a6c2, ground: 0x4e525e, sun: 0xb8c6e2, background: 0x03050a },
   },
   stairs: STAIRS,
   // [ОХРАННЫЕ СИСТЕМЫ] the beams, the plates, the turrets (their eyes: the searchlights below) — off with the power
@@ -124,9 +126,9 @@ export const LAB = {
 
   enemies: [
     // --- the lab (3): lab A's guard, the server hall's walker, the airlock's watch (at its west door)
-    { type: 'villaGuard', x: 568, y: 1718, angle: 0, patrol: [[568, 1718, 4, PI / 2], [820, 1730, 4, PI / 2]] },
-    { type: 'villaGuard', x: 400, y: 2720, angle: 0, torch: true, patrol: [[400, 2720, 3, PI], [1600, 2720, 3, 0], [1600, 2260, 2, PI], [400, 2260, 2, 0]] },
-    { type: 'villaGuard', x: 1180, y: 1990, angle: PI, patrol: [[1180, 1990, 5, PI], [1180, 2180, 4, PI]] },
+    { type: 'responseGuard', x: 568, y: 1718, angle: 0, patrol: [[568, 1718, 4, PI / 2], [820, 1730, 4, PI / 2]] },
+    { type: 'responseGuard', x: 400, y: 2720, angle: 0, torch: true, patrol: [[400, 2720, 3, PI], [1600, 2720, 3, 0], [1600, 2260, 2, PI], [400, 2260, 2, 0]] },
+    { type: 'responseGuard', x: 1180, y: 1990, angle: PI, patrol: [[1180, 1990, 5, PI], [1180, 2180, 4, PI]] },
     // Mirek in his cell — freed, he keeps after Kane (`follow`); dead: the failure
     { type: 'mirek', x: 2000, y: 2100, angle: PI, tag: 'mirek', protect: 'mirekKilled', follow: { when: 'cellOpen' } },
   ],
@@ -139,7 +141,7 @@ export const LAB = {
   ],
 
   // the cameras' / the turrets' eyes raise this "alarm" — the lockdown (no men come: the turrets are its answer)
-  alarm: { radio: 0.2, first: 999, every: [999, 999], group: [0, 0], maxAlive: 0, types: ['villaGuard'], from: { lab: { x: 150, y: 2010 } }, during: [] },
+  alarm: { radio: 0.2, first: 999, every: [999, 999], group: [0, 0], maxAlive: 0, types: ['responseGuard'], from: { lab: { x: 150, y: 2010 } }, during: [] },
   searchlights: [
     CAM(280, 1562, PI * 0.25, 0.5, 8, SECURE), CAM(2035, 1562, PI * 0.75, 0.5, 9, SECURE), CAM(910, 2240, PI / 2, 0.7, 9, SECURE),
     // the turrets over the airlock: wider eyes, a slow sweep along it
@@ -156,8 +158,8 @@ export const LAB = {
       id: 'escape', type: 'reach', zone: LAB_TERRACE, escort: 'mirek', textKey: 'obj.lb.escape', target: [1923, 286], done: 'outside', startDialogue: 'lb.fire',
       // the guards in a panic — fighting whatever moves
       spawn: [
-        { type: 'villaGuard', x: 802, y: 752, angle: PI, hunt: true }, { type: 'villaGuard', x: 1150, y: 300, angle: PI, hunt: true },
-        { type: 'villaGuard', x: 1360, y: 540, angle: PI, hunt: true }, { type: 'villaGuard', x: 1600, y: 300, angle: PI, hunt: true },
+        { type: 'responseGuard', x: 802, y: 752, angle: PI, hunt: true }, { type: 'responseGuard', x: 1150, y: 300, angle: PI, hunt: true },
+        { type: 'responseGuard', x: 1360, y: 540, angle: PI, hunt: true }, { type: 'responseGuard', x: 1600, y: 300, angle: PI, hunt: true },
       ],
     },
     {

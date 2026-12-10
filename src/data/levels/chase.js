@@ -399,7 +399,8 @@ export const CHASE = {
   sounds: ['engine'], // D196: the car's engine (data/sounds.js ENGINE)
   // D189 (user: "a realistic tone and light"): the last hour of the day over the Bosphorus — a low warm sun from the
   // south-west, long soft shadows, the sky's blue in them; the lamps are coming on but do not light the road yet
-  lighting: { hemi: 1.15, key: 1.75, exposure: 1.02, sky: 0xcfdcf2, ground: 0x7d7468, sun: 0xffe2bd, background: 0x6f8fb3, sunDir: [-420, 520, 360] },
+  // D199 (user: the light by the time of the story — night darker, dusk / sunset a little darker and warm, rain darker; indoors the lamps keep theirs, the rest darker): dusk — the sun low and orange, the sky going blue
+  lighting: { hemi: 0.82, key: 1.05, exposure: 0.98, sky: 0xd2b6b0, ground: 0x4e4a52, sun: 0xffa45c, background: 0x34445f, sunDir: [-560, 300, 340] },
   lampGain: 0.14,      // (the lamps' pools and halos by daylight: render3d/OfficeScene.js)
   chase: {
     path: PATH,
@@ -448,7 +449,7 @@ export const CHASE = {
   objectives: [
     // (`keys` — the PC's driving keys shown with the first one: the HUD's chips)
     { id: 'city', type: 'drive', from: 0, until: S_SHORE, textKey: 'obj.ch.city', done: 'cityDone', keys: ['A', 'D', 'W', 'S', 'SHIFT', 'key.space'] }, // (D190: the wheel first — she has the pedals)
-    { id: 'bridge', type: 'drive', from: S_SHORE, until: S_FAR, calls: [[S_BRIDGE + 600, 'ch.elliot']], textKey: 'obj.ch.bridge', done: 'bridgeDone', startDialogue: 'ch.shore' },
+    { id: 'bridge', type: 'drive', from: S_SHORE, until: S_FAR, calls: [[S_BRIDGE + 600, 'ch.elliot']], textKey: 'obj.ch.bridge', done: 'bridgeDone' }, // (D199: no words about the SUVs)
     { id: 'ferry', type: 'drive', from: S_FAR, until: S_END, timer: 36, timerFail: 'ferryMissed', textKey: 'obj.ch.ferry', done: 'ferryDone', startDialogue: 'ch.ferry' },
     { id: 'exit', textKey: 'obj.ch.jump', target: 'exit', startDialogue: 'ch.jump' },
   ],

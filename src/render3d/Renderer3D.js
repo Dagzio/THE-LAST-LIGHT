@@ -64,12 +64,20 @@ const MAX_BULLETS = 200;
 const MAX_BARS = 32;
 const MAX_POOLS = 40;
 const MAX_HL = 12; // D90: highlighted objects of a lesson at once
-const CAM_LEAD = 0.18; // D107: the phone camera's lead ahead of the moving hero (part of the view)
+// (D199: the phone camera's lead D107 and the sniper rifle's lean D173 are gone — the camera stays on the hero)
 const TRACER_X = new THREE.Vector3(1, 0, 0), TRACER_DIR = new THREE.Vector3(); // D173: a helicopter round's line
-// D173: the sniper rifle's lean — × the aim's offset (the mouse / the locked target), at most `max` of the view; a phone
-// with nothing locked — `touch` of the view the way he faces; eased at `rate` 1/s
-const SNIPE = { k: 0.42, max: 0.3, touch: 0.14, rate: 3, touchKeep: [0.28, 0.24] };
 const TILT = (CAMERA.tilt * Math.PI) / 180;
+/** D199: a rider's place on his bike (render3d/ChaseVehicles.js: its seat 13 behind the middle, its top 31 up) — units back, his feet's height. */
+const BIKE_SEAT = { back: 11, elev: 14 };
+/**
+ * D199 (user: the enemies' hands round the pistol stuck out past it — every level, every model): the Tripo models' hands
+ * (their skin, the gloves) are bigger than their bones say, a pistol of the hero's size sank between both of them — the
+ * enemies' pistol a size up (their rifles fit already).
+ */
+const ENEMY_GUN_SCALE = { pistol: 1.32 };
+/** D199: the alarm's red pulse — towards these colours by `mix`, `rate` pulses a second; a camera's alarm with no
+ * alarm of the level to ring — `flash` s of it. */
+const ALARM_RED = { sky: new THREE.Color(0xff2216), ground: new THREE.Color(0x5a0804), mix: 0.62, rate: 0.85, flash: 6 };
 const HT_A = { x: 0, y: 0 }, HT_B = { x: 0, y: 0 }; // (D168: highTargetAt)
 const SHOT_FLASH = 0.05;
 // D151: the pose state of a render-only person (level.actors): standing still, no gun work (`busy` set per actor)
@@ -356,6 +364,36 @@ export class Renderer3D {
     this.levelExposure = Lt.exposure; // D165: the blackout scene dims it (the HUD stays lit)
     this.hemi.color.set(Lt.sky ?? 0xc9d6ec); this.hemi.groundColor.set(Lt.ground ?? 0x2b2722); this.sun.color.set(Lt.sun ?? 0xffe6c8);
     this.scene.background.set(Lt.background ?? 0x07090d);
+    // D199: the colours the alarm's red pulse returns to
+    this._baseSky = this.hemi.color.clone(); this._baseGround = this.hemi.groundColor.clone(); this._baseSun = this.sun.color.clone();
+    this._alarmK = 0;
+  }
+
+  /**
+   * D199 (user: an alarm starts with its sound and a red light, as in the games): while an alarm rings — the level's
+   * (MissionTasks), the stealth mode's, the lab's lockdown, or a camera's / a tower lamp's that raised none (its first
+   * ALARM_RED.flash s) — the scene's fill and key pulse towards red (the lamps' pools keep their own colours). Game
+   * clock: a pause holds it. Presentation only.
+   */
+  _alarmTint(run, time) {
+    if (!this._baseSky) return;
+    const md = run.mode, tasks = md && md.tasks, sec = tasks && tasks.security;
+    let since = -1;
+    if (sec && sec.tripped) since = sec.tripped.at;
+    else if (tasks && tasks.alarm === 'on') since = tasks.alarmAt ?? 0;
+    else if (md && Number.isFinite(md.alarmAt)) since = md.alarmAt; // (the stealth mode's; a mission keeps `alarmRaised` on as a switch — not an alarm)
+    else if (run.alarmFlashAt >= 0 && time - run.alarmFlashAt < ALARM_RED.flash) since = run.alarmFlashAt;
+    let k = 0;
+    if (since >= 0 && run.player && run.player.alive !== undefined) {
+      const t = Math.max(0, time - since);
+      k = Math.min(1, t / 0.25) * (0.5 - 0.5 * Math.cos(t * Math.PI * 2 * ALARM_RED.rate));
+      if (!(sec && sec.tripped) && !(tasks && tasks.alarm === 'on') && !(md && Number.isFinite(md.alarmAt))) k *= 1 - Math.max(0, (t - (ALARM_RED.flash - 1)) / 1); // (a camera's flash fades out)
+    }
+    if (Math.abs(k - this._alarmK) < 0.004) return;
+    this._alarmK = k;
+    this.hemi.color.copy(this._baseSky).lerp(ALARM_RED.sky, ALARM_RED.mix * k);
+    this.hemi.groundColor.copy(this._baseGround).lerp(ALARM_RED.ground, ALARM_RED.mix * k);
+    this.sun.color.copy(this._baseSun).lerp(ALARM_RED.sky, ALARM_RED.mix * 0.8 * k);
   }
 
   /** A character template from a model file's bytes (its body texture arrives after: the promise). */
@@ -379,7 +417,7 @@ export class Renderer3D {
    * yet (Marseille's cleaners, the sniper) — fetched now, before its warm-up; a missing file leaves the default enemy.
    */
   _loadLevelModels(level) {
-    const keys = [...this._levelTypes(level).map((t) => HUMAN_TYPES[t] && HUMAN_TYPES[t].model), ...(level.actors || []).map((a) => a.model)]; // (D151: + its actors)
+    const keys = [...this._levelTypes(level).map((t) => HUMAN_TYPES[t] && HUMAN_TYPES[t].model), ...(level.actors || []).map((a) => a.model), level.disguiseModel]; // (D151: + its actors; D199: + the hero's disguise)
     const want = new Set(keys.filter((k) => k && HUMAN_MODELS[k] && !this.templates[k]));
     if (!want.size) return Promise.resolve();
     const ref = this.templates.hero ? this.templates.hero.rest : null;
@@ -412,7 +450,7 @@ export class Renderer3D {
     const hero = key === 'hero' || asHero; // (D197: the hero in a guard's uniform — that model, the hero's look and stencil)
     const v = tpl.instantiate(this._material(tpl, tint, look || (hero ? CHAR_LOOK.hero : CHAR_LOOK.enemy)), variant, !hero); // D82: enemies mix clip variants
     if (scale !== 1) v.wrap.scale.multiplyScalar(scale);
-    for (const [id, g] of Object.entries(this.gunGeos || {})) v.addGun(id, g.geometry, hero ? this._stenciled(g.material) : g.material);
+    for (const [id, g] of Object.entries(this.gunGeos || {})) v.addGun(id, g.geometry, hero ? this._stenciled(g.material) : g.material, hero ? 1 : ENEMY_GUN_SCALE[id] || 1);
     if (hero) this._xray(v);
     const flash = new THREE.Mesh(this.flashGeo, this.flashMat);
     flash.visible = false;
@@ -1009,7 +1047,7 @@ export class Renderer3D {
     else if (level.modeId === 'mission') this.stealthOverlay = new StealthOverlay(this.scene, FACE_CAM, this.quality === 'low' ? 12 : 20, true); // D161: a story level's sectors, meters, radio calls
     if (this.rain) this.rain.setLevel(level, QUALITY_PRESETS[this.quality]); // D151
     this._resize(true);
-    this.rig.snap(spawnX, spawnY, level.width, level.height);
+    this.rig.snap(spawnX, spawnY, level.width, level.height, !!level.chase); // (D199: the chase's car kept off the void past its road's start)
     this._placeCamera();
     this.pausedDrawn = false;
     ls.texWant = TEX.started - ls.tex0; // (the scene's textures were asked for while it was built)
@@ -1237,37 +1275,11 @@ export class Renderer3D {
     const p = run.player;
     // D95 (user: the aim drifted while leaning out): leaning out of the corner the camera stays on his spot in cover — the
     // cursor's ground point (the aim) does not slide with the lean, the shots go where he points
+    // D199 (user: "the camera must always be fixed on the hero"): the camera's centre is the hero's own spot — no lead
+    // ahead of his walk (D107), no zone looking at a point (D148), no lean along the sniper rifle's aim (D173: the
+    // scope's magnifier shows the far end), no lean towards the followed courier (D176), no stop at the map's edges
+    // (CAMERA.clampEdges); only the chase's car keeps its lead (the road ahead at speed, D189). Zooms stay.
     let fx = p.peek ? p.peek.baseX : this._lx(p), fy = p.peek ? p.peek.baseY : this._ly(p);
-    const hx0 = fx, hy0 = fy; // (D173: the hero's own spot — the leans are measured from it)
-    // D148: a zone that looks at a point (level 3's watch platform: the crane sniper, then the gangway — the objective's
-    // own `look`) frames the hero and that point together (eased)
-    const lz = this._camZone(run, p), lo = run.objective; // (D173: a photo's spot — its own camera)
-    const look = lz && lz.look ? (lo && lo.look) || lz.look : null;
-    this.lookK = (this.lookK || 0) + ((look ? 1 : 0) - (this.lookK || 0)) * Math.min(1, frameDt * 2);
-    if (look) { this.lookAt = look; this.lookW = (TOUCH && lz.lookKTouch) || lz.lookK || 0.5; } // (D173: `lookK` / `lookKTouch` — how far towards it; 0.5 halfway)
-    if (this.lookK > 0.001 && this.lookAt) { const w = this.lookW ?? 0.5; fx += (this.lookAt[0] - fx) * w * this.lookK; fy += (this.lookAt[1] - (this.lookAt[2] || 0) * Math.tan(TILT) - fy) * w * this.lookK; } // (D168: [x, y, h] — a point up high)
-    // D173 (user: a sniper rifle — the camera not too far out, everyone seen well): with a sniper rifle the camera leans
-    // out along the aim (the mouse's point; on a phone the locked target, else the way he faces) — not pulled back
-    if (!paused) {
-      let sx = 0, sy = 0;
-      const ws = run.weapon && run.weapon.stats;
-      if (ws && ws.cls === 'sniper' && p.alive && !p.dodging) {
-        const v = this.rig.view, lock = run.autoFire && run.autoAim && run.autoAim.target;
-        if (!run.autoFire && p.hasAim) { sx = (p.aimX - p.x) * SNIPE.k; sy = (p.aimY - p.y) * SNIPE.k; }
-        else if (lock) { sx = (lock.x - p.x) * SNIPE.k; sy = (lock.y - p.y) * SNIPE.k; }
-        else if (run.autoFire && p.aimPose) { sx = Math.cos(p.aimAngle) * v.w * SNIPE.touch; sy = Math.sin(p.aimAngle) * v.h * SNIPE.touch; }
-        sx = Math.max(-v.w * SNIPE.max, Math.min(v.w * SNIPE.max, sx)); sy = Math.max(-v.h * SNIPE.max, Math.min(v.h * SNIPE.max, sy));
-        // (a phone: the hero kept clear of the corner buttons — the lean only within `touchKeep` of the view from him, the
-        // zone's own framing counted in)
-        if (TOUCH) {
-          const keep = (o, s, L) => { if (Math.abs(o) >= L) return Math.sign(s) === Math.sign(o) ? 0 : s; return Math.max(-L, Math.min(L, o + s)) - o; };
-          sx = keep(fx - hx0, sx, v.w * SNIPE.touchKeep[0]); sy = keep(fy - hy0, sy, v.h * SNIPE.touchKeep[1]);
-        }
-      }
-      const k = Math.min(1, frameDt * SNIPE.rate);
-      this.snipeX = (this.snipeX || 0) + (sx - (this.snipeX || 0)) * k; this.snipeY = (this.snipeY || 0) + (sy - (this.snipeY || 0)) * k;
-    }
-    fx += this.snipeX || 0; fy += this.snipeY || 0;
     // D177: ahead of the car. D189 (the car is driven now — what is round it matters; going up the screen at speed it
     // sat at the bottom edge, on a phone — below it): the way it goes (it slides), a fifth of the view at most (the
     // view's own height up / down, its width sideways), eased (a spin does not throw the camera about)
@@ -1277,23 +1289,7 @@ export class Renderer3D {
       this.chLeadX = (this.chLeadX || 0) + (lx - (this.chLeadX || 0)) * e; this.chLeadY = (this.chLeadY || 0) + (ly - (this.chLeadY || 0)) * e;
       fx += this.chLeadX; fy += this.chLeadY;
     }
-    { // QA D176: following Sokol the camera leans towards him (0.45 of the way, ≤ 250) — he stays on the screen
-      const o = run.objective, c = o && o.type === 'tail' && !paused ? run.enemies.find((e) => e.tail && e.alive && !e.gone) : null;
-      let tx = 0, ty = 0;
-      if (c) { tx = (c.x - p.x) * 0.45; ty = (c.y - p.y) * 0.45; const L = Math.hypot(tx, ty); if (L > 250) { tx *= 250 / L; ty *= 250 / L; } }
-      const k = Math.min(1, frameDt * 2.5);
-      if (!paused) { this.tailX = (this.tailX || 0) + (tx - (this.tailX || 0)) * k; this.tailY = (this.tailY || 0) + (ty - (this.tailY || 0)) * k; }
-      fx += this.tailX || 0; fy += this.tailY || 0;
-    }
-    // D107 (user, the phone): the camera leads ahead of the moving hero (~18 % of the view towards where he walks, eased),
-    // centred on him again when he stands; a level zone may frame higher on a phone (the top hint covered the targets)
-    if (!paused && run.autoFire && !run.chase) { // (D189: the car has its own lead — above)
-      const sp = Math.hypot(p.vx, p.vy), v = this.rig.view, k = Math.min(1, frameDt * 2.2);
-      const lx = sp > 8 && !p.cover ? (p.vx / sp) * v.w * CAM_LEAD : 0, ly = sp > 8 && !p.cover ? (p.vy / sp) * v.h * CAM_LEAD : 0;
-      const zid = run.levelWorld.zoneAt(p.x, p.y), zo = (this.map.touchFrame || {})[zid];
-      this.leadX = (this.leadX || 0) + (lx - (this.leadX || 0)) * k;
-      this.leadY = (this.leadY || 0) + (ly + (zo ? zo * v.h : 0) - (this.leadY || 0)) * k;
-    } else if (!run.autoFire || run.chase) { this.leadX = 0; this.leadY = 0; }
+    this.leadX = 0; this.leadY = 0; // (D199: no lead — the camera on the hero)
     // D148: a zone may pull the camera back (the watch platform: the crane and the quay on the screen) — eased
     if (!paused) {
       const zz = this._camZone(run, p) || {};
@@ -1304,10 +1300,11 @@ export class Renderer3D {
       if (Math.abs(this.zoom - this.rig.zoom) > 0.002) { this.rig.setZoom(this.zoom); this._fitShadow(); }
     }
     // D149: the stairs between the floors moved him far at once — the camera is there at once too (under the fade)
-    if (this._heroAt && Math.hypot(p.x - this._heroAt.x, p.y - this._heroAt.y) > 150) { this.rig.snap(fx, fy, this.map.width, this.map.height); this.leadX = 0; this.leadY = 0; }
+    if (this._heroAt && Math.hypot(p.x - this._heroAt.x, p.y - this._heroAt.y) > 150) { this.rig.snap(fx, fy, this.map.width, this.map.height, !!run.chase); this.leadX = 0; this.leadY = 0; }
     this._heroAt = this._heroAt || { x: 0, y: 0 }; this._heroAt.x = p.x; this._heroAt.y = p.y;
-    if (!paused || falling) this.rig.follow(fx + (this.leadX || 0), fy + (this.leadY || 0), frameDt, this.map.width, this.map.height);
+    if (!paused || falling) this.rig.follow(fx + (this.leadX || 0), fy + (this.leadY || 0), frameDt, this.map.width, this.map.height, !!run.chase); // (D199: on the hero — the chase's car kept off the void past its road's start)
     this._placeCamera(time);
+    this._alarmTint(run, time); // D199
     this._sync(run, time);
     this.renderer.render(this.scene, this.camera);
     if (this.scope && this.scope.on) this._renderLens(frameDt); // D175: the scope's magnifier over it
@@ -1435,17 +1432,20 @@ export class Renderer3D {
     const hk = Math.min(1, (this.frameDt || 0) * 12);
     this.hugX = (this.hugX || 0) + ((hugOn ? -p.cover.nx * hug : 0) - (this.hugX || 0)) * hk;
     this.hugY = (this.hugY || 0) + ((hugOn ? -p.cover.ny * hug : 0) - (this.hugY || 0)) * hk;
-    h.group.position.set(hx + this.hugX, this._elevAt(run, hx, hy) + (run.chase ? TASKS.chase.seat.lift + (run.chase.air || 0) : 0), hy + this.hugY); // (D148: up on a platform / a stair; D189: in the car's window)
+    h.group.position.set(hx + this.hugX, this._elevAt(run, hx, hy) + (run.chase ? TASKS.chase.seat.lift + (run.chase.air || 0) + (run.chase.walkLift || 0) : 0), hy + this.hugY); // (D148: up on a platform / a stair; D189: in the car's window)
     h.group.rotation.y = -(this.bodyYaw - h.aimYaw);
     // D189 (user: "in the passenger's seat, leaning out of the window"): he sits in the window's sill, his body leant
     // out of the car — about its length, whichever way he aims (his legs are inside it)
+    let seatYaw = null;
     if (run.chase) {
       const ch = run.chase, th = (ch.prevHeading ?? ch.heading) + Math.atan2(Math.sin(ch.heading - (ch.prevHeading ?? ch.heading)), Math.cos(ch.heading - (ch.prevHeading ?? ch.heading))) * this.alpha;
       const lean = TASKS.chase.seat.lean, psi = h.group.rotation.y;
       h.group.rotation.order = 'YXZ';
       h.group.rotation.x = lean * Math.cos(th + psi); h.group.rotation.z = lean * Math.sin(th + psi);
+      seatYaw = -th; // (D199: his legs sit along the car)
     } else if (h.group.rotation.x || h.group.rotation.z) { h.group.rotation.x = 0; h.group.rotation.z = 0; }
-    h.settleLegs(); // D124: the legs turn on the spot in steps (after the model is placed)
+    if (seatYaw !== null) h.seatLegs(seatYaw); // D199 (user: in the car no steps on the spot — seated)
+    else h.settleLegs(); // D124: the legs turn on the spot in steps (after the model is placed)
     if (h.xray) h.xray.visible = p.alive && !(this.map && this.map.noXray); // D86; D90: off where the level says so
     h.flash.visible = p.alive && time - w.lastShotAt >= 0 && time - w.lastShotAt < SHOT_FLASH;
     if (h.flash.visible) h.flash.rotation.x = (w.lastShotAt * 97.3) % (Math.PI * 2);
@@ -1471,7 +1471,8 @@ export class Renderer3D {
       // (D167, user: no magazine over the bodies — standing on one, the HUD offers his gun: its button and icon)
       if (!vis) continue;
       const g = e.gun, ai = e.ai;
-      const sp = e.alive ? Math.hypot(e.vx, e.vy) : 0;
+      const sp = e.alive && !e.drive ? Math.hypot(e.vx, e.vy) : 0; // (D199: a rider / a gunner in a vehicle — it carries him: no steps)
+      const rides = e.drive && e.vehicle === 'bike' && e.alive; // D199 (user: seat the enemies on their bikes)
       // D161 (user, the audit: the victim just stood, then fell by a random death): held in a takedown — the kick takes
       // him down on his knees (a flinch), the blow — he falls on from there
       const td = run.player.takedown, held = e.alive && td && td.e === e ? time - td.t0 : -1;
@@ -1491,7 +1492,7 @@ export class Renderer3D {
         deadAge: e.alive ? -1 : time - e.deathAt,
         deathFrom: e.killedBy === 'takedown', // D161: he falls on from his knees
         busy: e.alive && sp < 2 && ((!!e.busy && ai.mode === 'idle') || (e.workStops && ((ai.mode === 'patrol' && time < ai.waitUntil) || ai.mode === 'post'))), // D83: going through the files until alerted (D173: a civilian at his work's stops)
-        crouch: e.alive && ((e.crouch && sp < 2) || kicked), // D117: crouched in place (the grenade yard's dummies); D161: kicked down
+        crouch: e.alive && ((e.crouch && sp < 2) || kicked || rides), // D117: crouched in place (the grenade yard's dummies); D161: kicked down; D199: astride his bike
         kneelAim: !!e.crouch && !e.captured, // D126: …kneeling, the pistol aimed in both hands (D148: a captive just kneels)
         tied: !!e.tied, // D159: the captive's hands tied behind his back
       });
@@ -1505,11 +1506,17 @@ export class Renderer3D {
         yaw += v.deathOff * smooth01(age / DEATH_TURN);
         let fade = v.deathFade ? 1 - smooth01((age - DEATH_FADE_AT) / DEATH_FADE) : 1;
         if (Number.isFinite(run.bodyFade) && !e.noFade) fade = Math.min(fade, 1 - smooth01((age - (run.bodyFade - DEATH_FADE - 0.3)) / DEATH_FADE));
+        if (e.removedAt >= 0) fade = Math.min(fade, 1 - smooth01((time - e.removedAt) / STEALTH.bodyFind.fade)); // D199: taken away after the search
         this._fadeView(v, fade);
       }
-      v.group.position.set(ex, e.elev || this._elevAt(run, ex, ey), ey); // (D148: the crane sniper up on his walkway)
+      if (rides) { // D199: on the seat (11 behind the bike's middle), his hips on it
+        const dh = e.driveHeading ?? e.faceAngle;
+        v.group.position.set(ex - Math.cos(dh) * BIKE_SEAT.back, BIKE_SEAT.elev, ey - Math.sin(dh) * BIKE_SEAT.back);
+      } else v.group.position.set(ex, e.elev || this._elevAt(run, ex, ey), ey); // (D148: the crane sniper up on his walkway)
       v.group.rotation.y = -(yaw - v.aimYaw);
-      v.settleLegs(); // D124
+      if (e.drive && e.alive) v.seatLegs(-(e.driveHeading ?? e.faceAngle)); // D199: his legs along his vehicle, never stepping
+      else if (e.scan && e.alive && ai.mode === 'idle' && sp < 2) v.seatLegs(-ai.post.angle, 0.9); // D199: a post looking round — his feet stay put
+      else v.settleLegs(); // D124
       v.flash.visible = e.alive && time - g.lastShotAt >= 0 && time - g.lastShotAt < SHOT_FLASH;
       if (v.flash.visible) v.flash.rotation.x = (g.lastShotAt * 91.7) % (Math.PI * 2);
       if (!e.alive) continue;
@@ -1525,7 +1532,7 @@ export class Renderer3D {
         if (armored && shields < MAX_BARS) { P.set(ex - bw / 2 - 5, top + 4.3, bz + 0.3); S.set(1, 1, 1); M.compose(P, FACE_CAM, S); this.iconArmor.setMatrixAt(shields++, M); }
       }
       if (e.tied && tieds < MAX_BARS) { P.set(ex, 50 + Math.sin(time * 2.5 + e.id) * 1.2, ey); S.set(1, 1, 1); M.compose(P, FACE_CAM, S); this.iconTied.setMatrixAt(tieds++, M); } // D161: tied
-      const icon = ai.mode === 'combat' && ai.sees ? this.iconCombat : (ai.mode === 'alert' || ai.mode === 'search' || (ai.mode === 'combat' && !ai.sees)) ? this.iconAlert : null;
+      const icon = ai.mode === 'combat' && ai.sees ? this.iconCombat : (ai.mode === 'alert' || ai.mode === 'search' || ai.mode === 'body' || (ai.mode === 'combat' && !ai.sees)) ? this.iconAlert : null; // (D199: at a body too)
       if (icon) {
         const n = icon === this.iconCombat ? combats++ : alerts++;
         if (n < MAX_BARS) { P.set(ex, top + 16 + Math.sin(time * 5 + e.id) * 1.5, ey); S.set(1, 1, 1); M.compose(P, FACE_CAM, S); icon.setMatrixAt(n, M); }

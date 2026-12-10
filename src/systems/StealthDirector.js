@@ -168,6 +168,7 @@ export class StealthDirector {
     const run = this.run;
     this.alarmRaised = true;
     run.stats.alarm = true;
+    this.alarmAt = time; // D199: its red light (Renderer3D._alarmTint)
     run.events.emit('alarm');
     if (STEALTH.onAlarm === 'fail') this.failAt = time + STEALTH.failDelay;
     else {

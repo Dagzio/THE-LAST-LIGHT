@@ -23,6 +23,7 @@ const FIRES = { ee_brazier: { h: 30, size: 16, pool: 210 }, al_fire: { h: 2, siz
 const MAX_SMOKE = 36, SMOKE = { per: 5, size: [90, 170], rise: 14, life: 7, alpha: 0.42 };
 const BEAM_H = 9;
 const P = new THREE.Vector3(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4();
+const EUL = new THREE.Euler(); // D199: a camera head's turn
 const UP = new THREE.Vector3(0, 1, 0), DIR = new THREE.Vector3(), C = new THREE.Color();
 const CONE = { len: 230, width: 150, y: 0.9 };   // the torch's wedge on the floor (units)
 const BEAM_FROM = { heli: [-260, 620, 300], sweep: null }; // the helicopter's lamp: up there, south-west of its circle
@@ -154,7 +155,8 @@ export class LevelFx {
 
   /**
    * D198: the lab's beams (lit ones: a red bar between their emitters) and, on the lockdown, the turrets' bursts — a
-   * flash at each turret and its tracer to the hero, flickering — `lasers` / `glints` from their counts on.
+   * flash at each turret, flickering — `lasers` / `glints` from their counts on. D199 (user: a jerking laser on the hero
+   * from nowhere): no tracer lines to him any more — the alarm's red light and its sound say it (Renderer3D._alarmTint).
    */
   _lab(run, time, faceCam, hero, counts) {
     const sec = run.mode && run.mode.tasks && run.mode.tasks.security;
@@ -171,12 +173,54 @@ export class LevelFx {
       const [tx, ty] = turrets[i], on = Math.sin(time * 40 + i * 2) > 0;
       if (!on) continue;
       if (counts.glints < MAX_LASERS) { P.set(tx, 26, ty); S.setScalar(30); M.compose(P, faceCam, S); this.glints.setMatrixAt(counts.glints++, M); }
-      if (counts.lasers < MAX_LASERS) {
-        P.set(tx, 26, ty); DIR.set(hero.x - tx, 41 - 26, hero.y - ty);
-        const len = DIR.length(); DIR.normalize(); Q.setFromUnitVectors(X_AXIS, DIR); S.set(len, 0.8, 0.8);
-        M.compose(P, Q, S); this.lasers.setMatrixAt(counts.lasers++, M);
+    }
+  }
+
+  /**
+   * D199 (user: "the cameras on the walls have no models — only their cone"): every security camera of the level
+   * (run.mode.cameras) gets its head drawn where none of the level's camera props stands by it — a body on a bracket out
+   * of the wall at its height, turned with its sweep (the cone's own facing), its lens forward, a red light blinking
+   * while it watches. One instanced mesh (+ the lights as glints).
+   */
+  _cameraHeads(run, time, faceCam, onScreen, counts) {
+    const cams = run.mode && run.mode.cameras;
+    if (!cams || !cams.length) { if (this.camHeads) this.camHeads.count = 0; return; }
+    if (!this.camHeads) {
+      const parts = [], col = (g, c) => { const cl = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = cl.r; a[i * 3 + 1] = cl.g; a[i * 3 + 2] = cl.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+      const body = new THREE.BoxGeometry(13, 5.5, 6.5); body.translate(3, 0, 0); parts.push(col(body.toNonIndexed(), 0xd4d8dc));   // the housing (+x: its view)
+      const hood = new THREE.BoxGeometry(14, 1.2, 8); hood.translate(4, 3.3, 0); parts.push(col(hood.toNonIndexed(), 0xb8bcc2));   // its sun hood
+      const lens = new THREE.CylinderGeometry(2.2, 2.4, 2, 10); lens.rotateZ(Math.PI / 2); lens.translate(10.4, -0.3, 0); parts.push(col(lens.toNonIndexed(), 0x15181c));
+      const arm = new THREE.BoxGeometry(9, 1.8, 1.8); arm.translate(-6.5, 1.5, 0); parts.push(col(arm.toNonIndexed(), 0x3a3e44)); // the bracket back to the wall
+      const plate = new THREE.BoxGeometry(1.2, 7, 6); plate.translate(-11, 1.5, 0); parts.push(col(plate.toNonIndexed(), 0x3a3e44));
+      let n = 0; for (const g of parts) n += g.attributes.position.count;
+      const P3 = new Float32Array(n * 3), N3 = new Float32Array(n * 3), C3 = new Float32Array(n * 3);
+      let o = 0; for (const g of parts) { P3.set(g.attributes.position.array, o * 3); N3.set(g.attributes.normal.array, o * 3); C3.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; g.dispose(); }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(P3, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N3, 3)); geo.setAttribute('color', new THREE.BufferAttribute(C3, 3));
+      this.camHeads = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), 24);
+      this.camHeads.frustumCulled = false; this.camHeads.castShadow = false; this.camHeads.count = 0;
+      this.scene.add(this.camHeads);
+      // the level's own camera props (their pictures stand there already)
+      this.camProps = (run.level.props || []).filter((p) => /camera/.test(p.type)).map((p) => [p.x, p.y]);
+      this.camLevel = run.level;
+    }
+    if (this.camLevel !== run.level) { this.camProps = (run.level.props || []).filter((p) => /camera/.test(p.type)).map((p) => [p.x, p.y]); this.camLevel = run.level; }
+    let n = 0;
+    for (const c of cams) {
+      if (c.def.turret || n >= 24 || !onScreen(c.x, c.y)) continue;
+      if (this.camProps.some(([x, y]) => Math.hypot(x - c.x, y - c.y) < 16)) continue;
+      const a = c.faceAngle;
+      P.set(c.x + Math.cos(a) * 9, (c.elev || 80) - 4, c.y + Math.sin(a) * 9);
+      Q.setFromEuler(EUL.set(0, -a, -0.38, 'YXZ')); S.set(1, 1, 1); // (its nose down over its cone)
+      M.compose(P, Q, S); this.camHeads.setMatrixAt(n++, M);
+      const on = c.alive && Math.sin(time * 5 + c.x) > 0.2; // the red light while it watches
+      if (on && counts.glints < MAX_LASERS) {
+        P.set(c.x + Math.cos(a) * 3, (c.elev || 80) - 0.5, c.y + Math.sin(a) * 3);
+        S.setScalar(7); M.compose(P, faceCam, S); this.glints.setMatrixAt(counts.glints++, M);
       }
     }
+    this.camHeads.count = n;
+    if (n) this.camHeads.instanceMatrix.needsUpdate = true;
   }
 
   /** D173: the fires' flames and their light (game clock: a pause holds them). */
@@ -346,6 +390,7 @@ export class LevelFx {
     this._smoke(run, time, faceCam, onScreen);   // D198
     const counts = { lasers, glints };
     this._lab(run, time, faceCam, hero, counts); // D198
+    this._cameraHeads(run, time, faceCam, onScreen, counts); // D199
     lasers = counts.lasers; glints = counts.glints;
     this.cones.count = cones; this.lasers.count = lasers; this.glints.count = glints;
     this.discs.count = this.beams.count = lights;
@@ -398,6 +443,7 @@ export class LevelFx {
 
   hide() {
     this.cones.count = this.lasers.count = this.glints.count = this.discs.count = this.beams.count = 0;
+    if (this.camHeads) this.camHeads.count = 0; // (D199)
     if (this.heli) this.heli.group.visible = false;
     this.heliGun = null;
     this.dot.visible = false;

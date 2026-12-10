@@ -39,6 +39,11 @@ export const STEALTH = {
   search: { duration: 60, rangeMult: 1.15, fillMult: 1.25 }, // the global SEARCH level (a body found, a loud shot)
   hearing: { quiet: 0.5, loud: 0.8 },               // suspicion set by a noise heard
   bodies: { every: 0.3, rangeMult: 0.8, darkMult: 0.5 },
+  // D199 (user: a body found as in the stealth games — every level, not only the stealth mode): the guard who sees a
+  // body (its range × rangeMult, × darkMult in the dark; checked every `every` s) runs to it, stops `stopAt` units off,
+  // stands over it `stand` s (at random in the range), then searches round it `search` s (the yellow '?') — and then
+  // all is quiet again and the body is taken away (faded over `fade` s) unless it carries what the hero still needs.
+  bodyFind: { every: 0.3, rangeMult: 0.8, darkMult: 0.5, stopAt: 44, stand: [0.5, 1.0], search: [4, 7], fade: 0.8 },
   // D87 (user: "I can just kill everyone"): killing has a price —
   //  - a guard who SEES a takedown / a kill (the victim in his cone, in his light-adjusted range) raises the alarm;
   //  - a body found while the search is already on (a second body) raises the alarm;

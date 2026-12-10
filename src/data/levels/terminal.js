@@ -146,7 +146,8 @@ export const TERMINAL = {
     { rect: [-1600, 1900, -320, 2470], h: 82, wall: 'brick', roof: 'flat' },
   ],
   spriteWalls: { fence: 'port_fence', rail: 'port_rail' }, // (the port's own chain-link and guardrail)
-  lighting: { hemi: 0.85, key: 1.0, exposure: 1.22, sky: 0xb7c8e6, ground: 0x20232a, sun: 0xd0dcf2, background: 0x04070c },
+  // D199 (user: the light by the time of the story — night darker, dusk / sunset a little darker and warm, rain darker; indoors the lamps keep theirs, the rest darker): the rain before dawn
+  lighting: { hemi: 0.66, key: 0.66, exposure: 1.12, sky: 0xa2b2cc, ground: 0x1c1f25, sun: 0xc0cce2, background: 0x04070c },
 
   zones: [
     // --- the water and the ship (its deck raised over the water, the bridge house a block)

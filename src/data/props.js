@@ -1218,6 +1218,9 @@ function yawParts(p, T) {
 export function propBox(p) {
   const T = PROP_TYPES[p.type];
   const turned = (p.rot | 0) % 2 === 1;
-  const hw = (turned ? T.d : T.w) / 2, hd = (turned ? T.w : T.d) / 2;
+  // D199 (user: the hedges' corners collided on empty space): the prop's own size when it is drawn so (`w` / `d` — a hedge
+  // piece cut to its bed's side, a corner piece 26 long: its box was the catalogue's 60 — 17 of nothing each side)
+  const W = p.w || T.w, D = p.d || T.d;
+  const hw = (turned ? D : W) / 2, hd = (turned ? W : D) / 2;
   return [p.x - hw, p.y - hd, p.x + hw, p.y + hd];
 }

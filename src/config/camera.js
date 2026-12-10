@@ -6,8 +6,9 @@ export const CAMERA = {
   tilt: 24,              // degrees from the vertical (KILL LIST D78: 15 → 24 — people and furniture read better from a 3/4 view)
   minViewWidth: 750,     // world units always visible horizontally (16:9 → 750 × 422)
   minViewHeight: 422,    // world units always visible vertically (wider screens see more to the sides)
-  followHalfLife: 0.1,   // s — smoothing of the follow (0 = rigid)
-  edgeMargin: 90,        // how far past the map edge the camera may show (the decorative shore)
+  followHalfLife: 0,     // s — smoothing of the follow (0 = rigid). D199 (user: the camera always fixed on the hero): 0.1 → 0
+  edgeMargin: 90,        // how far past the map edge the camera may show (the decorative shore) — when clamped
+  clampEdges: false,     // D199: the camera never stops at the map's edge (the hero always in the middle; the level's ground goes on)
   near: 20,
   far: 5000,
 };

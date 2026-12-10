@@ -136,6 +136,50 @@ export class LevelWorld {
   }
 
   /**
+   * D199 (user: "the pointer often shows a wrong way"): the SHORTEST way through the rooms by its length (`route` takes
+   * the fewest rooms — a long way round when a near one has one room more): Dijkstra over the rooms, each entered at its
+   * doorway's point, the step's cost the walk inside the room to the next doorway and through it. Same output as `route`.
+   */
+  routeShortest(x0, y0, x1, y1, out, canOpen = null) {
+    out.length = 0;
+    const za = this.zoneAt(x0, y0), zb = this.zoneAt(x1, y1);
+    if (!za || !zb || za === zb) { out.push({ x: x1, y: y1 }); return true; }
+    // the nodes: the start, each passable doorway's two sides (each in its room), the goal; a node — [x, y, room, link, side]
+    const N = [[x0, y0, za, null, 0]];
+    for (const l of this.links) {
+      if (l.door && l.door.locked && !(canOpen && canOpen(l.door))) continue;
+      N.push([l.pa.x, l.pa.y, l.a, l, 0], [l.pb.x, l.pb.y, l.b, l, 1]);
+    }
+    const T = N.length;
+    N.push([x1, y1, zb, null, 0]);
+    const inRoom = new Map(); // room → its nodes
+    for (let i = 0; i < N.length; i++) { const z = N[i][2]; if (!inRoom.has(z)) inRoom.set(z, []); inRoom.get(z).push(i); }
+    const dist = new Float64Array(N.length).fill(Infinity), prev = new Int32Array(N.length).fill(-1), done = new Uint8Array(N.length);
+    dist[0] = 0;
+    const relax = (u, v, best) => {
+      if (done[v]) return;
+      const d = best + Math.hypot(N[v][0] - N[u][0], N[v][1] - N[u][1]);
+      if (d < dist[v]) { dist[v] = d; prev[v] = u; }
+    };
+    for (;;) {
+      let u = -1, best = Infinity;
+      for (let i = 0; i < N.length; i++) if (!done[i] && dist[i] < best) { best = dist[i]; u = i; }
+      if (u < 0 || u === T) break;
+      done[u] = 1;
+      for (const v of inRoom.get(N[u][2])) if (v !== u) relax(u, v, best); // inside its room (another doorway, the goal)
+      if (N[u][3]) relax(u, N[u][4] === 0 ? u + 1 : u - 1, best);         // through its doorway (the twin node beside it)
+    }
+    if (!Number.isFinite(dist[T])) return false;
+    const path = [];
+    for (let i = prev[T]; i > 0; i = prev[i]) path.push({ x: N[i][0], y: N[i][1] });
+    path.reverse();
+    // (the shared link points' own objects, as `route` gives them)
+    for (const q of path) out.push(q);
+    out.push({ x: x1, y: y1 });
+    return true;
+  }
+
+  /**
    * Doors: an unlocked door opens while a living character is near it and shuts a moment after the last one left
    * (never on someone standing in the doorway). The shape stops blocking once it is mostly open.
    * @param {Array<{x:number,y:number,radius:number,alive:boolean}>} bodies

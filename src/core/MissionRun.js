@@ -15,6 +15,7 @@ import { LevelWorld, DOOR } from './LevelWorld.js';
 import { Particles } from '../render/Particles.js';
 import { WEAPONS, getWeapon, slotOf, weaponDrop } from '../data/weapons.js';
 import { StealthDirector } from '../systems/StealthDirector.js';
+import { STEALTH } from '../data/stealth.js'; // D199: a body taken away after a search
 import { SurvivalDirector } from '../systems/SurvivalDirector.js';
 import { TutorialDirector } from '../systems/TutorialDirector.js';
 import { MissionTakedown } from '../systems/MissionTakedown.js';
@@ -817,7 +818,7 @@ export class MissionRun {
 
     for (let i = this.enemies.length - 1; i >= 0; i--) { // bodies vanish after a long while (never during a fight)
       const e = this.enemies[i];
-      if (!e.alive && !e.noFade && !e.carries && time - e.deathAt > this.bodyFade) {
+      if (!e.alive && !e.noFade && !e.carries && (time - e.deathAt > this.bodyFade || (e.removedAt >= 0 && time - e.removedAt > STEALTH.bodyFind.fade))) { // (D199: or taken away after a search)
         this.enemies.splice(i, 1); // (D148: Moro stays; D160: a body with a story item on it stays until it is taken)
         if (this._gunTarget && this._gunTarget.e === e) { this._gunTarget = null; if (this.interactTarget && this.interactTarget.e === e) this.interactTarget = null; } // (D167: his gun goes with him)
       }

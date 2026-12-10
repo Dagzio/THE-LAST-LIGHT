@@ -99,7 +99,7 @@ export const MANSION = {
   modes: { mission: {} },
   loadout: { weapons: ['pistol_sd', 'smg'], grenades: { frag: 2 } },
   enemyTypes: ['mercenary', 'bodyguard', 'enforcer', 'shotgunner', 'corvin'],
-  sounds: [],
+  sounds: ['snowSteps'], // D199: steps in the snow (the garden, the grounds)
   ambience: { snow: 'blizzard' },
   blizzard: { sight: 0.8, noise: 0.5 },
   indoor: { zones: [...HOUSE_ROOMS, 'vault', 'study', 'garage'] },

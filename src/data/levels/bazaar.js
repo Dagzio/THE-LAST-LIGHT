@@ -48,15 +48,15 @@ const PASSERS = [
   // QA D176: the crowds stand on the lines Sokol looks back along (his long looks: the court's fountain, the café, the
   // top of the stair) — a follower steps behind them
   // the north-west court, by the arch he came through
-  ['passerA', 240, 420, -PI / 2 + 0.3], ['passerB', 262, 400, PI], ['passerC', 215, 445, -0.4],
+  ['passerA', 240, 420, -PI / 2 + 0.3], ['passerD', 262, 400, PI], ['passerC', 215, 445, -0.4], // (D199: Istanbul's own five — mixed)
   // the north arcade, at the shops
-  ['passerB', 1010, 290, -PI / 2], ['passerA', 1050, 300, -PI / 2 - 0.4],
+  ['passerE', 1010, 290, -PI / 2], ['passerA', 1050, 300, -PI / 2 - 0.4],
   // the square, round the great fountain
-  ['passerC', 1400, 640, 0.3], ['passerA', 1440, 610, PI + 0.4],
+  ['passerC', 1400, 640, 0.3], ['passerD', 1440, 610, PI + 0.4],
   // the café court, between its tables and the middle lane he came by
-  ['passerA', 2120, 960, PI / 2], ['passerC', 2110, 1000, -PI / 2 + 0.3], ['passerB', 2160, 1000, PI],
+  ['passerE', 2120, 960, PI / 2], ['passerC', 2110, 1000, -PI / 2 + 0.3], ['passerB', 2160, 1000, PI],
   // the east lane below the stair (his last look back)
-  ['passerB', 2650, 470, PI / 2], ['passerA', 2680, 480, PI], ['passerC', 2620, 520, 0], ['passerA', 2700, 520, -PI / 2],
+  ['passerB', 2650, 470, PI / 2], ['passerD', 2680, 480, PI], ['passerC', 2620, 520, 0], ['passerE', 2700, 520, -PI / 2],
   // a walker in the middle lane
   ['passerB', 700, 950, 0, [[700, 950, 2, 0], [1866, 990, 3, PI]]],
 ];
@@ -91,10 +91,11 @@ export const BAZAAR = {
   menuModes: ['mission'],
   modes: { mission: {} },
   loadout: { weapons: ['pistol_sd', 'smg'], grenades: { frag: 2 } },
-  enemyTypes: ['courierMan', 'rifleman', 'courier', 'passerA', 'passerB', 'passerC'],
+  enemyTypes: ['courierMan', 'rifleman', 'courier', 'passerA', 'passerB', 'passerC', 'passerD', 'passerE'], // (D199: + two)
   sounds: ['waterSteps'], // D196: the cistern's steps in the water (the hero's, the enemies' near)
+  outside: 'cobble', // D199: the camera on the hero sees past the map's edges — the ground goes on (no black void)
   // the bazaar at sunset (warm, long light); the cistern under it — near dark (its few lamps)
-  lighting: { hemi: 0.78, key: 1.25, exposure: 1.0, sky: 0xffdcb0, ground: 0x4a3426, sun: 0xffbe74, background: 0x140d08, sunDir: [-620, 420, 260] }, // (D176 audit: a low sunset sun)
+  lighting: { hemi: 0.7, key: 1.1, exposure: 0.98, sky: 0xffd0a0, ground: 0x46301f, sun: 0xffaa60, background: 0x120b07, sunDir: [-620, 380, 260] }, // (D176 audit: a low sunset sun) // D199 (user: the light by the time of the story — night darker, dusk / sunset a little darker and warm, rain darker; indoors the lamps keep theirs, the rest darker): sunset
   areaLighting: { cistern: { hemi: 0.8, key: 0.05, exposure: 1.15, sky: 0x8a9cb4, ground: 0x2a2620, sun: 0x9aaac4, background: 0x010203 } }, // (D176 audit: no sun under the ground)
   water: { rects: [[0, 2410, 2258, 3950], [2258, 2410, 2700, 2905], [2258, 3383, 2700, 3950]], dry: [...DECKS, ...GRATES, ...LANDINGS] },
   stairs: STAIRS,

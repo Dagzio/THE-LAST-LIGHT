@@ -118,6 +118,15 @@ export class Human {
       this.ai.waitUntil = Number(spawn.patrol[0][2]) || 0;
       if (Number.isFinite(spawn.patrol[0][3])) this.ai.lookAt = spawn.patrol[0][3];
     }
+    // D199 (user: a standing guard's waiting turned him round side to side, as the crouched hero once did): a "patrol"
+    // of two stops on one spot (a look one way, then the other) is a post that LOOKS ROUND — his facing swings smoothly
+    // between the two looks (`scan`: the middle, half the swing, the period), his feet stay put (render3d: no steps)
+    const P = spawn.patrol;
+    if (P && P.length === 2 && Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) < 3 && Number.isFinite(P[0][3]) && Number.isFinite(P[1][3])) {
+      const a0 = P[0][3], d = Math.atan2(Math.sin(P[1][3] - a0), Math.cos(P[1][3] - a0));
+      this.scan = { mid: a0 + d / 2, amp: Math.min(0.55, Math.abs(d) / 2), period: Math.max(5, 2 * ((Number(P[0][2]) || 3) + (Number(P[1][2]) || 3))), phase: (spawn.x * 0.37 + spawn.y * 0.11) % 6.28 };
+      this.ai.mode = 'idle'; this.ai.patrol = null; this.ai.post.angle = this.scan.mid; this.faceAngle = this.scan.mid;
+    }
     if (spawn.dead) { this.state = HUMAN_STATES.DEAD; this.hp = 0; this.deathAt = -1000; this.reported = true; } // D148: Moro
   }
 

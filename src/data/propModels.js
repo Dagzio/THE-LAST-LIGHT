@@ -527,7 +527,7 @@ export const PROP_MODELS = {
   ee_charge: { view: 'charge_on', atlas: 'europe_l04' },
   ee_charge_off: { view: 'charge_off', atlas: 'europe_l04' },
   ee_shrub: { view: 'shrub', atlas: 'europe_l04', sprite: { lean: 1 } },
-  ee_sapling: { view: 'sapling', atlas: 'europe_l04', sprite: { lean: 1 } },
+  ee_sapling: { view: 'sapling', atlas: 'europe_l04', custom: 'tree', tree: { kind: 'bare', bark: 0x6e5a44, tip: 0xa39783 } }, // D199 (user: the flat trees — 3D in the level's style, render3d/trainingTree.js)
   ee_grass: { view: 'grass', atlas: 'europe_l04', sprite: { lean: 1 } },
   ee_riser: { view: 'steam_riser', atlas: 'europe_l04' },
   ee_window_arch: { view: 'window_arch', atlas: 'europe_l04', wall: true, at: 46, lift: 1.5 }, // (D181: black at night)
@@ -576,7 +576,7 @@ export const PROP_MODELS = {
   em_dining_table: { view: 'dining_table', atlas: 'europe_l05' },
   em_display_cupboard: { view: 'display_cupboard', atlas: 'europe_l05', box: true },
   em_drinking_glass: { view: 'drinking_glass', atlas: 'europe_l05' },
-  em_dwarf_spruce: { view: 'dwarf_spruce', atlas: 'europe_l05', sprite: { lean: 1 } },
+  em_dwarf_spruce: { view: 'dwarf_spruce', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'conifer', tiers: 6, snow: 0.5 } }, // D199 (user: the flat trees — 3D in the level's style, render3d/trainingTree.js)
   em_entrance_door_open: { view: 'entrance_door_open', atlas: 'europe_l05' },
   em_extractor_hood: { view: 'extractor_hood', atlas: 'europe_l05', wall: true, at: 64 },
   em_fence_pier: { view: 'fence_pier', atlas: 'europe_l05', build: 'pier', pier: [0.114, 0.242, 0.886, 0.09] },
@@ -795,7 +795,7 @@ export const PROP_MODELS = {
   rs_concealing_painting_open: { view: 'concealing_painting_open', atlas: 'istanbul_l07', wall: true, at: 43.5 },
   rs_cooker_hood: { view: 'cooker_hood', atlas: 'istanbul_l07', wall: true, at: 58.8 },
   rs_cup_saucer: { view: 'cup_saucer', atlas: 'istanbul_l07' },
-  rs_cypress: { view: 'cypress', atlas: 'istanbul_l07', build: 'lathe' },
+  rs_cypress: { view: 'cypress', atlas: 'istanbul_l07', custom: 'tree', tree: { kind: 'cypress', dark: 0x22381c, tip: 0x6a9446, bark: 0x5a4030 } }, // D199 (user: the flat trees — 3D in the level's style, render3d/trainingTree.js)
   rs_desk_chair: { view: 'desk_chair', atlas: 'istanbul_l07', build: 'seat', seat: [0.45, 0.16] },
   rs_desk_lamp_lit: { view: 'desk_lamp_lit', atlas: 'istanbul_l07' },
   rs_diesel_generator: { view: 'diesel_generator', atlas: 'istanbul_l07', box: true },
@@ -852,7 +852,7 @@ export const PROP_MODELS = {
   rs_office_rug: { view: 'office_rug', atlas: 'istanbul_l07' },
   rs_office_sideboard: { view: 'office_sideboard', atlas: 'istanbul_l07' },
   rs_operator_chair: { view: 'operator_chair', atlas: 'istanbul_l07', build: 'seat', seat: [0.43, 0.19, 0.1, 0.6] },
-  rs_ornamental_tree: { view: 'ornamental_tree', atlas: 'istanbul_l07', sprite: { lean: 1 } },
+  rs_ornamental_tree: { view: 'ornamental_tree', atlas: 'istanbul_l07', custom: 'tree', tree: { kind: 'crown', leaf: 0xb8d89a } }, // D199 (user: the flat trees — 3D in the level's style, render3d/trainingTree.js) — our crown
   rs_ottoman_carpet: { view: 'ottoman_carpet', atlas: 'istanbul_l07' },
   rs_pantry_cupboard: { view: 'pantry_cupboard', atlas: 'istanbul_l07', box: true },
   rs_perimeter_fence: { view: 'perimeter_fence', atlas: 'istanbul_l07' },
@@ -991,7 +991,7 @@ export const PROP_MODELS = {
   av_silver_parking_fastback_lights_off: { view: 'silver_parking_fastback_lights_off', atlas: 'alps_l09', build: 'hull', box: true, lift: 1.3 },
   av_single_vanity: { view: 'single_vanity', atlas: 'alps_l09' },
   av_single_vanity_mirror: { view: 'single_vanity_mirror', atlas: 'alps_l09', wall: true, at: 42 },
-  av_small_snowy_fir: { view: 'small_snowy_fir', atlas: 'alps_l09', sprite: { lean: 1 } },
+  av_small_snowy_fir: { view: 'small_snowy_fir', atlas: 'alps_l09', custom: 'tree', tree: { kind: 'conifer', tiers: 7, snow: 0.85 } }, // D199 (user: the flat trees — 3D in the level's style, render3d/trainingTree.js)
   av_snowy_flower_planter: { view: 'snowy_flower_planter', atlas: 'alps_l09' },
   av_square_evergreen_planter: { view: 'square_evergreen_planter', atlas: 'alps_l09', sprite: { lean: 1 } },
   av_standing_cocktail_table: { view: 'standing_cocktail_table', atlas: 'alps_l09', build: 'lathe' },
@@ -1008,7 +1008,7 @@ export const PROP_MODELS = {
   av_suite_toilet: { view: 'suite_toilet', atlas: 'alps_l09' },
   av_swivel_office_chair: { view: 'swivel_office_chair', atlas: 'alps_l09', build: 'seat', seat: [0.45, 0.18] },
   av_tall_bar_bottle: { view: 'tall_bar_bottle', atlas: 'alps_l09' },
-  av_tall_snowy_fir: { view: 'tall_snowy_fir', atlas: 'alps_l09', build: 'lathe' },
+  av_tall_snowy_fir: { view: 'tall_snowy_fir', atlas: 'alps_l09', custom: 'tree', tree: { kind: 'conifer', tiers: 9, snow: 0.85 } }, // D199 (user: the flat trees — 3D in the level's style, render3d/trainingTree.js)
   av_uniform_rack: { view: 'uniform_rack', atlas: 'alps_l09' },
   av_vanity_light_on: { view: 'vanity_light_on', atlas: 'alps_l09', wall: true, at: 60, lift: 1.4 },
   av_velvet_rope: { view: 'velvet_rope', atlas: 'alps_l09' },
@@ -1029,7 +1029,7 @@ export const PROP_MODELS = {
   al_airlock_frame: { view: 'airlock_frame', atlas: 'alps_l10' },
   al_airlock_leaf: { view: 'airlock_leaf', atlas: 'alps_l10' },
   al_airlock_open: { view: 'airlock_open', atlas: 'alps_l10' },
-  al_alpine_pine: { view: 'alpine_pine', atlas: 'alps_l10', build: 'lathe' },
+  al_alpine_pine: { view: 'alpine_pine', atlas: 'alps_l10', custom: 'tree', tree: { kind: 'conifer', tiers: 9, snow: 0.32, dark: 0x263d25, green: 0x426b3c, tip: 0x5d8b4a, lift: 0.12 } }, // D199 (user: the flat trees — 3D in the level's style, render3d/trainingTree.js)
   al_auditorium_chair: { view: 'auditorium_chair', atlas: 'alps_l10' },
   al_backbar_shelf: { view: 'backbar_shelf', atlas: 'alps_l10', box: true },
   al_balance: { view: 'balance', atlas: 'alps_l10' },
@@ -1144,7 +1144,7 @@ export const PROP_MODELS = {
   al_shower_door_closed: { view: 'shower_door_closed', atlas: 'alps_l10' },
   al_shower_fixture: { view: 'shower_fixture', atlas: 'alps_l10' },
   al_side_lab_bench: { view: 'side_lab_bench', atlas: 'alps_l10' },
-  al_small_alpine_pine: { view: 'small_alpine_pine', atlas: 'alps_l10', sprite: { lean: 1 } },
+  al_small_alpine_pine: { view: 'small_alpine_pine', atlas: 'alps_l10', custom: 'tree', tree: { kind: 'conifer', tiers: 7, snow: 0.32, dark: 0x263d25, green: 0x426b3c, tip: 0x5d8b4a } }, // D199 (user: the flat trees — 3D in the level's style, render3d/trainingTree.js)
   al_spirit_bottle: { view: 'spirit_bottle', atlas: 'alps_l10' },
   al_stair_handrail: { view: 'stair_handrail', atlas: 'alps_l10' },
   al_suite_bed_burned: { view: 'suite_bed_burned', atlas: 'alps_l10' },

@@ -229,6 +229,7 @@ export class MissionTasks {
     this.alarm = 'on';
     run.stats.alarm = true;
     this.nextAlarmAt = time + A.first;
+    this.alarmAt = time; // D199: its red light pulses from here (Renderer3D._alarmTint)
     run.events.emit('alarm');
     // D165: [СТЕЛС!] raised during a mandatory-stealth objective — it failed (the retry: from its start)
     if (this.objective && this.objective.noAlarm) { run._setDefeat(this.objective.alarmFail || 'alarmRaised'); return; } // (D176: the objective's own reason)

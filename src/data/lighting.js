@@ -16,7 +16,7 @@ export const LIGHT_KINDS = {
   rack: { color: [0.3, 0.75, 1.0], radius: 34, power: 0.42 },
   red: { color: [1.0, 0.18, 0.12], radius: 105, power: 0.75 },
   led: { color: [1.0, 0.72, 0.42], radius: 48, power: 0.9 },
-  wall: { color: [1.0, 0.92, 0.8], radius: 80, power: 0.4 },
+  wall: { color: [1.0, 0.92, 0.8], radius: 80, power: 0.6 }, // (D199, the audit FL-02: 0.4 → 0.6 — the sconces' pools seen under the night's light)
   // D148 (Marseille 2–3): the bars' neon over the alleys, the terminal's floodlights
   neonPink: { color: [1.0, 0.3, 0.72], radius: 90, power: 0.55 },
   neonCyan: { color: [0.3, 0.88, 1.0], radius: 90, power: 0.55 },
@@ -102,6 +102,8 @@ export const LAMP_GLOWS = {
   ib_wall_lantern_on: [7, 0, 62, 24, 'lamp'], ib_utility_lantern_on: [6, 0, 58, 22, 'lamp'], // D176
   rs_garden_lamp_lit: [0, 0, 66, 26, 'lamp', true], rs_gate_lantern_lit: [0, 0, 92, 24, 'lamp'], rs_exterior_sconce_lit: [6, 0, 68, 22, 'lamp'], // D185
   rs_pole_floodlight_lit: [0, 0, 148, 40, 'flood', true],
+  // D199 (the audit FL-02): the flat's lamps glow on their fixtures (not only a pool on the floor)
+  mf_sconce: [6, 0, 58, 16, 'wall'], mf_lamp: [0, 0, 27, 18, 'lamp'], mf_lamp_small: [0, 0, 26, 12, 'desk'],
 };
 
 /**

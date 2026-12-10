@@ -68,6 +68,7 @@ export class Searchlights {
       } else if (L.exposure >= D.spot && !L.raised && this.tasks._alarmWatch()) {
         L.raised = true;
         run.events.emit('spotted', null);
+        run.alarmFlashAt = time; run.events.emit('cameraAlarm', L.x, L.y); // D199: the alarm's sound and red light
         this.tasks._raiseAlarm(time);
       }
     }
@@ -89,6 +90,7 @@ export class Searchlights {
     if (C.exposure < D.spot || C.raised) return;
     C.raised = true;
     run.events.emit('spotted', null);
+    run.alarmFlashAt = time; run.events.emit('cameraAlarm', C.x, C.y); // D199 (user: the alarm's sound on every level when a camera raises it; its red light)
     const o = this.tasks.objective;
     if (o && o.spotFail) { run._setDefeat(o.spotFail); return; }
     if (this.tasks._alarmWatch()) this.tasks._raiseAlarm(time);

@@ -152,7 +152,13 @@ export const TASKS = {
       driveUse: 0.9,     // the drive takes this part of the rear's grip at most (more pull: the wheels spin)
       brakeFront: 0.65,  // the brakes' part on the front axle
       brakeUse: 0.6,     // …how much of that counts against the sideways grip (the anti-lock lets it steer)
-      handGrip: 0.3,     // the rear's sideways grip under the hand brake ×
+      // D199 (user: "work the hand brake on Space out — so the car slides"): the rear all but free sideways under it (0.3 →
+      // 0.12), the wheel kicking the tail out (`handYaw` 1/s² × the wheel, at speed), less of a stop (100 → 60) — a slide,
+      // not a stop; let go, the slide is held a moment wider (`driftAfter` s at `handDrift` rad) for the counter-steer
+      handGrip: 0.12,    // the rear's sideways grip under the hand brake ×
+      handYaw: 2.2,      // 1/s² × the wheel: the tail kicked out
+      handDrift: 0.95,   // rad: the slide's angle held after it…
+      driftAfter: 0.9,   // …this many s
       // ---- the engine and its box: [the gear's top speed (units/s), its pull at the torque's peak (units/s²)]
       gears: [[105, 225], [190, 168], [285, 120], [385, 80], [480, 54]],
       torqueLow: 0.5, torquePeak: 0.62, torqueTop: 0.76, // the pull by the revs: × at idle, the revs of its peak (part of the gear), × at the red line
@@ -164,7 +170,10 @@ export const TASKS = {
       roll: 10,          // units/s²: rolling
       drag: 1.0e-4,      // …+ this × speed² (the air: ~23 at the top speed)
       brake: 300,        // units/s² (1 g: all the tyres have)
-      handBrake: 100,    // …the hand brake's own (the rear wheels locked)
+      handBrake: 60,     // …the hand brake's own (the rear wheels locked). D199: 100 → 60
+      // D199 (user: "let it drive up onto the kerbs"): a wheel over a kerb — this part of the speed lost and a jolt; the
+      // body up the kerb's height (the pavements' top, render3d/ChaseRoad.js WALK_Y) and leant to the low side
+      kerbLoss: 0.035, kerbH: 4, kerbLean: 0.05,
       // ---- the driver's foot (Lyra's)
       autoGrip: 0.62,    // she takes a bend at this part of the tyres' grip (D190, user — easier: 0.74 → 0.62: slower into the bends)…
       autoBrake: 190,    // …braking for it at this (units/s²)…

@@ -135,6 +135,57 @@ export const Sfx = (() => {
         return h;
       } catch (e) { return null; }
     },
+    /**
+     * D199 (the chase's engine): a GRANULAR voice of a recorded file — short overlapping grains (`grain` s, triangular,
+     * half overlapped: their sum stays level) read round a spot of the file the caller moves (`set(pos, rate)`), each a
+     * little off it (`jitter` s: no comb); its level and its low-pass eased. The caller pumps it every frame (grains are
+     * scheduled ~0.12 s ahead on the audio clock). Mute, sound off and a rebuild stop it as a loop. Handle or null.
+     */
+    granular(name, grain = 0.09, jitter = 0.008) {
+      const a = ctx(), buf = bufs[name], f = files[name];
+      if (!on || muted.size > 0 || !a || !buf || !f) return null;
+      wake();
+      try {
+        const out = a.createGain(), lp = a.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = 12000; lp.Q.value = 0.5;
+        lp.connect(out); out.connect(a.destination);
+        out.gain.value = 0;
+        const st = { pos: f.trim + 0.5, rate: 1, next: a.currentTime + 0.03 };
+        const h = {
+          done: false,
+          set(pos, rate) { st.pos = pos; st.rate = rate > 0.2 && rate < 4 ? rate : 1; },
+          gain(v, ease = 0.1) { if (!h.done) out.gain.setTargetAtTime(f.gain * v, a.currentTime, ease / 3); },
+          muffle(hz, ease = 0.1) { if (!h.done) lp.frequency.setTargetAtTime(hz, a.currentTime, ease / 3); },
+          pump() {
+            if (h.done) return;
+            const now = a.currentTime;
+            if (st.next < now) st.next = now + 0.01;
+            while (st.next < now + 0.12) {
+              const r = st.rate, span = grain * r;
+              const off = Math.max(f.trim, Math.min(buf.duration - span - 0.01, st.pos - span / 2 + (Math.random() * 2 - 1) * jitter));
+              const s = a.createBufferSource(), g = a.createGain();
+              s.buffer = buf; s.playbackRate.value = r;
+              g.gain.setValueAtTime(0, st.next);
+              g.gain.linearRampToValueAtTime(1, st.next + grain / 2);
+              g.gain.linearRampToValueAtTime(0, st.next + grain);
+              s.connect(g); g.connect(lp);
+              s.start(st.next, off);
+              s.stop(st.next + grain + 0.01);
+              st.next += grain / 2;
+            }
+          },
+          stop(fade = 0) {
+            if (h.done) return;
+            h.done = true;
+            loops.delete(h);
+            try { out.gain.setTargetAtTime(0, a.currentTime, Math.max(0.015, fade / 4)); } catch (e) { /* closed */ }
+            setTimeout(() => { try { out.disconnect(); } catch (e) { /* gone */ } }, Math.max(200, fade * 1500)); // (audio teardown only — not gameplay timing)
+          },
+        };
+        loops.add(h);
+        return h;
+      } catch (e) { return null; }
+    },
     /** Playable length of a sound in seconds (after its trimmed silence), 0 if not available. */
     duration(name) {
       const buf = bufs[name];
