@@ -92,7 +92,7 @@ export const BAZAAR = {
   modes: { mission: {} },
   loadout: { weapons: ['pistol_sd', 'smg'], grenades: { frag: 2 } },
   enemyTypes: ['courierMan', 'rifleman', 'courier', 'passerA', 'passerB', 'passerC'],
-  sounds: [],
+  sounds: ['waterSteps'], // D196: the cistern's steps in the water (the hero's, the enemies' near)
   // the bazaar at sunset (warm, long light); the cistern under it — near dark (its few lamps)
   lighting: { hemi: 0.78, key: 1.25, exposure: 1.0, sky: 0xffdcb0, ground: 0x4a3426, sun: 0xffbe74, background: 0x140d08, sunDir: [-620, 420, 260] }, // (D176 audit: a low sunset sun)
   areaLighting: { cistern: { hemi: 0.8, key: 0.05, exposure: 1.15, sky: 0x8a9cb4, ground: 0x2a2620, sun: 0x9aaac4, background: 0x010203 } }, // (D176 audit: no sun under the ground)

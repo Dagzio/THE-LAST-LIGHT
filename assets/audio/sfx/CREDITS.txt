@@ -19,3 +19,11 @@ heli-loop.wav    qubodup 187681          https://freesound.org/people/qubodup/so
 siren-loop.wav   TuneSeeker 802079       https://freesound.org/people/TuneSeeker/sounds/802079/
 boat.wav         kyles 637203            https://freesound.org/people/kyles/sounds/637203/
 rain-loop.wav    myLoop 849800           https://freesound.org/people/myLoop/sounds/849800/
+
+D196 (2026-12-10) - the user's files (NEW/audio), used as given (levels in the files):
+camera-shutter.mp3   (sfx/)      - the photo of the deal (one shot of the file)
+engine-loop.wav      (sfx/)      - made by tools/build-chase-engine.py from the user's drive.mp3 (first gear held at one note, looped)
+shotgun-shot.mp3     (shotgun/)  - the shotguns' shot
+sniper-shot.mp3      (sniper/)   - the sniper rifles' shot
+pistol-shot.mp3, rifle-shot.mp3 (enemies/) - the enemies' pistol / rifle shots
+water-steps.mp3      (player/)   - steps in ankle-deep water (the cistern), cut into 18 steps in data/sounds.js

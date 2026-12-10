@@ -1,7 +1,7 @@
 // Game start (imported by boot.js after the preload): wires platform services, the runtime and the UI.
 // No globals are created (except window.__game while the dev viewer or the test cheats are on — never in a release).
 import { DEBUG_ENABLED, DEBUG_MODELS, CHEATS } from './config/constants.js';
-import { MUSIC_FILES, SFX_FILES, AUDIO_DIR, ENEMY_KILL_SFX, FOOTSTEPS, STEP_SETS, CARPET_FLOORS, CARPET_PROPS, FOOTSTEP_GAIN, PLAYER_HURT_SFX, HEARTBEAT, LEVEL_SFX, AMBIENCE } from './data/sounds.js';
+import { MUSIC_FILES, SFX_FILES, AUDIO_DIR, ENEMY_KILL_SFX, FOOTSTEPS, STEP_SETS, CARPET_FLOORS, CARPET_PROPS, FOOTSTEP_GAIN, PLAYER_HURT_SFX, HEARTBEAT, LEVEL_SFX, AMBIENCE, SHUTTER, ENGINE, WADE_HEARD } from './data/sounds.js';
 import { propBox } from './data/props.js';
 import { STATES } from './core/GameStateMachine.js';
 import { WeaponAudio } from './platform/WeaponAudio.js';
@@ -22,7 +22,8 @@ import { openAirMap, openAirDistance } from './core/openAir.js';
 import { initDebugOverlay } from './ui/DebugOverlay.js';
 import { CheatPanel } from './ui/CheatPanel.js';
 
-const ENEMY_SHOT_SFX = { enemy_pistol: 'pistol.shot', enemy_rifle: 'assault_rifle.shot', enemy_heavy: 'assault_rifle.shot', enemy_sniper: 'assault_rifle.shot', enemy_shotgun: 'assault_rifle.shot' }; // (D165: TODO the shotgun's own file)
+// D196 (user files): the enemies' own pistol / rifle shots (not the hero's), the shotgun's and the sniper rifle's own
+const ENEMY_SHOT_SFX = { enemy_pistol: 'enemy.pistol.shot', enemy_rifle: 'enemy.rifle.shot', enemy_heavy: 'enemy.rifle.shot', enemy_sniper: 'sniper.shot', enemy_shotgun: 'shotgun.shot' };
 
 /** Gameplay facts → sounds. Repeated sounds get a small cosmetic pitch variation. */
 function wireCombatSounds(events, game) {
@@ -43,12 +44,14 @@ function wireCombatSounds(events, game) {
     if (!p || !enemyShotOk()) return;
     const d = Math.hypot(x - p.x, y - p.y);
     const gain = Math.max(0.12, Math.min(0.75, 1 - d / 900));
-    // (D148: the crane sniper's rifle — the rifle's report pitched down, always loud: it is the warning)
-    if (weaponId === 'enemy_sniper') { Sfx.play('assault_rifle.shot', 0.62, { gain: 0.9, voices: 1 }); return; }
-    Sfx.play(ENEMY_SHOT_SFX[weaponId] || 'pistol.shot', 0.9 + Math.random() * 0.12, { gain, voices: 3 });
+    // (D148: the crane sniper's rifle — always loud: it is the warning; D196: its own recorded report)
+    if (weaponId === 'enemy_sniper') { Sfx.play('sniper.shot', 0.97 + Math.random() * 0.06, { gain: 0.9, voices: 1 }); return; }
+    Sfx.play(ENEMY_SHOT_SFX[weaponId] || 'enemy.pistol.shot', 0.9 + Math.random() * 0.12, { gain, voices: 3 });
   });
   // D148: the helicopter's gunner (level 2's roofs) — rifle rounds from above
-  events.on('heliShot', () => { if (enemyShotOk()) Sfx.play('assault_rifle.shot', 0.8 + Math.random() * 0.08, { gain: 0.5, voices: 2 }); });
+  events.on('heliShot', () => { if (enemyShotOk()) Sfx.play('enemy.rifle.shot', 0.86 + Math.random() * 0.08, { gain: 0.5, voices: 2 }); });
+  // D196 (user file): the photo of the deal taken — the camera's shutter (one shot of the file)
+  events.on('photo', () => Sfx.play(SHUTTER.sfx, 1, { offset: SHUTTER.at, dur: SHUTTER.dur, voices: 1 }));
   // D87 (user request): no synthesized sounds (Sfx plays only files + data/sounds.js SYNTH_KEEP); the roll, the alarm
   // horn, the takedown thud and the re-pitched UI cues (spotted, suspicion, body found, weapon switch, door) are gone
   // (D132: the stealth lesson's failure screen comes 1 s later — its sound with it)
@@ -68,8 +71,8 @@ function wireCombatSounds(events, game) {
   events.on('grenadeThrow', () => Sfx.play('throw'));
   // (D150: the stairs' black fade follows the run — ui/HUD.js)
   events.on('grenadeBlast', () => Sfx.play('boom'));
-  // D186: the chase's knocks — a thud, a crash for a hard one (the recordings at hand: no car sounds yet — TODO the user's
-  // files for the engine, the tyres' screech, the crash)
+  // D186: the chase's knocks — a thud, a crash for a hard one (the recordings at hand; D196: the engine is the user's
+  // file — TODO the tyres' screech, the crash)
   let knockAt = 0;
   events.on('chaseKnock', (x, y, k) => {
     const t = performance.now();
@@ -110,11 +113,12 @@ function wireCombatSounds(events, game) {
       let i = Math.floor(Math.random() * set.slices.length);
       if (i === last) i = (i + 1) % set.slices.length;
       steps.last[set.sfx] = i;
-      const [at, len] = set.slices[i];
+      const [at, len, g = 1] = set.slices[i];
       const stance = p.cover || p.stance === 'crouch' || p.crouched ? 'crouch' : run.controller.speedProfile && p.moveMode === 'walk' ? 'walk' : 'run';
-      Sfx.play(set.sfx, 0.96 + Math.random() * 0.08, { offset: at, dur: len, gain: set.gain * FOOTSTEP_GAIN[stance], voices: 2 });
+      Sfx.play(set.sfx, 0.96 + Math.random() * 0.08, { offset: at, dur: len, gain: set.gain * g * FOOTSTEP_GAIN[stance], voices: 2 });
     }
     steps.feet = n;
+    wadersHeard(game, run, p, steps);
   });
   wireLevelSounds(events, game); // D151
   // D98 (user file): the roll — its whoosh from the dive
@@ -131,7 +135,7 @@ function wireCombatSounds(events, game) {
  */
 function wireLevelSounds(events, game) {
   const asked = new Set();
-  let level = null, boat = null;
+  let level = null, boat = null, engine = null;
   const loops = {};
   events.on('doorOpen', () => Sfx.play('door', 0.96 + Math.random() * 0.08, { voices: 2 }));
   events.on('casting', () => { if (boat) boat.stop(0.2); boat = Sfx.play('boat', 1, { cut: true }); });
@@ -166,12 +170,53 @@ function wireLevelSounds(events, game) {
       if (!h && Sfx.has(C.sfx)) h = loops[key] = Sfx.loop(C.sfx, 1, AMBIENCE.fade, Math.random() * 60, true);
       if (h) { h.gain(C.in + (C.out - C.in) * k, AMBIENCE.ease); h.muffle(C.muffle * Math.pow(AMBIENCE.open / C.muffle, k), AMBIENCE.ease); } // (D156: by his distance to the open air)
     }
+    // D196 (user file): the chase's engine — its pitch the car's revs in its gear (a gear change drops it), its level
+    // the throttle (the nitro: full and a touch higher); only while the level runs and the car is his
+    const ch = live && run.chase && run.player.alive ? run.chase : null;
+    if (engine && engine.done) engine = null;
+    if (ch && Sfx.has(ENGINE.sfx)) {
+      if (!engine) engine = Sfx.loop(ENGINE.sfx, ENGINE.idle, ENGINE.fade, Math.random() * 2);
+      if (engine) {
+        const rpm = Number.isFinite(ch.rpm) ? ch.rpm : 0, c = ch.ctl;
+        const load = Math.min(1, Math.max(c.gas || 0, c.rev || 0, ch.boosting ? 1 : 0));
+        engine.rate(ENGINE.idle + ENGINE.rev * rpm * (ch.gear < 0 ? ENGINE.reverse : 1) + (ch.boosting ? ENGINE.nitro : 0));
+        engine.gain(ENGINE.off + ENGINE.gas * load, ENGINE.ease);
+      }
+    } else if (engine) { engine.stop(ENGINE.fade); engine = null; }
   });
 }
 
-/** D93: which step recording the floor under him asks for (the level's own set, else carpet / hard). */
+/** D196: the level's ankle-deep water (systems/Wading.js) or null. */
+const wadingOf = (run) => (run.mode && run.mode.tasks && run.mode.tasks.water) || null;
+
+/**
+ * D196: the enemies wading near him are heard — a splash of the water recording per foot their animation puts down
+ * (render3d/humans.js footfalls), fading with the distance (WADE_HEARD); their own voices (the hero's steps never cut).
+ */
+function wadersHeard(game, run, p, steps) {
+  const wade = wadingOf(run), r3 = game.renderer3d, set = STEP_SETS.water;
+  const seen = steps.waders || (steps.waders = new Map());
+  if (!wade || !r3 || !p || !Sfx.has(set.sfx)) { seen.clear(); return; }
+  const live = game.sm.is(STATES.RUNNING);
+  for (const e of run.enemies) {
+    const v = e.alive ? r3.views.get(e.id) : null;
+    if (!v) { seen.delete(e.id); continue; }
+    const was = seen.get(e.id);
+    seen.set(e.id, v.footfalls);
+    if (!live || was === undefined || v.footfalls === was || !wade.wet(e.x, e.y)) continue;
+    const d = Math.hypot(e.x - p.x, e.y - p.y);
+    if (d >= WADE_HEARD.range) continue;
+    const [at, len, g = 1] = set.slices[Math.floor(Math.random() * set.slices.length)];
+    const k = WADE_HEARD.gain * g * Math.pow(1 - d / WADE_HEARD.range, WADE_HEARD.k);
+    Sfx.play(set.sfx, 0.93 + Math.random() * 0.1, { offset: at, dur: len, gain: k, voices: WADE_HEARD.voices, key: 'waders' });
+  }
+}
+
+/** D93: which step recording the floor under him asks for (the level's own set, else carpet / hard; D196: the water). */
 function stepSetAt(run, p, rugs) {
   if (run.level.footsteps && STEP_SETS[run.level.footsteps]) return run.level.footsteps;
+  const wade = wadingOf(run);
+  if (wade && wade.wet(p.x, p.y) && Sfx.has(STEP_SETS.water.sfx)) return 'water';
   for (const r of rugs) if (p.x >= r[0] && p.x <= r[2] && p.y >= r[1] && p.y <= r[3]) return 'carpet';
   const zid = run.levelWorld.zoneAt(p.x, p.y), z = zid && run.level.zones.find((q) => q.id === zid);
   return z && CARPET_FLOORS.has(z.floor) ? 'carpet' : 'hard';

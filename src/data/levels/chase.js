@@ -396,7 +396,7 @@ export const CHASE = {
   // counted — all three from the start (and again at a restart)
   loadout: { weapons: ['pistol', 'rifle'], equip: 'rifle', grenades: { frag: 3 }, infiniteAmmo: true, fullGrenades: true },
   enemyTypes: ['biker', 'suvGunner', 'tacticalAgent'],
-  sounds: [],
+  sounds: ['engine'], // D196: the car's engine (data/sounds.js ENGINE)
   // D189 (user: "a realistic tone and light"): the last hour of the day over the Bosphorus — a low warm sun from the
   // south-west, long soft shadows, the sky's blue in them; the lamps are coming on but do not light the road yet
   lighting: { hemi: 1.15, key: 1.75, exposure: 1.02, sky: 0xcfdcf2, ground: 0x7d7468, sun: 0xffe2bd, background: 0x6f8fb3, sunDir: [-420, 520, 360] },

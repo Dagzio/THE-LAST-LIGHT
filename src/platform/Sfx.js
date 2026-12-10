@@ -54,8 +54,8 @@ export const Sfx = (() => {
     has: (name) => !!files[name] || (SYNTH_OK.has(name) && SFX_NAMES.includes(name)),
     /**
      * @param {number} [rate] playbackRate (pitch variation for repeated sounds, GDD §18)
-     * @param {{gain?:number, offset?:number, voices?:number}} [opts] gain × the file's own gain; offset — seconds
-     *   into the sound (after the file's trimmed silence); voices — max copies of this sound at once
+     * @param {{gain?:number, offset?:number, voices?:number, key?:string}} [opts] gain × the file's own gain; offset — seconds
+     *   into the sound (after the file's trimmed silence); voices — max copies of this sound at once (of its `key` group)
      */
     play(name, rate = 1, opts = null) {
       const a = ctx();
@@ -81,7 +81,7 @@ export const Sfx = (() => {
           g.gain.value = gain;
           s.connect(g);
           g.connect(a.destination);
-          if (max) limit(a, name, s, g, max);
+          if (max) limit(a, (opts && opts.key) || name, s, g, max); // (D196: `key` — a voice group of its own: the enemies' steps never cut the hero's)
         } else s.connect(a.destination);
         if (dur) {
           const t = a.currentTime, len = dur / (rate || 1), fade = Math.min(0.08, len * 0.4);

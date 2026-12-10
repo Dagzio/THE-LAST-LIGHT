@@ -72,7 +72,26 @@ export const SFX_FILES = {
   'smg.reload1': { file: 'smg/smg-reload1.mp3', gain: 1 },
   'smg.reload2': { file: 'smg/smg-reload2.mp3', gain: 1 },
   'smg.reload3': { file: 'smg/smg-reload3.mp3', gain: 1 },
+  // D196 (user files, NEW/audio): the shotgun's and the sniper rifle's own shots (the hero's and the enemies'); a pistol
+  // and a rifle shot for the ENEMIES' guns — their fire no longer sounds like the hero's own (the leading silence
+  // trimmed: the report on the frame it is fired)
+  'shotgun.shot': { file: 'shotgun/shotgun-shot.mp3', trim: 0.045, gain: 1 },
+  'sniper.shot': { file: 'sniper/sniper-shot.mp3', trim: 0.02, gain: 1 },
+  'enemy.pistol.shot': { file: 'enemies/pistol-shot.mp3', trim: 0.06, gain: 1 },
+  'enemy.rifle.shot': { file: 'enemies/rifle-shot.mp3', gain: 1 },
+  // D196 (user file): the camera's shutter — the photo of the deal taken (one shot of the file: SHUTTER)
+  shutter: { file: 'sfx/camera-shutter.mp3', gain: 1 },
 };
+
+/** D196: the shutter's one shot in its file (the mirror's clack, the shutter's close) — [s from its start, s long]. */
+export const SHUTTER = { sfx: 'shutter', at: 0.16, dur: 0.42 };
+
+/**
+ * D196: the chase's engine (sfx/engine-loop.wav — tools/build-chase-engine.py: the user's drive.mp3, its first gear's
+ * sweep held at one note and looped): its pitch follows the car's revs in its gear (rate = idle + rev × revs, a touch
+ * higher on the nitro), its level the throttle (gain = off + gas × the rest); `ease` s to follow; `fade` s in / out.
+ */
+export const ENGINE = { sfx: 'engine', idle: 0.62, rev: 0.72, nitro: 0.1, reverse: 0.75, off: 0.55, gas: 0.45, ease: 0.08, fade: 0.5 };
 
 /**
  * Keeper footsteps (D56, user decision): the whole `steps` file loops only while he walks and stops at once when he
@@ -99,7 +118,21 @@ export const STEP_SETS = {
   // measured) — levelled to the hard floor's
   carpet: { sfx: 'steps3', gain: 3.5, slices: [[0.06, 0.32], [0.55, 0.3], [0.86, 0.3], [1.17, 0.32], [1.58, 0.34]] },
   outdoor: { sfx: 'steps1', gain: 0.9, slices: [[0.09, 0.4], [0.58, 0.4], [1.38, 0.32], [2.02, 0.4], [2.6, 0.42], [3.26, 0.42], [3.78, 0.36]] },
+  // D196 (user file: steps in ankle-deep water — the cistern, level 6): 18 steps cut at each splash's onset (measured on
+  // its loudness after a browser decode), each ending before the next foot's lift out of the water; the third number —
+  // its own gain (the loudest / the quietest brought within ±2.5 dB of the rest). Its level is the hard floor's (median
+  // −44.8 dB against −45.0) — no gain of the set's own.
+  water: {
+    sfx: 'waterSteps', gain: 1,
+    slices: [[0.28, 0.36, 1.07], [0.885, 0.36], [1.475, 0.36], [2.08, 0.28], [2.53, 0.36, 1.04], [3.215, 0.36, 0.93], [3.81, 0.36], [4.395, 0.36], [4.975, 0.36], [5.54, 0.36], [6.13, 0.36], [6.7, 0.36], [7.285, 0.36], [8.25, 0.36, 0.82], [9.06, 0.36, 0.63], [9.625, 0.36], [10.2, 0.36], [10.82, 0.36]],
+  },
 };
+/**
+ * D196: the enemies' steps in the water are heard too (in the dark cistern: someone wading near) — one splash per foot
+ * their animation puts down, out to `range` units from the hero, fading with the distance (gain × (1 − d / range)^k),
+ * `voices` at once (apart from the hero's own).
+ */
+export const WADE_HEARD = { range: 620, gain: 0.85, k: 1.4, voices: 3 };
 /** The floors (data/levels zones `floor`) that sound like carpet; rugs (props) too. */
 export const CARPET_FLOORS = new Set(['carpet']);
 export const CARPET_PROPS = new Set(['rug_large', 'rug_small']);
@@ -126,6 +159,9 @@ export const LEVEL_SFX = {
   sirenLoop: { file: 'sfx/siren-loop.wav', gain: 1 }, // sirens far off once the street is the police's
   rainLoop: { file: 'sfx/rain-loop.wav', gain: 1 },  // Marseille's rain (STORY_DESIGN_D133: night rain, the downpour)
   boat: { file: 'sfx/boat.wav', gain: 1 },           // the dispatcher's boat started as he casts off
+  // D196 (user files): steps in the water (the cistern — STEP_SETS.water), the chase's engine (ENGINE)
+  waterSteps: { file: 'player/water-steps.mp3', gain: 1 },
+  engine: { file: 'sfx/engine-loop.wav', gain: 1 },
 };
 
 /**
@@ -205,10 +241,10 @@ WEAPON_SOUNDS.rifle = WEAPON_SOUNDS.assault_rifle;
 // D85: the silenced pistol — the pistol's own shot, higher and much quieter (a "pfft"), the same reload
 WEAPON_SOUNDS.pistol_sd = { shot: { sfx: 'pistol.shot', pitch: 0.04, vol: 0, voices: 2, rate: 1.55, gain: 0.32 }, reload: WEAPON_SOUNDS.pistol.reload };
 
-// D165: the shotgun — TODO its own CC0 shot / pump (NEW/audio); meanwhile the rifle's shot, lower and heavier
-// D167: the sniper rifles (D148 — it fell back to the synthesized shot) — TODO their own CC0 shot; meanwhile the rifle's, deep and heavy
-WEAPON_SOUNDS.sniper = { shot: { sfx: 'assault_rifle.shot', pitch: 0.03, vol: 0, voices: 2, rate: 0.6, gain: 1.3 }, reload: WEAPON_SOUNDS.assault_rifle.reload };
-WEAPON_SOUNDS.shotgun = { shot: { sfx: 'assault_rifle.shot', pitch: 0.04, vol: 0, voices: 2, rate: 0.68, gain: 1.15 }, reload: WEAPON_SOUNDS.assault_rifle.reload };
+// D196 (user files): the sniper rifles' and the shotguns' own shots (their variants too — `base`); the reloads stay the
+// rifle's (no pump / bolt recordings yet)
+WEAPON_SOUNDS.sniper = { shot: { sfx: 'sniper.shot', pitch: 0.03, vol: 0, voices: 2 }, reload: WEAPON_SOUNDS.assault_rifle.reload };
+WEAPON_SOUNDS.shotgun = { shot: { sfx: 'shotgun.shot', pitch: 0.04, vol: 0, voices: 2 }, reload: WEAPON_SOUNDS.assault_rifle.reload };
 
 /** Fallback for weapons without own files (user decision 2026-11-09: synthesized, as before). */
 export const DEFAULT_WEAPON_SOUNDS = {
