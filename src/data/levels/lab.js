@@ -37,7 +37,32 @@ const STAIRS = [
 ];
 const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, lift: true, x: s.door.x, y: s.door.y, elev: s.door.elev, view: s.door.view, rot: s.door.rot || 0, label: 'hud.lift' });
 
-const ROCK = (rect, h = 160) => ({ rect, h, wall: 'av_rock', roof: 'flat', top: 'av_snow', lip: false });
+const ROCK = (rect, h = 160, solid = false, top = 'av_snow') => ({ rect, h, wall: 'av_rock', roof: 'flat', top, lip: false, solid }); // (D200: solid — core/LevelWorld.js; underground — bare rock on top)
+/**
+ * D200 (the audit C, LB-04: the generator mapped the slanted reference to the floor — the rear counters stood 150–180
+ * off the north walls, their instruments on the floor between): the counters, the hoods, the chiller and the cabinet
+ * against lab A's and lab B's north walls; the small instruments on the counters' tops (their order kept); lab B's
+ * shelves on its counters, the stacks on them; the two chairs before them. LB-09: the cell's reader beside its doorway.
+ */
+const BENCH = { al_rear_lab_counter_closed: 1560.5, al_lab_hood_closed: 1563, al_reagent_chiller_closed_on: 1561, al_instrument_cabinet_on: 1561, al_centrifuge_closed: 1562 };
+const SMALL = new Set(['al_microscope', 'al_lab_analyser', 'al_balance', 'al_graduated_cylinder', 'al_test_tube_rack', 'al_test_tube', 'al_reagent_bottle', 'al_sample_vial', 'al_sample_tray', 'al_sample_box_open', 'al_instrument_stack', 'al_flask']);
+const LABS = [[260, 910, 1699], [1105, 1677, 1733]]; // [x0, x1, the band's south end: the old counters' line + 12]
+function fixLabs(props) {
+  const stackAt = new Map();
+  return props.map((p) => {
+    if (p.type === 'al_access_reader_on' && Math.abs(p.x - 1817.6) < 1 && Math.abs(p.y - 2093.5) < 1) return { ...p, y: 2045 };
+    const L = LABS.find(([x0, x1]) => p.x > x0 && p.x < x1);
+    if (!L || p.y < 1590 || p.y > L[2]) return p;
+    if (BENCH[p.type]) return { ...p, y: BENCH[p.type] };
+    if (p.type === 'al_lab_shelf') return { ...p, y: 1555, elev: 27.9, solid: false };
+    if (p.type === 'al_task_chair') return { ...p, y: 1596 };
+    if (!SMALL.has(p.type)) return p;
+    const k = Math.max(0, Math.min(1, (p.y - 1595) / (L[2] - 1595)));
+    let elev = (p.elev || 0) > 30 ? p.elev + 27.9 : 27.9; // (on a shelf before: on it, on the counter now)
+    if (p.type === 'al_instrument_stack' && !(p.elev > 30)) { const key = Math.round(p.x); const n = stackAt.get(key) || 0; stackAt.set(key, n + 1); elev += n * 7.5; }
+    return { ...p, x: p.x < 1192 && p.x > 1105 ? 1196 : p.x, y: 1553 + k * 15, elev };
+  });
+}
 const SLAB = (rect, h, top, wall = 'av_concrete') => ({ rect, h, wall, roof: 'flat', top, lip: false });
 // the cameras (systems/Searchlights.js kind 'camera'): seen — the lockdown; the turrets: cameras that fire
 const CAM = (x, y, face, sweep, period, during, h = 90, range = 300, fov = 56) => ({ kind: 'camera', x, y, h, face, sweep, period, range, fov, spot: 1.1, during });
@@ -80,14 +105,17 @@ export const LAB = {
   heliAway: { when: 'outside', until: 'padClear', from: [2230, 290], to: [2900, -500], dur: 16 },
   blocks: [
     // the rock round the lab; round the villa and its ledge; the pool
-    ROCK([-600, 1400, 0, 2840]), ROCK([2140, 1400, 2420, 2840]), ROCK([-600, 2780, 2420, 3200]), ROCK([0, 1400, 2140, 1530], 40),
-    ROCK([1610, 1530, 2140, 1820]), ROCK([1310, 2215, 2140, 2780]), ROCK([0, 2770, 1310, 2780]),
-    ROCK([-600, -600, 2420, 101], 160), ROCK([-600, 101, 106, 1400], 160), ROCK([1923, 470, 2420, 1400], 160),
-    ROCK([1923, 101, 2060, 230], 60), ROCK([1923, 342, 2060, 470], 60), ROCK([2400, 101, 2420, 470], 60),
+    // (D200, the audit LB-02 / LB-03: the rocks solid — the escort skipped the burning floor through them; the two inside
+    // the lab — over its NE room and a third of the server hall — trimmed to its walls, no snow under the ground)
+    ROCK([-600, 1400, 0, 2840], 160, true, 'av_rock'), ROCK([2140, 1400, 2420, 2840], 160, true, 'av_rock'), ROCK([-600, 2780, 2420, 3200], 160, false, 'av_rock'), ROCK([0, 1400, 2140, 1530], 40, true, 'av_rock'),
+    ROCK([2103, 1530, 2140, 1820], 160, true, 'av_rock'), ROCK([1713, 2215, 2140, 2780], 160, true, 'av_rock'), ROCK([0, 2770, 1310, 2780], 160, true, 'av_rock'),
+    ROCK([-600, -600, 2420, 101], 160), ROCK([-600, 101, 106, 1400], 160, true), ROCK([1923, 470, 2420, 1400], 160, true),
+    ROCK([1923, 101, 2060, 230], 60, true), ROCK([1923, 342, 2060, 470], 60, true), ROCK([2400, 101, 2420, 470], 60, true),
     SLAB([106, 1147, 1923, 1400], 0.5, 'av_snow'),
     SLAB([VILLA_POOL[0] - 6, VILLA_POOL[1] - 6, VILLA_POOL[2] + 6, VILLA_POOL[3] + 6], 0.4, 'av_pooltile', 'av_steel'), SLAB(VILLA_POOL, 0.6, 'av_pool', 'av_steel'),
     // the strip over the airlock (the turrets' niches in its face)
-    SLAB([1261, 1945, 1677, 2005], 96, 'av_steel', 'av_labdark'),
+    // (D200, the audit LB-05: the first turret's housing was buried in it — its niche cut, 60 wide)
+    SLAB([1261, 1945, 1283, 2005], 96, 'av_steel', 'av_labdark'), SLAB([1343, 1945, 1677, 2005], 96, 'av_steel', 'av_labdark'),
   ],
 
   zones: [
@@ -97,7 +125,7 @@ export const LAB = {
     { id: 'v_bridge', rect: LAB_TERRACE, floor: 'av_grating', light: 'dark', wallLights: false, area: 'ledge' },
     { id: 'v_pad', rect: LAB_HELIPAD, floor: 'av_helipad', light: 'dark', wallLights: false, area: 'ledge' },
   ],
-  walls: [...LAB_WALLS.map(W), ...LAB_VILLA_WALLS.map(W)],
+  walls: [...LAB_WALLS.map(W), ...LAB_VILLA_WALLS.map(W), W([808, 1147, 968, 1147, 'edge', []])], // (D200, the audit LB-02: the burning villa's main doorway shut — out only by the terrace)
   doors: [
     // the airlock's west door and the cell's: glass, by their readers
     { id: 'airlock', x: 1261, y: 2110, axis: 'y', width: 130, kind: 'glass', lock: 'airlockOpen', zones: ['l_main', 'l_air'] },
@@ -109,7 +137,13 @@ export const LAB = {
   ],
 
   props: [
-    ...LAB_PROPS,
+    ...fixLabs(LAB_PROPS),
+    // D200 (the audit LB-05): the turrets' guns on their housings, stowed (render: LevelFx flashes them on the lockdown)
+    ...LAB_TURRETS.map(([x]) => ({ type: 'al_turret_prop_stowed', x, y: 1984, elev: 16.8 })),
+    // D200 (the audit LB-07: ten candle-sized flames — the reference's villa is ablaze): fire along the hall's north glass,
+    // on the auction stage, the lounge's sofa, the bar's end, suite 2 (walk-through: the escort's way stays open)
+    ...[620, 710, 800, 890, 980, 1070, 1160].map((x) => ({ type: 'al_fire', x, y: 128, solid: false, drawn: false })),
+    ...[[262, 240], [372, 232], [472, 242], [773, 426], [985, 950], [1380, 820], [1445, 905], [1480, 975]].map(([x, y]) => ({ type: 'al_fire', x, y, solid: false, drawn: false })),
     // the cell's monitor wall (the buyers' room upstairs on it)
     { type: 'al_cctv_mosaic_on', x: 1990, y: 1835.6 },
   ],

@@ -16,11 +16,11 @@ const FLASHERS = { mf_police_car: { h: 49, across: 11, size: 34, pool: 230 }, mf
 // D185: the station's alarm lamps — a red pulse on each and its red light on the floor in front, while the alarm rings
 const ALARM_LAMPS = { rs_wall_alarm_off: { h: 70.5, size: 30, pool: 170, ahead: 46 }, rs_wall_alarm_on: { h: 70.5, size: 30, pool: 170, ahead: 46 } };
 // D173: fires — the flames' foot height, their size, the light's disc on the ground (units)
-const MAX_FIRES = 14, MAX_FLAMES = 42; // (D198: the villa on fire)
-const FIRES = { ee_brazier: { h: 30, size: 16, pool: 210 }, al_fire: { h: 2, size: 56, pool: 330 }, al_fire_small: { h: 2, size: 40, pool: 250 } };
+const MAX_FIRES = 26, MAX_FLAMES = 78; // (D198: the villa on fire; D200, the audit LB-07: more of it)
+const FIRES = { ee_brazier: { h: 30, size: 16, pool: 210 }, al_fire: { h: 2, size: 74, pool: 360 }, al_fire_small: { h: 2, size: 40, pool: 250 } };
 // D198: the villa's smoke — dark soft puffs drifting up over its rects (`level.fire.smoke`), a few each; the lab's beams'
 // height over the floor; the departing helicopter's strobes (`level.heliAway`)
-const MAX_SMOKE = 36, SMOKE = { per: 5, size: [90, 170], rise: 14, life: 7, alpha: 0.42 };
+const MAX_SMOKE = 48, SMOKE = { per: 6, size: [110, 230], rise: 16, life: 7, alpha: 0.58 }; // (D200, the audit LB-07: thicker, higher)
 const BEAM_H = 9;
 const P = new THREE.Vector3(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4();
 const EUL = new THREE.Euler(); // D199: a camera head's turn

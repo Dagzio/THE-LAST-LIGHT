@@ -37,6 +37,13 @@ export class LevelWorld {
         else if (blocks & BLOCK.LOW) s.cover = 'low'; // D148: a parapet — crouch behind it
       }
     }
+    // D200 (the audit VI-02: the villa's rocks were walked through — the level's blocks are render only): a block with
+    // `solid: true` collides as a wall (its whole rect)
+    for (const b of level.blocks || []) {
+      if (!b.solid) continue;
+      const [x0, y0, x1, y1] = b.rect;
+      this.world.addBox(x0, y0, x1, y1, 'wall', BLOCK.ALL).cover = 'high';
+    }
     // furniture: every standing object collides; bullets / sight by its height (data/props.js propBlocks); D82: cover
     for (const p of level.props) {
       const t = PROP_TYPES[p.type];

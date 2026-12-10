@@ -1463,6 +1463,7 @@ export class Renderer3D {
       const ex = this._lx(e), ey = this._ly(e);
       let vis = this._onScreen(ex, ey);
       if (vis && floor) { const a = this._areaAt(ex, ey); vis = !a || a === floor; }
+      if (vis && e.vehicle && this.chaseVis && !this.chaseVis.views.has(e.id)) vis = false; // D200 (the audit CH-03: a gunner hung in the air while his SUV's picture still loaded)
       v.group.visible = vis;
       if (!e.alive && pools < MAX_POOLS && vis) {
         const age = time - e.deathAt, s = Math.min(1, Math.max(0, (age - 0.8) / 2.5)) * 34;

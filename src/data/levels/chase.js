@@ -240,6 +240,8 @@ for (let s = 240, k = 0; s < S_JUMP - 60; s += 300, k++) {
 // crates and barrels before them; cafe tables, benches, planters between
 const AWN = ['ib_awning_red_extended', 'ib_awning_teal_extended', 'ib_awning_sand_extended', 'ib_awning_striped_extended', 'ib_awning_wide_red_extended'];
 const GOODS = ['ib_brass_counter', 'ib_carved_counter', 'ib_plain_counter', 'ib_spice_counter'];
+/** D200: how far off the road's middle the house face is at s on that side (along the road's normal) — or null. */
+const faceAt = (s, side) => { for (let o = HALF + WALK + 8; o < HALF + WALK + 260; o += 4) { const q = roadAt(s, side * o); if (inHouse(q.x, q.y)) return o; } return null; };
 for (const [s0, s1, sides] of [[S_AV + 60, S_CORNER - 60, [1, -1]], [S_UPPER + 80, S_SERP - 140, [1]]]) {
   for (let s = s0, k = 0; s < s1; s += 210, k++) {
     for (const side of sides) {
@@ -249,11 +251,14 @@ for (const [s0, s1, sides] of [[S_AV + 60, S_CORNER - 60, [1, -1]], [S_UPPER + 8
         continue;
       }
       // (D190, the visual audit: a stall only before a house — an awning stood alone on the hill's grass)
-      { const b = roadAt(s, side * (HALF + WALK + 70)); if (!inHouse(b.x, b.y, 30)) continue; }
-      if (!put(AWN[kk % AWN.length], s, side * (HALF + WALK - 18), 0, true, { elev: 62 })) continue; // (a canopy overhead: its counter stands under it)
-      put(GOODS[kk % GOODS.length], s, side * (HALF + WALK - 44), 22);
-      put(kk % 2 ? 'ib_crate_closed' : 'ib_barrel_closed', s + 46, side * (HALF + WALK - 40), 12, false);
-      if (kk % 3 === 0) put('ib_sack', s - 44, side * (HALF + WALK - 38), 10, false);
+      // D200 (the audit CH-06: the awnings hung mid-pavement, ~1 m off the facades): the awning's back on the house's face
+      // (found along the road's normal), its counter and goods under it
+      const fd = faceAt(s, side);
+      if (fd === null || fd > HALF + WALK + 100) continue;
+      if (!put(AWN[kk % AWN.length], s, side * (fd - 16), 0, true, { elev: 62 })) continue; // (a canopy overhead: its counter stands under it)
+      put(GOODS[kk % GOODS.length], s, side * (fd - 40), 22);
+      put(kk % 2 ? 'ib_crate_closed' : 'ib_barrel_closed', s + 46, side * (fd - 36), 12, false);
+      if (kk % 3 === 0) put('ib_sack', s - 44, side * (fd - 34), 10, false);
     }
   }
 }
@@ -321,7 +326,7 @@ const car = (s, d, v, k, more = null) => {
   traffic.push({ s: Math.round(s), d, v, kind, look: L[k % L.length], ...(more || {}) });
   return true;
 };
-const BLOCK_LOOK = 'istanbul_l07/sedan_black_off';
+const BLOCK_LOOK = 'marseille_l01/black_sedan'; // (D200, the audit CH-11: the Istanbul atlas' one read blue-grey and coarse)
 // D189: the roadblocks — the agency's black cars askew across the lanes (a gap left to thread), its men in the road
 const roadblocks = [S_UPPER + 1900, S_SHORE + 1750, S_FAR + 820];
 for (const s of roadblocks) {
@@ -400,8 +405,9 @@ export const CHASE = {
   // D189 (user: "a realistic tone and light"): the last hour of the day over the Bosphorus — a low warm sun from the
   // south-west, long soft shadows, the sky's blue in them; the lamps are coming on but do not light the road yet
   // D199 (user: the light by the time of the story — night darker, dusk / sunset a little darker and warm, rain darker; indoors the lamps keep theirs, the rest darker): dusk — the sun low and orange, the sky going blue
-  lighting: { hemi: 0.82, key: 1.05, exposure: 0.98, sky: 0xd2b6b0, ground: 0x4e4a52, sun: 0xffa45c, background: 0x34445f, sunDir: [-560, 300, 340] },
-  lampGain: 0.14,      // (the lamps' pools and halos by daylight: render3d/OfficeScene.js)
+  // D200 (the audit CH-04 / the story: Lyra picks Kane up at the residence by night — the chase is the blue hour after it,
+  // the reference L08 too): the sky deep blue, the last warm light low on the horizon, the lamps and the head lights lit
+  lighting: { hemi: 0.72, key: 0.5, exposure: 1.08, sky: 0x6c7fb0, ground: 0x3a3440, sun: 0xffb07a, background: 0x141c30, sunDir: [-560, 200, 340] },
   chase: {
     path: PATH,
     half: HALF, walk: WALK,
@@ -415,7 +421,7 @@ export const CHASE = {
     debris,
     span: { x0: BX0, x1: BX1, y: BY, towers: [BX0 + TOWER, BX1 - TOWER], side: HALF + 46, top: 340 }, // the bridge's cables (render3d/ChaseRoad.js)
     suv: 'europe_l05/suv_green_lights_on',
-    lampK: 0.16,               // (the cars' head lights on the road by daylight: render3d/ChaseVehicles.js)
+    lampK: 0.8,                // (the cars' head lights on the road — D200: lit, the blue hour; render3d/ChaseVehicles.js)
     traffic,
     // D189: twice the chasers (28 — they were 15)
     spawns: [

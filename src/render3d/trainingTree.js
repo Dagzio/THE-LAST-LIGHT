@@ -133,7 +133,8 @@ function treeRandom(p) {
 //     with a ragged rim (the branch tips out and down), the needles' greens, the snow on the tiers' tops (`snow`);
 //   - cypress — a slim column of foliage, its clumps bulging (Istanbul's gardens);
 //   - bare — a winter sapling: a slim trunk, its limbs and twigs (the plant's field);
-//   - crown — our tree (the training ground's crown model) at the kind's size and tint (the residence's garden).
+//   - crown — our tree (the training ground's crown model) at the kind's size and tint (the residence's garden);
+//   - D200: bush — a leafy clump (snow on its top, flowers dotted in); shrub — bare stems from its foot; grass — a tuft.
 // Sizes: the prop's catalogue (data/props.js w / h). Vertex colours only (no textures) — the stylised low-poly look of the
 // level atlases. Collision stays in data/props.js.
 const CONIFER_DEF = { tiers: 7, seg: 11, snow: 0.6, dark: 0x22382b, green: 0x36593f, tip: 0x4c7a55, snowCol: 0xe4ecf2, bark: 0x4a3426, lift: 0.16 };
@@ -234,7 +235,29 @@ function cypressGeometry(H, R, o, rnd) {
 /** A bare winter sapling: a slim trunk, its limbs and their twigs (tapered 5-sided tubes), H tall. */
 function bareGeometry(H, R, o, rnd) {
   const pos = [], col = [], bark = new THREE.Color(o.bark), light = new THREE.Color(o.tip);
-  const tube = (A, B, r0, r1, c) => {
+  const tube = tubeAdder(pos, col);
+  const tr = Math.max(1.1, H * 0.022);
+  tube([0, 0, 0], [0, H * 0.96, 0], tr, tr * 0.25, light);
+  const limbs = 7;
+  for (let k = 0; k < limbs; k++) {
+    const y = H * (0.32 + 0.55 * (k / limbs)) + rnd() * H * 0.05, a = (k / limbs) * Math.PI * 2 * 1.618 + rnd(), L = R * (1.15 - 0.55 * (k / limbs));
+    const B = [Math.cos(a) * L, y + L * (0.65 + 0.3 * rnd()), Math.sin(a) * L];
+    tube([0, y, 0], B, tr * 0.45, tr * 0.12, bark);
+    for (let s = 0; s < 2; s++) { // two twigs off it
+      const f = 0.45 + 0.3 * s, P = [B[0] * f, y + (B[1] - y) * f, B[2] * f], b2 = a + (s ? 0.7 : -0.7);
+      tube(P, [P[0] + Math.cos(b2) * L * 0.4, P[1] + L * 0.35, P[2] + Math.sin(b2) * L * 0.4], tr * 0.18, tr * 0.06, bark);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A tapered 5-sided tube from A to B (radii r0 → r1) into pos / col (D200: shared by the bare kinds). */
+function tubeAdder(pos, col) {
+  return (A, B, r0, r1, c) => {
     const d = new THREE.Vector3(B[0] - A[0], B[1] - A[1], B[2] - A[2]), L = d.length();
     if (L < 1e-3) return;
     d.normalize();
@@ -248,17 +271,78 @@ function bareGeometry(H, R, o, rnd) {
       for (let q = 0; q < 6; q++) col.push(cc.r, cc.g, cc.b);
     }
   };
-  const tr = Math.max(1.1, H * 0.022);
-  tube([0, 0, 0], [0, H * 0.96, 0], tr, tr * 0.25, light);
-  const limbs = 7;
-  for (let k = 0; k < limbs; k++) {
-    const y = H * (0.32 + 0.55 * (k / limbs)) + rnd() * H * 0.05, a = (k / limbs) * Math.PI * 2 * 1.618 + rnd(), L = R * (1.15 - 0.55 * (k / limbs));
-    const B = [Math.cos(a) * L, y + L * (0.65 + 0.3 * rnd()), Math.sin(a) * L];
-    tube([0, y, 0], B, tr * 0.45, tr * 0.12, bark);
-    for (let s = 0; s < 2; s++) { // two twigs off it
-      const f = 0.45 + 0.3 * s, P = [B[0] * f, y + (B[1] - y) * f, B[2] * f], b2 = a + (s ? 0.7 : -0.7);
-      tube(P, [P[0] + Math.cos(b2) * L * 0.4, P[1] + L * 0.35, P[2] + Math.sin(b2) * L * 0.4], tr * 0.18, tr * 0.06, bark);
+}
+
+/** A stable 0…1 hash of a point (the same for a vertex shared by two faces — no cracks where it is jittered). */
+const hash3 = (x, y, z) => { const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return s - Math.floor(s); };
+
+/**
+ * D200 (the audit: the shrubs, the bushes, the grass were flat cards too): a leafy bush — clumps of jittered low-poly
+ * balls round a middle one, darker inside / below, lighter on top; `snow` whitens the tops (the Alps, the mansion's
+ * garden), `flower` dots some faces in its colour (the residence's flowering shrubs). H tall, R wide.
+ */
+function bushGeometry(H, R, o, rnd) {
+  const pos = [], col = [], dark = new THREE.Color(o.dark), tip = new THREE.Color(o.tip), snowC = new THREE.Color(o.snowCol);
+  const flower = o.flower != null ? new THREE.Color(o.flower) : null, n = o.clumps || 6;
+  const unit = new THREE.IcosahedronGeometry(1, 1), up = unit.attributes.position;
+  const tmp = new THREE.Color();
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2 + rnd(), d = k === 0 ? 0 : R * (0.32 + 0.16 * (rnd() + 0.5));
+    const r = R * (k === 0 ? 0.62 : 0.46 + 0.1 * (rnd() + 0.5)), ry = Math.min(r, H * (k === 0 ? 0.47 : 0.36));
+    const cx = Math.cos(a) * d, cz = Math.sin(a) * d, cy = k === 0 ? H - ry : ry * 1.05 + H * 0.08 * (rnd() + 0.5);
+    const P = [];
+    for (let i = 0; i < up.count; i++) {
+      const x = up.getX(i), y = up.getY(i), z = up.getZ(i), j = 0.8 + 0.38 * hash3(x + k, y, z);
+      P.push([cx + x * r * j, Math.max(0, cy + y * ry * j), cz + z * r * j]);
     }
+    for (let f = 0; f < P.length; f += 3) {
+      const A = P[f], B = P[f + 1], C = P[f + 2];
+      const e1 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], e2 = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+      const ny = e1[2] * e2[0] - e1[0] * e2[2], len = Math.hypot(e1[1] * e2[2] - e1[2] * e2[1], ny, e1[0] * e2[1] - e1[1] * e2[0]) || 1;
+      const top = ny / len, yk = (A[1] + B[1] + C[1]) / (3 * H), h = hash3(A[0] + C[0], A[1] + k, B[2]);
+      tmp.copy(dark).lerp(tip, Math.max(0, Math.min(1, 0.2 + 0.6 * yk + 0.35 * top + 0.25 * (h - 0.5))));
+      if (o.snow && top > 0.35) tmp.lerp(snowC, Math.min(1, o.snow * (top - 0.2) * 1.6));
+      if (flower && h < (o.flowerRate ?? 0.22) && top > -0.2) tmp.copy(flower).multiplyScalar(0.85 + 0.3 * h);
+      pos.push(...A, ...B, ...C);
+      for (let q = 0; q < 3; q++) col.push(tmp.r, tmp.g, tmp.b);
+    }
+  }
+  unit.dispose();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** …a bare winter shrub: a dozen thin stems fanning up from its foot, a twig off each (the plant's field). */
+function shrubGeometry(H, R, o, rnd) {
+  const pos = [], col = [], bark = new THREE.Color(o.bark), light = new THREE.Color(o.tip);
+  const tube = tubeAdder(pos, col), n = o.stems || 12, tr = Math.max(0.5, H * 0.03);
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2 + rnd() * 0.8, L = R * (0.6 + 0.4 * (rnd() + 0.5)), top = H * (0.6 + 0.4 * (rnd() + 0.5));
+    const A = [Math.cos(a) * R * 0.08, 0, Math.sin(a) * R * 0.08], B = [Math.cos(a) * L, top, Math.sin(a) * L];
+    tube(A, B, tr, tr * 0.25, k % 3 ? bark : light);
+    const f = 0.5 + 0.2 * (rnd() + 0.5), P = [A[0] + (B[0] - A[0]) * f, top * f, A[2] + (B[2] - A[2]) * f], b2 = a + (k % 2 ? 0.8 : -0.8);
+    tube(P, [P[0] + Math.cos(b2) * L * 0.35, P[1] + top * 0.3, P[2] + Math.sin(b2) * L * 0.35], tr * 0.5, tr * 0.15, bark);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** …a tuft of dry grass: thin blades leaning out from its foot, both faces, dark at the root, straw at the tips. */
+function grassGeometry(H, R, o, rnd) {
+  const pos = [], col = [], root = new THREE.Color(o.bark), tipC = new THREE.Color(o.tip), n = o.blades || 11;
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2 + rnd(), r0 = R * 0.15 * (rnd() + 0.5), L = R * (0.6 + 0.5 * (rnd() + 0.5)), h = H * (0.65 + 0.45 * (rnd() + 0.5));
+    const c = Math.cos(a), s = Math.sin(a), w = Math.max(0.6, R * 0.12);
+    const A = [c * r0 - s * w, 0, s * r0 + c * w], B = [c * r0 + s * w, 0, s * r0 - c * w], T = [c * L, h, s * L];
+    const ct = tipC.clone().multiplyScalar(0.85 + 0.3 * (rnd() + 0.5));
+    pos.push(...A, ...B, ...T, ...B, ...A, ...T);
+    for (const q of [root, root, ct, root, root, ct]) col.push(q.r, q.g, q.b);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -290,7 +374,8 @@ function buildKindTrees(props, shadows) {
     const H = t.h, R = Math.max(t.w, t.d) / 2;
     let seed = 7; for (const ch of type) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
     const rnd = treeRandom({ x: seed % 997, y: seed % 571 });
-    const geo = o.kind === 'cypress' ? cypressGeometry(H, R, o, rnd) : o.kind === 'bare' ? bareGeometry(H, R, o, rnd) : coniferGeometry(H, R, o, rnd);
+    const build = { cypress: cypressGeometry, bare: bareGeometry, bush: bushGeometry, shrub: shrubGeometry, grass: grassGeometry }[o.kind] || coniferGeometry; // (D200: bush, shrub, grass)
+    const geo = build(H, R, o, rnd);
     const mesh = new THREE.InstancedMesh(geo, kindMaterial(), list.length);
     list.forEach((p, i) => {
       const r = treeRandom(p), s = (p.scale || 1) * (0.92 + 0.16 * (r() + 0.5));

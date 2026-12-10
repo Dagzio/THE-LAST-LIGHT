@@ -40,6 +40,19 @@ function gridZones(prefix, rect, nx, ny, blocks, floor, light, extra = {}, clear
 
 // the things that stand in the way in the open (the grids' openings round them): the beds, the fountain; in the yard the
 // garages, the cars, the crates, the generator, the dumpsters, the booth
+/**
+ * D200 (the audit B — ST-05: the four garden lamp posts stood 14 off the façade under its sconces): two lamps to the
+ * fountain plaza's north corners, the two at the wings gone (the sconces light there). (ST-10, the west camera on the
+ * window's top: kept — moving it would change the first task's way past the cameras.)
+ */
+function fixGarden(props) {
+  const out = [];
+  for (const p of props) {
+    if (p.type === 'rs_garden_lamp_lit' && p.y === 2862) { if (p.x === 900) out.push({ ...p, x: 915, y: 2960 }); else if (p.x === 1260) out.push({ ...p, x: 1245, y: 2960 }); continue; }
+    out.push(p);
+  }
+  return out;
+}
 const footOf = (types) => STATION_PROPS.filter((p) => types.includes(p.type)).map((p) => [p.x - 50, p.y - 50, p.x + 50, p.y + 50]);
 const GARDEN = gridZones('g', [48, 2838, 2147, 3331], 6, 2, [...STATION_BEDS, ...STATION_SOLIDS], 'rs_paving', 'dark', { area: 'garden' });
 const YARD_BLOCKS = [[1398, 1000, 1923, 1173], ...footOf(['rs_sedan_black_off', 'rs_van_white_off', 'rs_stacked_crates', 'rs_diesel_generator', 'rs_dumpster_closed', 'rs_guard_booth'])];
@@ -135,7 +148,7 @@ export const STATION = {
     { rect: [1529, 1010, 1913, 1163], h: 84, wall: 'rs_stone', roof: 'flat', top: 'rs_concrete', lip: false },
     { rect: [275, 760, 1966, 990], h: 150, wall: 'rs_back', roof: 'gable', ridge: 'x', rise: 60, tiles: 'bz_tiles' }, // (D191: its barred lit windows)
     // the city round the yard, the garden and the chief's floor (none on their open ground)
-    CITY([-600, 560, 2800, 750], 150), CITY([-600, 750, 265, 1770]), CITY([1976, 750, 2800, 1770]), CITY([-600, 1770, 2800, 2040], 112),
+    CITY([-600, 560, 2800, 750], 150), CITY([-600, 750, 265, 1566]), CITY([1976, 750, 2800, 1566]), CITY([-600, 1566, 0, 1770]), CITY([2200, 1566, 2800, 1770]), /* (D200, the audit ST-09: the houses stood over the back street's walkable ends) */ CITY([-600, 1770, 2800, 2040], 112),
     CITY([-600, 2040, 40, 3340]), CITY([2156, 2040, 2800, 3340]), CITY([-600, 3610, 2800, 4200], 104),
     CITY([-600, -600, 2800, 60], 150), CITY([-600, 60, 262, 560], 150), CITY([1980, 60, 2800, 560], 150),
   ],
@@ -195,7 +208,7 @@ export const STATION = {
   ],
 
   props: [
-    ...STATION_PROPS,
+    ...fixGarden(STATION_PROPS),
     ...STREET_LIGHTS, // D199
     flight(Z_G_STAIR, 'rs_flight_indoor'), flight(Z_U_SVC, 'rs_flight_indoor'), flight(Z_U_MAIN, 'rs_flight_indoor'),
     // the fire escape's two flights zigzagging up the building's back (the landing and the balcony: station.props.js)
@@ -214,9 +227,8 @@ export const STATION = {
     // gone: the street lights in the props bring theirs)
     // D191: warm lamps — along the building's front (either side of its door), inside the garden's wall, on the paths'
     // corners; the yard: over the garages' doors, along the building's back, the back street
-    ...[340, 520, 700, 880, 1280, 1460, 1640, 1820].map((x) => ({ x, y: 2868, kind: 'lamp', sx: 0.9, sz: 0.75 })),
-    ...[150, 640, 900, 1260, 1520, 1780, 2040].map((x) => ({ x, y: 3300, kind: 'lamp', sx: 0.9, sz: 0.7 })),
-    ...[2300, 2560].map((y) => ({ x: 160, y, kind: 'lamp', sx: 0.75, sz: 0.9 })), ...[2420, 2680].map((y) => ({ x: 2056, y, kind: 'lamp', sx: 0.75, sz: 0.9 })),
+    // (D200, the audit B ST-03: the garden's pools with no lamp — along the front, inside the garden's wall, by its west
+    // and east lawns — gone: its sconces, lanterns and lamp posts light it, the rest is night)
     ...[1580, 1676, 1772, 1868].map((x) => ({ x, y: 1196, kind: 'lamp', sx: 0.7, sz: 0.8 })),
     ...[330, 860, 1080, 1300].map((x) => ({ x, y: 1040, kind: 'lamp', sx: 0.9, sz: 0.8 })),
     ...[300, 800, 2000].map((x) => ({ x, y: 1672, kind: 'street', sx: 1, sz: 0.7 })),

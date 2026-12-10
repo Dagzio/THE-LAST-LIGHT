@@ -46,10 +46,10 @@ const FLOORS = {
   floorboards: ['marseille/worn_interior_floorboards.webp', 66], encaustic: ['marseille/patterned_encaustic_tile.webp', 48],
   terracotta: ['marseille/terracotta_checker_tile.webp', 48], bath_tile: ['marseille/small_ceramic_tile.webp', 36],
   roof: ['marseille/bitumen_flat_roof.webp', 110], planks: ['marseille/weathered_utility_planks.webp', 60],
-  setts: ['marseille/granite_setts.webp', 54], quay: ['marseille/industrial_concrete_slabs.webp', 120],
+  setts: ['marseille/granite_setts.webp', 54], quay: ['marseille/industrial_concrete_wet.webp', 150], // (D200, the audit TE-07: dark, wet, its puddles — tools/build-terminal-wet-quay.py)
   water: ['marseille/harbor_water.webp', 160], grating: ['marseille/steel_walkway_grating.webp', 40],
   // D169: Eastern Europe (NEW/eastern-europe/textures) — the plant's snow, the track bed (turned along x), its concrete
-  snow: ['europe/snow_deep.webp', 120], snow_path: ['europe/snow_trodden.webp', 120],
+  snow: ['europe/snow_deep_soft.webp', 120], /* (D200, the audit FA-04: its ripples read as water — softened, tools/build-snow-deep-soft.py) */ snow_path: ['europe/snow_trodden.webp', 120],
   snow_concrete: ['europe/concrete_thin_snow.webp', 120], ice: ['europe/concrete_ice_patch.webp', 90],
   track_bed: ['europe/rail_bed_snowy_h.webp', 90], factory: ['europe/concrete_factory_oiled.webp', 120],
   apron: ['europe/concrete_apron_slabs.webp', 120], snow_soil: ['europe/ground_soil_snowy.webp', 120],
@@ -189,6 +189,8 @@ const COLORS = {
   yellow: 0x9c7420, cable: 0x2a5aa8, // D83 cable trays
   outside: 0x0c0f14, // D148: the dark surroundings join the vc mesh (one draw call less)
   craneHouse: 0x6f8fa3, // D168: the crane's machinery house (blue-grey panels, as the user's art)
+  hullRed: 0x7a3a2c, navy: 0x1d2a3c, safety: 0xc4962c, // D200: the motorboat's antifouling and boot stripe; the access tower's safety yellow
+  machine: 0x4a6c5e, machineDark: 0x2c3e38, signalGreen: 0x3fbf5a, // D200: the plant's machine-green paint, its darker frames; a stack light's green
 };
 // D148: unlit plain colours (lamp shades, light strips, alarm lamps) — one vertex-coloured unlit mesh
 const UNLIT = { lampShade: 0xffd9a0, alarm: 0xff3a2a, lightstrip: 0xffdcaa };

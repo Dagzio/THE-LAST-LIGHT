@@ -86,6 +86,13 @@ const PROP_LIGHTS = {
   rs_desk_lamp_lit: [['desk', 0, 0, 1, 1]], rs_chief_terminal_on: [['screen', 4, 0, 1, 0.8]], rs_cctv_desk_on: [['screen', 14, 0, 2.4, 1.0]],
   rs_server_rack_on: [['rack', 16, 0, 1, 1]], rs_radio_rack_on: [['rack', 14, 0, 1.2, 1]], rs_wall_floodlight_lit: [['flood', 40, 0, 0.7, 0.6]],
   rs_pole_floodlight_lit: [['flood', 0, 0, 0.8, 0.8]], rs_booth_window_lit: [['lamp', 10, 0, 0.7, 0.6]], rs_garage_strip_lit: [['cool', 14, 0, 1.2, 0.7]],
+  // D200 (the audit VI-10: no Alps lamp cast any light — the pools were hand-placed, often on bare ground): the villa's
+  // sconces, the façade's uplights, the table lamps, the road's bollards, the garage's blue strips, the pool's lights
+  av_villa_wall_sconce_on: [['wall', 12, 0, 1.1, 0.9]], av_facade_uplight_on: [['led', 0, 0, 0.6, 0.6]],
+  av_compact_table_lamp_on: [['desk', 0, 0, 1, 1]], av_lounge_table_lamp_on: [['desk', 0, 0, 1, 1]],
+  av_road_bollard_on: [['lamp', 0, 0, 0.55, 0.5]], av_garage_blue_strip_on: [['cool', 10, 0, 1.2, 0.6]], av_pool_recessed_light_on: [['screen', 0, 0, 0.8, 0.8]],
+  // (the audit LB-06: the lab's light bars and its racks' LEDs)
+  al_lab_horizontal_light_on: [['cool', 10, 0, 1.6, 0.6]], al_lab_vertical_light_on: [['cool', 8, 0, 0.6, 1.2]], al_server_rack_on: [['rack', 16, 0, 1, 1]],
 };
 
 /**
@@ -100,10 +107,13 @@ export const LAMP_GLOWS = {
   mt_fence_lantern: [7, 0, 57, 26, 'lamp'], mt_caged_lantern: [6, 0, 61, 24, 'lamp'], mt_gooseneck: [8, 0, 59, 26, 'lamp'],
   mf_alley_lantern: [8, 0, 63, 28, 'lamp'], mf_entry_lantern: [8, 0, 58, 28, 'lamp'], mf_roof_lantern: [5, 0, 57, 20, 'lamp'],
   ib_wall_lantern_on: [7, 0, 62, 24, 'lamp'], ib_utility_lantern_on: [6, 0, 58, 22, 'lamp'], // D176
-  rs_garden_lamp_lit: [0, 0, 66, 26, 'lamp', true], rs_gate_lantern_lit: [0, 0, 92, 24, 'lamp'], rs_exterior_sconce_lit: [6, 0, 68, 22, 'lamp'], // D185
+  rs_garden_lamp_lit: [0, 0, 66, 26, 'lamp', true], rs_gate_lantern_lit: [0, 0, 10, 22, 'lamp'] /* (D200, the audit ST-04: on its pier — its elev is added) */, rs_exterior_sconce_lit: [6, 0, 68, 22, 'lamp'], // D185
   rs_pole_floodlight_lit: [0, 0, 148, 40, 'flood', true],
   // D199 (the audit FL-02): the flat's lamps glow on their fixtures (not only a pool on the floor)
   mf_sconce: [6, 0, 58, 16, 'wall'], mf_lamp: [0, 0, 27, 18, 'lamp'], mf_lamp_small: [0, 0, 26, 12, 'desk'],
+  ee_highbay: [0, 0, 100, 26, 'ceiling'], // D200 (the audit FA-06): the plant hall's high-bay lamps over its pools
+  // D200 (the audit MA-08: the mansion's lanterns lit the ground but their heads were black): their glows
+  em_wall_lantern_on: [7, 0, 58, 20, 'lamp'], em_pier_lantern_on: [0, 0, 8, 18, 'lamp'], em_garden_lamp_on: [0, 0, 46, 22, 'lamp', true],
 };
 
 /**

@@ -81,6 +81,52 @@ const STAIR = [900, 1380, 1110, 1600];
 const TREADS = Array.from({ length: 8 }, (_, k) => ({ rect: [STAIR[0], STAIR[3] - 27.5 * (k + 1), STAIR[2], STAIR[3] - 27.5 * k], h: 8 * (k + 1), wall: 'em_marble', roof: 'flat', top: 'em_marble', lip: false }));
 const HOUSE_ROOMS = ['dining', 'conservatory', 'hall_w', 'hall_c', 'hall_e', 'security', 'kitchen', 'billiard'];
 
+/**
+ * D200 (the audit B — MA-09…MA-14: the generator took the catalogue's centres off the tilted pictures): the north-wall row
+ * back against its walls (the sideboard, the pantry, the counters, the stove under its hood, the fridge, the CCTV desk and
+ * its chair, the bar, the console, the cupboard) — the things on them ride along; the CCTV rack into the security room;
+ * the study's fireplace under its stag (south wall, where its light already was); the stray door leaves (one in the hall
+ * — gone; one on the snow — to the kitchen's east door), the front door on its doorway; the conservatory's floating lamp
+ * on a table of its own, the doubled table once, palms along its glass; the stair's newel lanterns on newel posts; the
+ * greenhouse's three lanterns that lay on the snow — garden lamps.
+ */
+const MOVES = [
+  ['em_dining_sideboard', 608, 1185, { y: 1134 }], ['em_kitchen_pantry', 1641.6, 1205.8, { y: 1134 }],
+  ['em_kitchen_side_counter', 1710.4, 1204.2, { y: 1137 }], ['em_kitchen_side_counter', 1860.8, 1205.8, { y: 1137 }],
+  ['em_kitchen_stove', 1790.4, 1209, { x: 1781, y: 1137 }], ['em_kitchen_fridge', 1894.4, 1201, { y: 1138 }],
+  ['em_cctv_desk_on', 1436.8, 1239.4, { y: 1139 }], ['em_cctv_operator_chair', 1440, 1255.3, { y: 1162 }],
+  ['em_bar_counter', 1684.8, 1479.4, { y: 1431 }], ['em_hall_console', 1772.8, 1474.6, { y: 1425 }], ['em_display_cupboard', 1873.6, 1549.8, { x: 1903 }],
+  ['em_cctv_rack', 1316, 1258.6, { x: 1355, y: 1180 }],
+  ['em_fireplace_lit', 259.4, 715.5, { x: 259, y: 1094, rot: 2 }], ['em_candelabrum_lit', 283.4, 715.5, { y: 1094 }], ['em_candelabrum_lit', 235.4, 715.5, { y: 1094 }],
+  ['em_timber_door_open', 849.6, 1250.6, null], ['em_timber_door_open', 1952, 1429.8, { x: 1920, y: 1202, rot: 1 }], ['em_entrance_door_open', 1054.4, 1741.8, { x: 1075 }],
+  ['em_shaded_lamp_on', 425.6, 1621.8, { x: 433, y: 1634 }],
+  ['em_pier_lantern_on', 916.8, 1549.4, { elev: 40.5 }], ['em_pier_lantern_on', 1123.2, 1549.4, { elev: 40.5 }],
+  ...[[1796.8, 1988.2], [1713.6, 2113], [1897.6, 2135.4]].map(([x, y]) => ['em_pier_lantern_on', x, y, { type: 'em_garden_lamp_on' }]),
+];
+function fixMansion(props) {
+  const out = [], seen = new Set(), riders = [];
+  for (const p of props) {
+    const key = `${p.type}@${p.x},${p.y},${p.elev || 0}`;
+    if (seen.has(key)) continue; // (the conservatory's table, listed twice)
+    seen.add(key);
+    const m = MOVES.find(([t, x, y]) => t === p.type && Math.abs(p.x - x) < 1 && Math.abs(p.y - y) < 1);
+    if (!m) { out.push(p); continue; }
+    if (m[3] === null) continue;
+    const q = { ...p, ...m[3] };
+    out.push(q);
+    if (!p.elev) riders.push([p.x, p.y, q.x - p.x, q.y - p.y]);
+  }
+  // the things standing on a moved piece of furniture go with it
+  const moved = new Set(out.filter((p) => MOVES.some(([t, x, y]) => t === p.type && Math.abs(p.x - x) < 1 && Math.abs(p.y - y) < 1)));
+  return [
+    ...out.map((p) => { if (!p.elev || moved.has(p)) return p; const r = riders.find(([x, y]) => Math.hypot(p.x - x, p.y - y) < 45); return r ? { ...p, x: p.x + r[2], y: p.y + r[3] } : p; }),
+    { type: 'em_fence_pier', x: 916.8, y: 1549.4 }, { type: 'em_fence_pier', x: 1123.2, y: 1549.4 },
+    { type: 'em_conservatory_table', x: 523, y: 1486, rot: 2 },
+    { type: 'em_large_conservatory_palm', x: 220, y: 1470 }, { type: 'em_large_conservatory_palm', x: 720, y: 1690 },
+    ...[[175, 1450], [175, 1600], [260, 1705]].map(([x, y]) => ({ type: 'em_potted_palm', x, y })),
+  ];
+}
+
 export const MANSION = {
   id: 'mansion',
   nameKey: 'level.mansion.name',
@@ -184,7 +230,7 @@ export const MANSION = {
   ],
 
   props: [
-    ...gateAndPiers(MANSION_PROPS), // (D173: the gate's leaves, the piers' lanterns)
+    ...gateAndPiers(fixMansion(MANSION_PROPS)), // (D173: the gate's leaves, the piers' lanterns; D200: the layout's fixes)
   ],
 
   decals: [{ t: 'scuff', x: 1075, y: 1760, w: 120 }, { t: 'dirt', x: 496, y: 230, w: 160 }, { t: 'scuff', x: 670, y: 300, w: 140 }],

@@ -59,6 +59,62 @@ const PASSERS = [
   ['passerB', 2650, 470, PI / 2], ['passerD', 2680, 480, PI], ['passerC', 2620, 520, 0], ['passerE', 2700, 520, -PI / 2],
   // a walker in the middle lane
   ['passerB', 700, 950, 0, [[700, 950, 2, 0], [1866, 990, 3, PI]]],
+  // D200 (the audit B: crowds as cover at his look-backs): the west lane, the square, the east lane (off his line)
+  ['passerA', 280, 640, PI], ['passerE', 268, 598, PI + 0.5],
+  ['passerB', 1450, 540, -PI / 2], ['passerC', 1478, 556, PI],
+  ['passerD', 2735, 800, PI], ['passerA', 2722, 832, -PI / 2 + 0.4],
+];
+/**
+ * D200 (user: "work on the Grand Bazaar — the amount and placing of its things, there is too little cover"; the audit B,
+ * BZ-01…08: the lanes, the square and the east lane were bare paving — only props over the eye height (46) hide the hero
+ * from Sokol, and about ten stood near his way): stall islands along his route as in L06-1 — a high back piece (a rack,
+ * a shelf, a hutch: blocks his sight) with a counter or stand before it and its goods (decor on top), every 120–160
+ * units, at least 60 off his line and the passers' spots; rugs on the carpet shop's racks, sacks, crates, a cart.
+ */
+const r0 = 0, r1 = 1, r2 = 2, r3 = 3;
+const on = (type, pts, elev) => pts.map(([x, y]) => (elev ? { type, x, y, elev } : { type, x, y }));
+const BAZAAR_DRESS = [
+  // the west lane (he walks x 180, looks back south from (300, 300) down the arch)
+  { type: 'ib_upright_rack', x: 22, y: 560, rot: r3 }, { type: 'ib_plain_counter', x: 50, y: 560, rot: r3 }, ...on('ib_jar', [[47, 552], [50, 560], [53, 568]], 27),
+  { type: 'ib_textile_shelf', x: 342, y: 610, rot: r1 }, { type: 'ib_textile_stand', x: 318, y: 610, rot: r1 }, ...on('ib_carpet_stack', [[318, 603], [318, 617]], 22.5),
+  { type: 'ib_folding_rack', x: 24, y: 760, rot: r3 }, { type: 'ib_barrel_closed', x: 56, y: 745 }, { type: 'ib_barrel_open', x: 58, y: 776 }, { type: 'ib_sack', x: 78, y: 760 },
+  { type: 'ib_ceramic_hutch', x: 342, y: 860, rot: r1 }, { type: 'ib_carved_counter', x: 318, y: 860, rot: r1 }, ...on('ib_dish', [[318, 850], [318, 860], [318, 870]], 28.5),
+  ...on('ib_crate_closed', [[250, 960], [271, 962]]), { type: 'ib_crate_closed', x: 260, y: 961, elev: 16.5 }, { type: 'ib_barrel_closed', x: 290, y: 975 },
+  // the north-west court by the arch (his long look south)
+  { type: 'ib_folding_rack', x: 400, y: 420, rot: r2 }, { type: 'ib_textile_stand', x: 365, y: 440, rot: r2 }, { type: 'ib_carpet_stack', x: 365, y: 440, elev: 22.5 },
+  { type: 'ib_barrel_closed', x: 60, y: 440 }, { type: 'ib_barrel_closed', x: 84, y: 452 },
+  // the carpet shop on hall A's north face
+  { type: 'ib_rack_rug_red', x: 700, y: 451, rot: r2 }, { type: 'ib_rack_rug_blue', x: 735, y: 451, rot: r2 }, { type: 'ib_textile_stand', x: 718, y: 425, rot: r2 },
+  ...on('ib_carpet_stack', [[710, 425], [726, 425]], 22.5), { type: 'ib_floor_rug_large', x: 800, y: 400 },
+  { type: 'ib_rack_rug_red', x: 900, y: 451, rot: r2 }, { type: 'ib_upright_rack', x: 1000, y: 448, rot: r2 }, { type: 'ib_textile_stand', x: 1000, y: 420, rot: r2 },
+  { type: 'ib_roll', x: 1000, y: 420, elev: 22.5 }, { type: 'ib_carpet_stack', x: 1060, y: 440 },
+  // the north arcade's shop fronts
+  ...on('ib_sack_open', [[1700, 140], [1722, 150], [1744, 140]]), ...on('ib_spice_bin', [[1240, 150], [1258, 150], [1276, 150]]), { type: 'ib_barrel_closed', x: 1990, y: 150 },
+  // the square (his look west from (1720, 600)): the brass stall, a rug stall, the spice stall, crates and barrels
+  { type: 'ib_brass_shelf', x: 1420, y: 440, rot: r0 }, { type: 'ib_carved_counter', x: 1420, y: 462, rot: r0 }, ...on('ib_ewer', [[1408, 462], [1420, 462], [1432, 462]], 28.5),
+  ...on('ib_pole_bundle', [[1392, 472], [1448, 472]]),
+  { type: 'ib_upright_rack', x: 1500, y: 470, rot: r0 }, { type: 'ib_textile_stand', x: 1500, y: 495, rot: r0 }, ...on('ib_carpet_stack', [[1492, 495], [1508, 495]], 22.5),
+  { type: 'ib_folding_rack', x: 1350, y: 675, rot: r0 }, { type: 'ib_spice_counter', x: 1350, y: 700, rot: r0 }, ...on('ib_sack_open', [[1320, 725], [1350, 730], [1380, 725]]),
+  { type: 'ib_herbs', x: 1338, y: 700, elev: 28.5 }, { type: 'ib_peppers', x: 1362, y: 700, elev: 28.5 },
+  ...on('ib_crate_closed', [[1240, 790], [1262, 792]]), { type: 'ib_crate_closed', x: 1251, y: 790, elev: 16.5 }, { type: 'ib_barrel_closed', x: 1280, y: 805 }, { type: 'ib_barrel_open', x: 1225, y: 812 },
+  // the walker's lane (a cart, barrels, sacks — off his way)
+  { type: 'ib_handcart', x: 900, y: 880, rot: r1, yaw: 0.3 }, ...on('ib_barrel_closed', [[520, 880], [540, 896]]), ...on('ib_sack_open', [[980, 880], [1000, 886]]),
+  // the café court (his five-second look west)
+  { type: 'ib_textile_shelf', x: 2120, y: 880, rot: r2 }, { type: 'ib_textile_stand', x: 2120, y: 905, rot: r2 }, ...on('ib_carpet_stack', [[2112, 905], [2128, 905]], 22.5),
+  { type: 'ib_upright_rack', x: 2030, y: 880, rot: r1 },
+  { type: 'ib_cafe_table', x: 2120, y: 1300 }, { type: 'ib_cafe_chair', x: 2098, y: 1300, rot: r3 }, { type: 'ib_cafe_chair', x: 2142, y: 1300, rot: r1 },
+  { type: 'ib_cafe_chair', x: 2120, y: 1278, rot: r0 }, { type: 'ib_cafe_chair', x: 2120, y: 1322, rot: r2 }, { type: 'ib_table_lamp_on', x: 2120, y: 1300, elev: 22.5 },
+  // the east lane (his last look south from (2690, 250); he walks x 2650 — its middle kept clear)
+  { type: 'ib_upright_rack', x: 2523, y: 600, rot: r1 }, { type: 'ib_carved_counter', x: 2548, y: 600, rot: r1 }, ...on('ib_dish', [[2548, 590], [2548, 600], [2548, 610]], 28.5),
+  { type: 'ib_folding_rack', x: 2777, y: 690, rot: r3 }, { type: 'ib_barrel_closed', x: 2750, y: 668 }, { type: 'ib_barrel_open', x: 2742, y: 700 },
+  { type: 'ib_brass_shelf', x: 2522, y: 780, rot: r1 }, { type: 'ib_brass_counter', x: 2546, y: 780, rot: r1 }, ...on('ib_ewer', [[2546, 770], [2546, 780], [2546, 790]], 25.5),
+  { type: 'ib_ceramic_hutch', x: 2523, y: 940, rot: r1 }, { type: 'ib_plain_counter', x: 2547, y: 940, rot: r1 }, ...on('ib_lidded_pot', [[2547, 930], [2547, 940], [2547, 950]], 27),
+  { type: 'ib_textile_shelf', x: 2783, y: 960, rot: r3 }, { type: 'ib_textile_stand', x: 2760, y: 962, rot: r3 }, ...on('ib_carpet_stack', [[2760, 955], [2760, 969]], 22.5),
+  // the court inside the gate
+  { type: 'ib_upright_rack', x: 22, y: 1200, rot: r3 }, { type: 'ib_textile_stand', x: 330, y: 1180, rot: r0 }, { type: 'ib_carpet_stack', x: 330, y: 1180, elev: 22.5 },
+  { type: 'ib_spice_counter', x: 480, y: 1360, rot: r3 }, ...on('ib_sack_open', [[505, 1345], [505, 1375]]),
+  // before the south shops
+  ...on('ib_sack', [[1200, 1450], [1220, 1451], [1240, 1452]]), ...on('ib_crate_closed', [[1350, 1310], [1370, 1312]]), ...on('ib_basket', [[1420, 1320], [1436, 1322]]),
 ];
 const HIDE = [[120, 140], [760, 120], [1310, 640], [2300, 900], [700, 1300], [2740, 620]]; // (behind stalls and pillars)
 const nearestHide = (x, y) => HIDE.reduce((b, h) => (Math.hypot(h[0] - x, h[1] - y) < Math.hypot(b[0] - x, b[1] - y) ? h : b));
@@ -96,7 +152,7 @@ export const BAZAAR = {
   outside: 'cobble', // D199: the camera on the hero sees past the map's edges — the ground goes on (no black void)
   // the bazaar at sunset (warm, long light); the cistern under it — near dark (its few lamps)
   lighting: { hemi: 0.7, key: 1.1, exposure: 0.98, sky: 0xffd0a0, ground: 0x46301f, sun: 0xffaa60, background: 0x120b07, sunDir: [-620, 380, 260] }, // (D176 audit: a low sunset sun) // D199 (user: the light by the time of the story — night darker, dusk / sunset a little darker and warm, rain darker; indoors the lamps keep theirs, the rest darker): sunset
-  areaLighting: { cistern: { hemi: 0.8, key: 0.05, exposure: 1.15, sky: 0x8a9cb4, ground: 0x2a2620, sun: 0x9aaac4, background: 0x010203 } }, // (D176 audit: no sun under the ground)
+  areaLighting: { cistern: { hemi: 0.55, key: 0, exposure: 1.05, sky: 0x8a9cb4, ground: 0x2a2620, sun: 0x9aaac4, background: 0x010203 } }, // (D176 audit: no sun under the ground; D200, the audit BZ-12: darker — the water near black between its lamps)
   water: { rects: [[0, 2410, 2258, 3950], [2258, 2410, 2700, 2905], [2258, 3383, 2700, 3950]], dry: [...DECKS, ...GRATES, ...LANDINGS] },
   stairs: STAIRS,
   blocks: [
@@ -166,7 +222,8 @@ export const BAZAAR = {
   ],
 
   props: [
-    ...BAZAAR_PROPS,
+    ...BAZAAR_PROPS.map((p) => ((p.type === 'ib_stave_pail' || p.type === 'ib_bucket') && p.x > 310 && p.x < 325 && p.y > 765 && p.y < 790 ? { ...p, y: p.y + 30 } : p)), // (D200: off the new stall)
+    ...BAZAAR_DRESS,
     // the gate: finials on its pylons, a lantern on each, planters by them; the stair's newels' finials
     { type: 'ib_stone_finial', x: 216, y: 1536, elev: 140 }, { type: 'ib_stone_finial', x: 334, y: 1536, elev: 140 },
     { type: 'ib_wall_lantern_on', x: 216, y: 1560.6 }, { type: 'ib_wall_lantern_on', x: 334, y: 1560.6 },

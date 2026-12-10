@@ -37,19 +37,93 @@ function gridZones(prefix, rect, nx, ny, blocks, floor, light, extra = {}, clear
 }
 
 // ------------------------------------------------------------------ the mountain (area 'mount') ----------------------
-const footOf = (types, pad = 40) => VILLA_PROPS.filter((p) => types.includes(p.type)).map((p) => [p.x - pad, p.y - pad, p.x + pad, p.y + pad]);
+/**
+ * D200 (the audit C — VI-02 / VI-03 / VI-05 / VI-06 / VI-08 / VI-09 / VI-14 / VI-15 / VI-16 / VI-17 / VI-19 / VI-22): the
+ * generated layout's fixes (tools/build-alps-layout.py maps the perspective pictures to the floor — tall things landed
+ * where their tops were drawn): the rocks off the road (and solid, below), the cars in north–south bays, the security
+ * frames in the locker strip's doorways, the façade's windows on its front, the CCTV camera on its mast, the booth's
+ * things inside it, the glazed entry in its doorway (closed — the villa is not walked into from the snow), the strays.
+ */
+const ROCK_FIX = { '405,1880,736,2128': [405, 1880, 736, 2053], '256,2360,486,2520': [256, 2360, 466, 2445], '0,1400,378,1664': [0, 1400, 378, 1634], '634,2552,810,2744': [664, 2552, 810, 2744] };
+const ROCKS = VILLA_ROCKS.map((r) => ROCK_FIX[r.join(',')] || r);
+/** [type ('*': any), x, y, patch | null (gone)] — matched within 1.5 units. */
+const PROP_FIX = [
+  ['av_silver_parking_fastback_lights_off', 1398.6, 1681.6, { rot: 3 }], ['av_black_parking_suv_lights_off', 1547.1, 1672, { rot: 3 }],
+  ['av_blue_sports_coupe_lights_off', 1705.1, 1688, { rot: 3 }], ['av_burgundy_sports_coupe_lights_off', 1854.9, 1688, { rot: 3 }],
+  ['av_white_parking_suv_lights_off', 2027.7, 1670.4, { rot: 3 }], ['av_silver_garage_sedan_lights_off', 1042.2, 2612.8, { rot: 3 }],
+  ['av_black_garage_crossover_lights_off', 1728, 2606.4, { rot: 1 }],
+  ['av_garage_portal', 1162.4, 2251.2, { x: 1148, y: 2156, rot: 1 }], ['av_garage_portal', 1520.1, 2251.2, { x: 1526, y: 2156, rot: 1 }],
+  // (VI-06: the two lockers mid-room and the bench under the south wall's cap gone — the rows on the walls hold them; the boots under the uniforms)
+  ['av_steel_locker_closed', 1235.2, 2188.8, null], ['av_steel_locker_open', 1283.9, 2190.4, null], ['av_changing_bench', 1350, 2240, null],
+  ...[1420.2, 1436.4, 1454].map((x) => ['av_black_boot_pair', x, 2228.8, { y: 2202 }]),
+  ...[1413.5, 1474.2, 1547.1, 1624.1, 1703.7, 1784.7, 1850.9, 1931.9, 2000.7].map((x) => ['av_facade_window_intact', x, 1485.4, { y: 1506.6, rot: 0 }]),
+  ['av_facade_uplight_on', 1182.6, 1454.4, { y: 1512 }], ['av_facade_uplight_on', 2052, 1473.6, { y: 1512 }],
+  ['av_snowy_flower_planter', 1005.8, 1499.2, { y: 1530 }], ['av_square_evergreen_planter', 1352.7, 1494.4, { y: 1530 }], ['av_square_evergreen_planter', 2102, 1500.8, { y: 1530 }],
+  ['av_cctv_mast', 781.7, 1836.8, { x: 784, y: 1632 }], ['av_cctv_camera', 777.6, 1625.6, { x: 776, y: 1624, elev: 86 }], ['av_tall_snowy_fir', 800.6, 1614.4, { x: 850, y: 1590 }],
+  ['av_compact_table_lamp_on', 1090.8, 1739.2, { y: 1774 }], ['av_desktop_monitor_on', 1128.6, 1731.2, { y: 1766 }], ['av_desktop_monitor_on', 1158.3, 1729.6, { y: 1765 }],
+  ['av_compact_potted_plant', 1188, 1742.4, null],
+  ['av_main_glazed_entry_closed', 877.6, 1270.2, { x: 888, y: 1147, w: 160 }],
+  ['av_small_snowy_fir', 348.3, 2729.6, { x: 230, y: 2760 }],
+  ['av_straight_road_guardrail', 525.2, 2323.4, null], ['av_straight_road_guardrail', 476.9, 2299.1, null],
+  ...[302.8, 406.4, 519.8, 619.2, 734].map((y) => ['av_villa_wall_sconce_on', 170.4, y, { x: 191.6, rot: 3 }]),
+  ['av_villa_wall_sconce_on', 1774.4, 605.2, { y: 640 }],
+  ['av_suite_toilet', 1661.9, 756.4, null], ['av_suite_console', 1513.6, 858.6, { x: 1504 }],
+  ...[[743.1, 885.2], [756.9, 882.4], [778.8, 882.4], [896, 882.4], [906.4, 885.2]].map(([x, y]) => ['*', x, y, { elev: 33.6 }]), // (the back-bar's bottles: on its shelf, not the floor)
+  ['av_branch_vase', 651.1, 907.6, { x: 700, y: 962, elev: 33.6 }], ['av_branch_vase', 1014.5, 907.6, { x: 972, y: 962, elev: 33.6 }],
+  // (VI-07: the workbench's things lay on the floor north of it — on its top now; the cans by its end)
+  ['av_bench_vise', 1823.9, 2385.6, { x: 1815, y: 2418, elev: 30 }], ['av_hand_tools', 1772.6, 2382.4, { y: 2420, elev: 30 }], ['av_hand_tools', 1838.7, 2384, { x: 1795, y: 2422, elev: 30 }],
+  ['av_workshop_canister', 1756.4, 2366.4, { x: 1738, y: 2424 }], ['av_workshop_canister', 1768.5, 2369.6, { x: 1742, y: 2433 }], ['av_workshop_canister', 1796.9, 2377.6, { x: 1735, y: 2441 }],
+];
+function fixProps(props) {
+  const out = [];
+  for (const p of props) {
+    const f = PROP_FIX.find(([t, x, y]) => (t === '*' || t === p.type) && Math.abs(p.x - x) < 1.5 && Math.abs(p.y - y) < 1.5);
+    if (!f) { out.push(p.type === 'av_garage_trench_grille' && p.y === 2744 ? { ...p, y: 2722 } : p); continue; } // (VI-07: the grilles out from under the south wall's cap)
+    if (f[3] === null) continue;
+    out.push({ ...p, ...f[3] });
+  }
+  return out;
+}
+/**
+ * D200 (the audit VI-12 / VI-13): the auction hall's 90 chairs stood in two parallelograms (each row shifted west — the
+ * picture's perspective): on a regular grid now, two blocks of five, nine rows 32.5 apart; the gallery's twelve glass
+ * balustrade panels stood in two slanted lines in the open hall (its east wall is glass already) — gone.
+ */
+function regularHall(props) {
+  const chairs = props.filter((p) => p.type === 'av_presentation_chair' && p.x > 185 && p.x < 520 && p.y > 500 && p.y < 800);
+  const rows = [...new Set(chairs.map((p) => p.y))].sort((a, b) => a - b);
+  const place = new Map();
+  rows.forEach((y, j) => chairs.filter((p) => p.y === y).sort((a, b) => a.x - b.x).forEach((p, i) => place.set(p, { x: (i < 5 ? 232 : 405 - 5 * 23) + i * 23, y: 515 + j * 32.5 })));
+  return props.filter((p) => !(p.type === 'av_glass_balustrade_intact' && p.x < 700 && p.y < 900)).map((p) => (place.has(p) ? { ...p, ...place.get(p) } : p));
+}
+const PROPS = regularHall(fixProps(VILLA_PROPS));
+const footOf = (types, pad = 40) => PROPS.filter((p) => types.includes(p.type)).map((p) => [p.x - pad, p.y - pad, p.x + pad, p.y + pad]);
 const CARS = ['av_silver_parking_fastback_lights_off', 'av_black_parking_suv_lights_off', 'av_blue_sports_coupe_lights_off', 'av_burgundy_sports_coupe_lights_off',
   'av_white_parking_suv_lights_off', 'av_silver_garage_sedan_lights_off', 'av_black_garage_crossover_lights_off'];
 const MT = { area: 'mount' };
 // the slopes and the road (one grid: the snow, the road drawn over it — level.road), the plaza and the parking, the ramp
 // down the east side, the snow below the garage
-const SLOPES = gridZones('ms', [0, 1400, 878, 2906], 4, 6, VILLA_ROCKS, 'av_snow', 'dark', MT);
+const SLOPES = gridZones('ms', [0, 1400, 878, 2906], 4, 6, ROCKS, 'av_snow', 'dark', MT);
 const PLAZA = gridZones('mp', [878, 1496, 2257, 2000], 5, 2, [...footOf(CARS, 50), [VILLA_BOOTH[0] - 60, VILLA_BOOTH[1] - 60, VILLA_BOOTH[0] + 60, VILLA_BOOTH[1] + 60]], 'av_flags', 'dark', MT);
 const RAMP = gridZones('mr', [2025, 2000, 2257, 2906], 1, 3, [], 'av_asphalt', 'dark', MT);
 const BELOW = gridZones('mb', [878, 2744, 2025, 2906], 3, 1, [], 'av_snow', 'dark', MT);
 const GARAGE = gridZones('mg', VILLA_GARAGE, 3, 2, [...footOf(CARS, 60), ...footOf(['av_garage_workbench_on', 'av_olive_equipment_crate_closed'], 40)], 'av_garage', 'cool', MT);
 const OUTDOOR = [SLOPES, PLAZA, RAMP, BELOW];
 const LOCKER_ROOMS = ['m_lw', 'm_lk', 'm_le', 'm_lift'];
+/**
+ * D200 (user: "the cars and the locker area — very empty"; the audit VI-07: 1147 × 472 units holding two cars and a
+ * bench): the garage as the reference — two concrete pillars with hazard stripes, the cars' bays painted round them, the
+ * wall lights along both long walls (off the doorways), the stores in the south-west corner (crates, a pallet of cases).
+ */
+const GARAGE_PILLARS = [[1160, 2450, 1190, 2480], [1640, 2450, 1670, 2480]];
+const GARAGE_DRESS = [
+  ...GARAGE_PILLARS.flatMap(([x0, y0, x1, y1]) => [{ type: 'av_pillar_hazard_stripe', x: (x0 + x1) / 2, y: y1 + 0.8, rot: 0 }, { type: 'av_pillar_hazard_stripe', x: (x0 + x1) / 2, y: y0 - 0.8, rot: 2 }]),
+  ...[960, 1180, 1380, 1560, 1880].map((x) => ({ type: 'av_garage_wall_light_on', x, y: 2284, rot: 0 })),
+  ...[1000, 1300, 1600, 1900].map((x) => ({ type: 'av_garage_wall_light_on', x, y: 2732, rot: 2 })),
+  { type: 'av_olive_equipment_crate_closed', x: 918, y: 2700 }, { type: 'av_olive_equipment_crate_closed', x: 952, y: 2706, yaw: 0.12 },
+  { type: 'av_olive_equipment_crate_closed', x: 920, y: 2668, yaw: -0.08 }, { type: 'av_low_pallet', x: 996, y: 2704 },
+  { type: 'av_grey_transport_case_closed', x: 990, y: 2700, elev: 5 }, { type: 'av_grey_transport_case_open', x: 1004, y: 2712, elev: 5 },
+];
 /**
  * D199 (user: "the locker room is very empty, and there are no lockers at all"): the guards' locker rooms as the
  * reference has them — rows of steel lockers along the walls (now and then one open), changing benches before them, the
@@ -88,7 +162,7 @@ const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, lift:
 
 // the masses: the rocks (snow on their tops), the villa's building over the parking, the terrace in front of the villa's
 // floor (its planters: props), the pool's water, the bar's plinth; the dark valley round the mountain
-const ROCK = (rect, h = 70) => ({ rect, h, wall: 'av_rock', roof: 'flat', top: 'av_snow', lip: false });
+const ROCK = (rect, h = 70, solid = false) => ({ rect, h, wall: 'av_rock', roof: 'flat', top: 'av_snow', lip: false, solid }); // (D200: the slopes' rocks solid — core/LevelWorld.js)
 const SLAB = (rect, h, top, wall = 'av_concrete') => ({ rect, h, wall, roof: 'flat', top, lip: false });
 
 // the cameras (systems/Searchlights.js kind 'camera'): [x, y, mount height, facing, sweep ± (rad), period s]
@@ -106,7 +180,7 @@ const GUESTS = [
   // the pool deck
   ['guestC', 1311, 328, 0.2],
   // the auction hall's rows (waiting)
-  ['guestB', 340, 560, -PI / 2], ['guestA', 374, 619, -PI / 2],
+  ['guestB', 364, 560, -PI / 2], ['guestA', 364, 619, -PI / 2], // (D200: in the aisle between the rows — set on a grid)
 ];
 
 export const VILLA = {
@@ -149,7 +223,8 @@ export const VILLA = {
   stairs: STAIRS,
   restricted: VILLA_RESTRICTED,
   blocks: [
-    ...VILLA_ROCKS.map((r) => ROCK(r)),
+    ...ROCKS.map((r) => ROCK(r, 70, true)),
+    ...GARAGE_PILLARS.map((rect) => ({ rect, h: 96, wall: 'av_concrete', roof: 'flat', top: 'av_garage', lip: false, solid: true })), // (D200: the garage's pillars)
     // the villa over the parking (its front: the windows — props), the dark valley beyond the map's edges
     { rect: [810, 1400, 2257, 1496], h: 150, wall: 'av_facade', roof: 'flat', top: 'av_snow', lip: false },
     SLAB([106, 1147, 1923, 1400], 0.5, 'av_snow'),
@@ -166,7 +241,13 @@ export const VILLA = {
     ...LOCKER_ROOMS.map((id) => ({ id, rect: VILLA_ROOMS[id], floor: 'av_garage', light: id === 'm_lift' ? 'dim' : 'cool', wallLights: false, ...MT })),
     ...VILLA_ROOM_IDS.map((id) => ({ id, rect: VILLA_ROOMS[id], floor: VILLA_FLOORS[id], light: VILLA_LIGHT[id] || 'warm', wallLights: false, area: 'villa' })),
   ],
-  walls: VILLA_WALLS.map(W),
+  walls: [
+    ...VILLA_WALLS.map(W),
+    // D200 (the audit VI-01: the villa's rooms were reached on foot from the road — north over y 1400, through the
+    // building's mass and its open main door): the mountain's top edge, the building's west end, the façade on to the
+    // map's edge, the main door's doorway shut (its closed glazed door stands in it)
+    W([0, 1400, 2260, 1400, 'edge', []]), W([810, 1400, 810, 1496, 'edge', []]), W([2214, 1496, 2260, 1496, 'edge', []]), W([808, 1147, 968, 1147, 'edge', []]),
+  ],
   doors: [],
   openings: [
     ...OUTDOOR.flatMap((g) => g.openings), ...GARAGE.openings, ...VILLA_OPENINGS,
@@ -180,16 +261,20 @@ export const VILLA = {
     { x: 1049, y: 2272, zones: ['m_lw', GARAGE.at(1049, 2290)] }, { x: 1650, y: 2272, zones: ['m_le', GARAGE.at(1650, 2290)] },
   ],
 
-  props: [...VILLA_PROPS, ...LOCKER_DRESS],
+  props: [...PROPS, ...LOCKER_DRESS, ...GARAGE_DRESS,
+    // D200 (the audit VI-10: the plaza's and the ramp's pools lay on bare paving): street lights over them
+    ...[1200, 1500, 1800, 2100].map((x) => ({ type: 'street_light', x, y: 1586, rot: 0 })), { type: 'street_light', x: 960, y: 1655, rot: 0 },
+    ...[2380, 2700].map((y) => ({ type: 'street_light', x: 2200, y, rot: 1 })),
+  ],
+  // D200 (the audit VI-05): the parking's bays — white lines between the cars, nose to the villa
+  decals: [...[1325, 1475, 1625, 1775, 1925, 2075].map((x) => ({ t: 'marking', x, y: 1668, w: 155, d: 4, r: PI / 2 })),
+    ...[997, 1087, 1683, 1773].map((x) => ({ t: 'marking', x, y: 2612, w: 170, d: 4, r: PI / 2 }))], // (and the garage's two bays)
 
-  decals: [],
   lights: [
     // the road's lamps (its bollards), the checkpoint, the plaza's poles, the garage's strips, the staff lift
-    ...VILLA_PROPS.filter((p) => p.type === 'av_road_bollard_on').map((p) => ({ x: p.x, y: p.y, kind: 'lamp', sx: 0.55, sz: 0.5 })),
-    { x: VILLA_BOOTH[0], y: VILLA_BOOTH[1], kind: 'lamp', sx: 1.1, sz: 1.0 }, { x: 960, y: 1760, kind: 'street', sx: 1, sz: 0.8 },
-    ...[1200, 1500, 1800, 2100].map((x) => ({ x, y: 1640, kind: 'street', sx: 1.1, sz: 0.9 })),
-    ...[1250, 1700].map((x) => ({ x, y: 2500, kind: 'flood', sx: 0.9, sz: 0.9 })), { x: 1930, y: 2120, kind: 'cool', sx: 0.6, sz: 0.6 },
-    ...[2380, 2700].map((y) => ({ x: 2140, y, kind: 'street', sx: 0.9, sz: 0.8 })),
+    // (D200, the audit VI-10: the bollards' pools their own now — data/lighting.js PROP_LIGHTS; the plaza's and the ramp's
+    // from their street lights; the garage's two floods on bare paving gone)
+    { x: VILLA_BOOTH[0], y: VILLA_BOOTH[1], kind: 'lamp', sx: 1.1, sz: 1.0 }, { x: 1930, y: 2120, kind: 'cool', sx: 0.6, sz: 0.6 },
     // the villa: the fireplace, the bar, the pool's water, the suites' lamps, the office's screens, the lobby
     { x: 980, y: 260, kind: 'lamp', sx: 1.6, sz: 1.0 }, { x: 830, y: 905, kind: 'lamp', sx: 2.2, sz: 0.9 }, { x: 1510, y: 300, kind: 'cool', sx: 0.9, sz: 1.6 },
     { x: 1190, y: 850, kind: 'lamp', sx: 1, sz: 1 }, { x: 1410, y: 850, kind: 'lamp', sx: 1, sz: 1 }, { x: 1650, y: 850, kind: 'lamp', sx: 1, sz: 1 },
@@ -199,7 +284,7 @@ export const VILLA = {
 
   enemies: [
     // --- the mountain (8): the road's patrols, the post's guard (his pass), the parking, the garage, the locker room
-    { type: 'villaGuard', x: 520, y: 2560, angle: -PI / 2, torch: true, patrol: [[520, 2560, 3, -PI / 2], [300, 2140, 3, PI], [180, 1940, 2, -PI / 2], [300, 2140, 2, 0]] },
+    { type: 'villaGuard', x: 553, y: 2520, angle: -PI / 2, torch: true, patrol: [[553, 2520, 3, -PI / 2], [607, 2330, 0], [418, 2176, 0], [300, 2140, 3, PI], [180, 1940, 2, -PI / 2], [300, 2140, 2, 0], [418, 2176, 0], [607, 2330, 0]] }, // (D200: along the road — the rocks between the hairpins are solid now)
     { type: 'villaGuard', x: 640, y: 1720, angle: PI, patrol: [[640, 1720, 4, PI], [300, 1760, 3, PI / 2]] },
     { type: 'villaGuard', x: 1010, y: 1790, angle: PI, tag: 'post', busy: true, carries: 'pass' }, // the post's guard at the barrier, looking down the road (D199: the pass on him — taken from his body)
     { type: 'villaGuard', x: 1300, y: 1880, angle: 0, patrol: [[1300, 1880, 3, -PI / 2], [2050, 1880, 3, -PI / 2], [2050, 1950, 2, PI / 2]] },

@@ -144,7 +144,7 @@ export const PROP_MODELS = {
   car_sedan_black: { view: 'black_sedan', atlas: 'marseille_l01', build: 'hull' },
   car_sedan_silver: { view: 'silver_sedan', atlas: 'marseille_l01', build: 'hull' },
   van: { view: 'white_van', atlas: 'marseille_l01', build: 'hull' },
-  street_tree: { view: 'street_tree', atlas: 'marseille_l01', sprite: { lean: 1 }, drawW: 170 }, // (its crown ~6 m)
+  street_tree: { view: 'street_tree', atlas: 'marseille_l01', custom: 'tree', tree: { kind: 'crown' } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
   stair_rail: { view: 'wall_stair_handrail', atlas: 'marseille_l01' },
   street_lantern: { view: 'street_lantern', atlas: 'marseille_l01', sprite: { lean: 1 } },
   street_bollard: { view: 'street_bollard', atlas: 'marseille_l01', build: 'lathe' }, // (D178: the audit — a flat card)
@@ -291,8 +291,8 @@ export const PROP_MODELS = {
   mt_drum_blue: { view: 'drum_blue', atlas: 'marseille_l03' },
   mt_forklift: { view: 'forklift', atlas: 'marseille_l03', build: 'hull' }, // (D181: the audit — a slab with its mast a card at the wrong end)
   mt_truck: { view: 'box_truck', atlas: 'marseille_l03', build: 'hull', box: true },
-  mt_boat: { view: 'motorboat', atlas: 'marseille_l03', build: 'hull' }, // (D181: a flat raft — its hull lofted, sunk in the water)
-  mt_mast: { view: 'floodlight_mast', atlas: 'marseille_l03', sprite: {'lean': 0} },
+  // (D200, the audit TE-04: mt_boat — a real motorboat built in code now, render3d/officeProps.js)
+  // (D200, the audit TE-03: mt_mast, mt_access_tower — 3D lattices built in code, render3d/officeProps.js; their cards read as ladders on the ground)
   // (D168: mt_crane — a real model now, render3d/officeProps.js: its view box drew the lattice's pictures on its faces)
   mt_bollard: { view: 'quay_bollard', atlas: 'marseille_l03', build: 'lathe' }, // (D181: a disc on the floor with a card)
   mt_fender: { view: 'quay_fender', atlas: 'marseille_l03' },
@@ -418,7 +418,6 @@ export const PROP_MODELS = {
   mt_bench_case: { view: 'bench_case', atlas: 'marseille_l03' },
   mt_parts_tin: { view: 'parts_tin', atlas: 'marseille_l03' },
   mt_desk_accessory: { view: 'desktop_accessory', atlas: 'marseille_l03' },
-  mt_access_tower: { view: 'access_tower', atlas: 'marseille_l03', sprite: {'lean': 0} },
   mt_wire_topper: { view: 'security_wire_topper', atlas: 'marseille_l03' },
   mt_mic: { view: 'radio_microphone', atlas: 'marseille_l03' },
   // D151: the user's extra set (NEW/marseille/extra) packed into the levels' atlases (tools/build-location-assets.py).
@@ -488,10 +487,8 @@ export const PROP_MODELS = {
   ee_servers: { view: 'server_crate_on', atlas: 'europe_l04', box: true },
   ee_servers_off: { view: 'server_crate_off', atlas: 'europe_l04', box: true },
   ee_forklift: { view: 'forklift', atlas: 'europe_l04' },
+  // (D200, the audit FA-05: ee_lathe, ee_drill, ee_mill — built in code, render3d/officeProps.js; their pictures read as dark crates)
   ee_conveyor: { view: 'conveyor', atlas: 'europe_l04' },
-  ee_lathe: { view: 'lathe', atlas: 'europe_l04' },
-  ee_drill: { view: 'drill_press', atlas: 'europe_l04', surf: 1 }, // (D181: a flat base with one card)
-  ee_mill: { view: 'enclosed_head_machine', atlas: 'europe_l04' },
   ee_workbench: { view: 'workbench', atlas: 'europe_l04' },
   ee_walkway: { view: 'walkway', atlas: 'europe_l04', box: true },
   ee_railing: { view: 'walkway_railing', atlas: 'europe_l04' },
@@ -526,9 +523,9 @@ export const PROP_MODELS = {
   ee_stool: { view: 'booth_stool', atlas: 'europe_l04' },
   ee_charge: { view: 'charge_on', atlas: 'europe_l04' },
   ee_charge_off: { view: 'charge_off', atlas: 'europe_l04' },
-  ee_shrub: { view: 'shrub', atlas: 'europe_l04', sprite: { lean: 1 } },
+  ee_shrub: { view: 'shrub', atlas: 'europe_l04', custom: 'tree', tree: { kind: 'shrub', bark: 0x5a4838, tip: 0x8a7a68 } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
   ee_sapling: { view: 'sapling', atlas: 'europe_l04', custom: 'tree', tree: { kind: 'bare', bark: 0x6e5a44, tip: 0xa39783 } }, // D199 (user: the flat trees — 3D in the level's style, render3d/trainingTree.js)
-  ee_grass: { view: 'grass', atlas: 'europe_l04', sprite: { lean: 1 } },
+  ee_grass: { view: 'grass', atlas: 'europe_l04', custom: 'tree', tree: { kind: 'grass', bark: 0x4e4632, tip: 0xb3a079 } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
   ee_riser: { view: 'steam_riser', atlas: 'europe_l04' },
   ee_window_arch: { view: 'window_arch', atlas: 'europe_l04', wall: true, at: 46, lift: 1.5 }, // (D181: black at night)
   ee_window: { view: 'window_industrial', atlas: 'europe_l04', wall: true, at: 52, lift: 1.5 },
@@ -543,7 +540,7 @@ export const PROP_MODELS = {
   ee_steam_pipe: { view: 'steam_pipe', atlas: 'europe_l04', wall: true, at: 14 },
   // D170: Eastern Europe, level 5 — Corvin's mansion (the user's catalogue NEW/eastern-europe/L05; sizes × 30; GENERATED by tools/build-mansion-layout.py)
   em_bar_counter: { view: 'bar_counter', atlas: 'europe_l05' },
-  em_bare_sapling: { view: 'bare_sapling', atlas: 'europe_l05', sprite: { lean: 1 } },
+  em_bare_sapling: { view: 'bare_sapling', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'bare', bark: 0x5e4c3c, tip: 0x9a8c7a } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
   em_bench_vise: { view: 'bench_vise', atlas: 'europe_l05' },
   em_billiard_ball_black: { view: 'billiard_ball_black', atlas: 'europe_l05' },
   em_billiard_ball_gold: { view: 'billiard_ball_gold', atlas: 'europe_l05' },
@@ -562,8 +559,8 @@ export const PROP_MODELS = {
   em_conservatory_door_closed: { view: 'conservatory_door_closed', atlas: 'europe_l05' },
   em_conservatory_loveseat: { view: 'conservatory_loveseat', atlas: 'europe_l05', build: 'seat', seat: [0.52, 0.2, 0.1, 0.62, true] },
   em_conservatory_planter: { view: 'conservatory_planter', atlas: 'europe_l05' },
-  em_conservatory_shrub_red: { view: 'conservatory_shrub_red', atlas: 'europe_l05', sprite: { lean: 1 } },
-  em_conservatory_shrub_white: { view: 'conservatory_shrub_white', atlas: 'europe_l05', sprite: { lean: 1 } },
+  em_conservatory_shrub_red: { view: 'conservatory_shrub_red', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'bush', snow: 0, dark: 0x1f4024, tip: 0x4f8a4a, flower: 0xb8333a } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
+  em_conservatory_shrub_white: { view: 'conservatory_shrub_white', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'bush', snow: 0, dark: 0x1f4024, tip: 0x4f8a4a, flower: 0xeeeae0 } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
   em_conservatory_table: { view: 'conservatory_table', atlas: 'europe_l05' },
   em_cookware_rail: { view: 'cookware_rail', atlas: 'europe_l05', wall: true, at: 50 },
   em_cordless_tool: { view: 'cordless_tool', atlas: 'europe_l05' },
@@ -582,8 +579,8 @@ export const PROP_MODELS = {
   em_fence_pier: { view: 'fence_pier', atlas: 'europe_l05', build: 'pier', pier: [0.114, 0.242, 0.886, 0.09] },
   em_fireplace_lit: { view: 'fireplace_lit', atlas: 'europe_l05', box: true },
   em_flower_centerpiece: { view: 'flower_centerpiece', atlas: 'europe_l05' },
-  em_forest_spruce_1: { view: 'forest_spruce_1', atlas: 'europe_l05', sprite: { lean: 1 } },
-  em_forest_spruce_2: { view: 'forest_spruce_2', atlas: 'europe_l05', sprite: { lean: 1 } },
+  em_forest_spruce_1: { view: 'forest_spruce_1', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'conifer', tiers: 8, seg: 9, snow: 0.45 } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
+  em_forest_spruce_2: { view: 'forest_spruce_2', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'conifer', tiers: 7, seg: 9, snow: 0.55, green: 0x2f5038, dark: 0x1d3326 } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
   em_fountain_frozen: { view: 'fountain_frozen', atlas: 'europe_l05', build: 'figure', figure: [0.312, 0.32, 0.68] },
   em_foyer_banister: { view: 'foyer_banister', atlas: 'europe_l05' },
   em_garage_conduit: { view: 'garage_conduit', atlas: 'europe_l05', wall: true, at: 82 },
@@ -592,7 +589,7 @@ export const PROP_MODELS = {
   em_garage_tool_rack: { view: 'garage_tool_rack', atlas: 'europe_l05', box: true },
   em_garden_bench: { view: 'garden_bench', atlas: 'europe_l05' },
   em_garden_lamp_on: { view: 'garden_lamp_on', atlas: 'europe_l05', lift: 1.8 },
-  em_garden_shrub: { view: 'garden_shrub', atlas: 'europe_l05', sprite: { lean: 1 } },
+  em_garden_shrub: { view: 'garden_shrub', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'bush', snow: 0.55, dark: 0x1f3324, tip: 0x4a6e50 } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
   em_gate_pier: { view: 'gate_pier', atlas: 'europe_l05', build: 'pier', pier: [0.116, 0.243, 0.888, 0.09] },
   em_globe_bar_open: { view: 'globe_bar_open', atlas: 'europe_l05' },
   em_greenhouse: { view: 'greenhouse', atlas: 'europe_l05', build: 'shell' },
@@ -696,7 +693,7 @@ export const PROP_MODELS = {
   ib_ceramic_hutch: { view: 'ceramic_hutch', atlas: 'istanbul_l06', box: true },
   ib_cistern_column: { view: 'cistern_column', atlas: 'istanbul_l06', build: 'lathe' },
   ib_cistern_pump: { view: 'cistern_pump', atlas: 'istanbul_l06' },
-  ib_citrus: { view: 'citrus', atlas: 'istanbul_l06', sprite: { lean: 1 } },
+  ib_citrus: { view: 'citrus', atlas: 'istanbul_l06', custom: 'tree', tree: { kind: 'crown', leaf: 0x7fb060 } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
   ib_cloth_stack: { view: 'cloth_stack', atlas: 'istanbul_l06' },
   ib_crate_closed: { view: 'crate_closed', atlas: 'istanbul_l06' },
   ib_crate_open: { view: 'crate_open', atlas: 'istanbul_l06' },
@@ -718,7 +715,7 @@ export const PROP_MODELS = {
   ib_main_fountain_basin: { view: 'main_fountain_basin', atlas: 'istanbul_l06' },
   ib_main_fountain_jet: { view: 'main_fountain_jet', atlas: 'istanbul_l06' },
   ib_main_fountain_water: { view: 'main_fountain_water', atlas: 'istanbul_l06' },
-  ib_olive: { view: 'olive', atlas: 'istanbul_l06', sprite: { lean: 1 } },
+  ib_olive: { view: 'olive', atlas: 'istanbul_l06', custom: 'tree', tree: { kind: 'crown', leaf: 0xb4bf98 } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
   ib_parts_box: { view: 'parts_box', atlas: 'istanbul_l06' },
   ib_pendant_on: { view: 'pendant_on', atlas: 'istanbul_l06' },
   ib_peppers: { view: 'peppers', atlas: 'istanbul_l06' },
@@ -747,8 +744,8 @@ export const PROP_MODELS = {
   ib_service_door_open: { view: 'service_door_open', atlas: 'istanbul_l06' },
   ib_serving_bowl: { view: 'serving_bowl', atlas: 'istanbul_l06' },
   ib_shop_curtain: { view: 'shop_curtain', atlas: 'istanbul_l06', wall: true, at: 30 },
-  ib_shrub_round: { view: 'shrub_round', atlas: 'istanbul_l06', sprite: { lean: 1 } },
-  ib_shrub_tall: { view: 'shrub_tall', atlas: 'istanbul_l06', sprite: { lean: 1 } },
+  ib_shrub_round: { view: 'shrub_round', atlas: 'istanbul_l06', custom: 'tree', tree: { kind: 'bush', snow: 0, dark: 0x23401f, tip: 0x5f8f45 } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
+  ib_shrub_tall: { view: 'shrub_tall', atlas: 'istanbul_l06', custom: 'tree', tree: { kind: 'cypress', dark: 0x1f3a22, tip: 0x5a8a4a, bark: 0x4a3a2a } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
   ib_small_fountain_basin: { view: 'small_fountain_basin', atlas: 'istanbul_l06' },
   ib_small_fountain_jet: { view: 'small_fountain_jet', atlas: 'istanbul_l06' },
   ib_small_fountain_water: { view: 'small_fountain_water', atlas: 'istanbul_l06' },
@@ -812,8 +809,8 @@ export const PROP_MODELS = {
   rs_fire_escape_rail_landing: { view: 'fire_escape_rail_landing', atlas: 'istanbul_l07' },
   rs_fire_escape_support: { view: 'fire_escape_support', atlas: 'istanbul_l07' },
   rs_floor_lamp_lit: { view: 'floor_lamp_lit', atlas: 'istanbul_l07', build: 'lathe', lift: 1.6 },
-  rs_flowering_shrub_ivory: { view: 'flowering_shrub_ivory', atlas: 'istanbul_l07', sprite: { lean: 1 } },
-  rs_flowering_shrub_pink: { view: 'flowering_shrub_pink', atlas: 'istanbul_l07', sprite: { lean: 1 } },
+  rs_flowering_shrub_ivory: { view: 'flowering_shrub_ivory', atlas: 'istanbul_l07', custom: 'tree', tree: { kind: 'bush', snow: 0, dark: 0x22401f, tip: 0x5a8a48, flower: 0xf0ead8 } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
+  rs_flowering_shrub_pink: { view: 'flowering_shrub_pink', atlas: 'istanbul_l07', custom: 'tree', tree: { kind: 'bush', snow: 0, dark: 0x22401f, tip: 0x5a8a48, flower: 0xe58aa8 } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
   rs_fridge: { view: 'fridge', atlas: 'istanbul_l07', box: true },
   rs_front_gate_leaf_open: { view: 'front_gate_leaf_open', atlas: 'istanbul_l07' },
   rs_front_window_lit: { view: 'front_window_lit', atlas: 'istanbul_l07', wall: true, at: 51, lift: 1.3 },
@@ -963,7 +960,7 @@ export const PROP_MODELS = {
   av_lounge_rug: { view: 'lounge_rug', atlas: 'alps_l09' },
   av_lounge_table_lamp_on: { view: 'lounge_table_lamp_on', atlas: 'alps_l09' },
   av_low_pallet: { view: 'low_pallet', atlas: 'alps_l09' },
-  av_low_snowy_shrub: { view: 'low_snowy_shrub', atlas: 'alps_l09', sprite: { lean: 1 } },
+  av_low_snowy_shrub: { view: 'low_snowy_shrub', atlas: 'alps_l09', custom: 'tree', tree: { kind: 'bush', snow: 0.8, dark: 0x1d3322, tip: 0x456b4c } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
   av_main_glazed_entry_closed: { view: 'main_glazed_entry_closed', atlas: 'alps_l09' },
   av_menu_papers: { view: 'menu_papers', atlas: 'alps_l09' },
   av_office_credenza: { view: 'office_credenza', atlas: 'alps_l09', box: true },
@@ -989,7 +986,7 @@ export const PROP_MODELS = {
   av_short_bar_bottle: { view: 'short_bar_bottle', atlas: 'alps_l09' },
   av_shower_controls: { view: 'shower_controls', atlas: 'alps_l09' },
   av_silver_garage_sedan_lights_off: { view: 'silver_garage_sedan_lights_off', atlas: 'alps_l09', custom: 'car', car: { kind: 'sedan', paint: [0xa9b0ba, 0xc9cfd8, 0x8d949e, 0x4a4e55, 0x7c838c] } },
-  av_silver_parking_fastback_lights_off: { view: 'silver_parking_fastback_lights_off', atlas: 'alps_l09', build: 'hull', box: true, lift: 1.3 },
+  av_silver_parking_fastback_lights_off: { view: 'silver_parking_fastback_lights_off', atlas: 'alps_l09', custom: 'car', car: { kind: 'sedan', paint: [0xb7bcc4, 0xd4d8de, 0x969ca5, 0x4e525a, 0x858b94] } }, // (D200: the last hull of the parking — a 3D car too)
   av_single_vanity: { view: 'single_vanity', atlas: 'alps_l09' },
   av_single_vanity_mirror: { view: 'single_vanity_mirror', atlas: 'alps_l09', wall: true, at: 42 },
   av_small_snowy_fir: { view: 'small_snowy_fir', atlas: 'alps_l09', custom: 'tree', tree: { kind: 'conifer', tiers: 7, snow: 0.85 } }, // D199 (user: the flat trees — 3D in the level's style, render3d/trainingTree.js)
@@ -1015,7 +1012,7 @@ export const PROP_MODELS = {
   av_velvet_rope: { view: 'velvet_rope', atlas: 'alps_l09' },
   av_villa_wall_sconce_on: { view: 'villa_wall_sconce_on', atlas: 'alps_l09', wall: true, at: 54, lift: 1.6 },
   av_wheel_stop: { view: 'wheel_stop', atlas: 'alps_l09' },
-  av_white_branch_tree: { view: 'white_branch_tree', atlas: 'alps_l09', sprite: { lean: 1 } },
+  av_white_branch_tree: { view: 'white_branch_tree', atlas: 'alps_l09', custom: 'tree', tree: { kind: 'bare', bark: 0xbdbab2, tip: 0xe6e4de } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
   av_white_parking_suv_lights_off: { view: 'white_parking_suv_lights_off', atlas: 'alps_l09', custom: 'car', car: { kind: 'suv', paint: [0xd9dbde, 0xf1f2f3, 0xb9bcc0, 0x5c6066, 0xa7aaae] } },
   av_wide_snowy_planter: { view: 'wide_snowy_planter', atlas: 'alps_l09' },
   av_wide_vanity: { view: 'wide_vanity', atlas: 'alps_l09' },

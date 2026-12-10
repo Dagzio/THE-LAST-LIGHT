@@ -438,6 +438,151 @@ const BUILD = {
     b.box('metalDark', 104, 4, 100, -135, DECK - 4, -120);
     for (const z of [-160, -80]) xy(-X, YT - 30, -175, DECK - 4, z, 5);
   },
+  // D200 (the audit, TE-03: the masts and the access tower were flat cards — "a ladder lying on the ground"): built as
+  // the user's L03 art draws them. The floodlight mast: a concrete footing, a square lattice of four legs with a ring
+  // and a diagonal every 40 on each face, the head frame on top with its four floodlights angled down (lit lenses).
+  mt_mast(b) {
+    const S = 'metal', L = 11, Y0 = 14, YT = 300;
+    b.box('concrete', 30, Y0, 30, 0, 0, 0, { tile: 40 });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(S, 2.6, YT - Y0, 2.6, sx * L, Y0, sz * L);
+    const rise = 40;
+    for (let y = Y0 + 6, k = 0; y < YT - 10; y += rise, k++) {
+      for (const s of [-1, 1]) { b.box(S, 2 * L, 1.8, 1.8, 0, y, s * L); b.box(S, 1.8, 1.8, 2 * L, s * L, y, 0); }
+      const y1 = Math.min(y + rise, YT - 4), len = Math.hypot(2 * L, y1 - y), a = Math.atan2(2 * L, y1 - y) * (k % 2 ? 1 : -1);
+      for (const s of [-1, 1]) {
+        b.box(S, 1.5, len, 1.5, Math.sign(a) * L, y, s * L, { rz: a });  // a front / back face's diagonal
+        b.box(S, 1.5, len, 1.5, s * L, y, -Math.sign(a) * L, { rx: a });   // …a side face's
+      }
+    }
+    b.box('metalDark', 34, 2.4, 34, 0, YT - 2, 0);                      // the head frame
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box('metalDark', 1.4, 10, 1.4, sx * 16, YT, sz * 16);
+    for (const s of [-1, 1]) { b.box('metalDark', 34, 1.4, 1.4, 0, YT + 9, s * 16); b.box('metalDark', 1.4, 1.4, 34, s * 16, YT + 9, 0); }
+    for (let k = 0; k < 4; k++) { // a floodlight on each side, its lens facing out and down
+      const ry = (k * Math.PI) / 2, cx = Math.sin(ry), cz = Math.cos(ry);
+      b.box('metalDark', 14, 9, 6, cx * 19, YT + 4, cz * 19, { ry, rx: 0.55 });
+      b.box('lampShade', 12, 7, 0.6, cx * 22.2, YT + 4.6, cz * 22.2, { ry, rx: 0.55 });
+    }
+    b.box('metalDark', 1.2, YT - Y0, 1.2, -L - 1.6, Y0, 0);              // the cable up the west leg
+  },
+  // …the access tower (the pier's east end): four grey posts on footings, a landing every 76 with the yellow stair
+  // flights zig-zagging inside, X-bracing on the back and the sides, the grated top deck with its yellow railing, two lamps
+  mt_access_tower(b) {
+    const S = 'metal', X = 34, Z = 34, TOP = 380, STEP = 76, Y = 'safety';
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { b.box('concrete', 10, 6, 10, sx * X, 0, sz * Z, { tile: 40 }); b.box(S, 3.4, TOP, 3.4, sx * X, 6, sz * Z); }
+    const zy = (z0, y0, z1, y1, x) => b.box(S, 1.6, Math.hypot(z1 - z0, y1 - y0), 1.6, x, y0, z0, { rx: Math.atan2(z1 - z0, y1 - y0) });
+    const xy = (x0, y0, x1, y1, z) => b.box(S, 1.6, Math.hypot(x1 - x0, y1 - y0), 1.6, x0, y0, z, { rz: -Math.atan2(x1 - x0, y1 - y0) });
+    let k = 0;
+    for (let y = STEP; y <= TOP; y += STEP, k++) {
+      b.box('floor_grating', 2 * X, 1.6, 22, 0, y - 1.6, k % 2 ? Z - 11 : -Z + 11, { tile: 22 }); // the landing
+      for (const s of [-1, 1]) { b.box(S, 2 * X, 2, 2, 0, y, s * Z); b.box(S, 2, 2, 2 * Z, s * X, y, 0); }
+      const y0 = y - STEP, len = Math.hypot(2 * Z - 44, STEP), a = Math.atan2(2 * Z - 44, STEP);
+      // the flight from the landing below up to this one (alternating its direction), its two yellow stringers
+      for (const sx of [-8, 8]) b.box(Y, 1.6, len, 3, sx, y0, (k % 2 ? -1 : 1) * (Z - 22), { rx: (k % 2 ? 1 : -1) * a });
+      for (let t = 1; t < 7; t++) { const f = t / 7; b.box('floor_grating', 16, 1, 6, 0, y0 + STEP * f, (k % 2 ? -1 : 1) * (Z - 22 - (2 * Z - 44) * f), { tile: 22 }); }
+      zy(-Z, y0 + 2, Z, y, -X); zy(-Z, y0 + 2, Z, y, X); xy(-X, y0 + 2, X, y, -Z); // bracing on the sides and the back
+    }
+    b.box('floor_grating', 2 * X + 8, 2.4, 2 * Z + 8, 0, TOP, 0, { tile: 22 });  // the top deck
+    for (const s of [-1, 1]) {
+      b.box(Y, 2 * X + 8, 2, 2, 0, TOP + 20, s * (Z + 4)); b.box(Y, 2, 2, 2 * Z + 8, s * (X + 4), TOP + 20, 0);
+      b.box(Y, 2 * X + 8, 1.4, 1.4, 0, TOP + 11, s * (Z + 4)); b.box(Y, 1.4, 1.4, 2 * Z + 8, s * (X + 4), TOP + 11, 0);
+      for (const t of [-1, 0, 1]) { b.box(Y, 1.6, 20, 1.6, t * (X + 4), TOP + 2, s * (Z + 4)); b.box(Y, 1.6, 20, 1.6, s * (X + 4), TOP + 2, t * (Z + 4)); }
+    }
+    for (const sx of [-1, 1]) { b.box('metalDark', 8, 6, 5, sx * 22, TOP + 22, -Z - 4, { rx: 0.5 }); b.box('lampShade', 6, 4, 0.6, sx * 22, TOP + 23, -Z - 6.6, { rx: 0.5 }); }
+  },
+  // …the motorboat (TE-04: the lofted picture read as a torn tarp): a planing hull — white topsides over a navy boot
+  // stripe and the red antifouling (under the water at its elev −16), a flush deck, the centre console with its
+  // windscreen and wheel, two seats behind it, the outboard on the transom, fenders on the side. z: bow at +z.
+  mt_boat(b) {
+    const L = 176, B = 33, N = 10, secs = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, z = -L / 2 + t * L, taper = t < 0.5 ? 1 : Math.sqrt(Math.max(0, 1 - ((t - 0.5) / 0.5) ** 2));
+      const bd = Math.max(0.01, B * taper), bc = bd * 0.8, rise = t > 0.55 ? (t - 0.55) / 0.45 : 0;
+      secs.push({ z, bd, bc, gy: 34 + 5 * t * t, cy: 15 + 14 * rise, sy: 18 + 13 * rise, ky: 2 + 22 * rise });
+    }
+    const quads = { white: [], navy: [], hullRed: [], cream: [] };
+    const q = (m, a, b2, c, d) => quads[m].push(a, b2, c, a, c, d);
+    for (let i = 0; i < N; i++) {
+      const s = secs[i], n = secs[i + 1];
+      for (const side of [-1, 1]) {
+        const P = (e, w, y) => [side * w, y, e.z];
+        const flip = side < 0 ? (m, a, b2, c, d) => q(m, a, b2, c, d) : (m, a, b2, c, d) => q(m, d, c, b2, a); // (outward faces counter-clockwise)
+        const bs = (e) => e.bc + (e.bd - e.bc) * ((e.sy - e.cy) / Math.max(1, e.gy - e.cy));
+        flip('white', P(s, bs(s), s.sy), P(n, bs(n), n.sy), P(n, n.bd, n.gy), P(s, s.bd, s.gy));
+        flip('navy', P(s, s.bc, s.cy), P(n, n.bc, n.cy), P(n, bs(n), n.sy), P(s, bs(s), s.sy));
+        flip('hullRed', P(s, 0, s.ky), P(n, 0, n.ky), P(n, n.bc, n.cy), P(s, s.bc, s.cy));
+      }
+      q('cream', [-s.bd, s.gy, s.z], [-n.bd, n.gy, n.z], [n.bd, n.gy, n.z], [s.bd, s.gy, s.z]); // the deck, flush with the gunwale
+    }
+    const t0 = secs[0]; // the transom
+    q('white', [-t0.bd, t0.gy, t0.z], [t0.bd, t0.gy, t0.z], [t0.bc, t0.cy, t0.z], [-t0.bc, t0.cy, t0.z]);
+    quads.hullRed.push([-t0.bc, t0.cy, t0.z], [t0.bc, t0.cy, t0.z], [0, t0.ky, t0.z]);
+    for (const [m, pts] of Object.entries(quads)) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3));
+      g.computeVertexNormals();
+      b._push(m, g, b._local(0, 0, 0));
+    }
+    const dy = 34 + 5 * 0.3; // the deck's height at the console
+    b.box('white', 30, 20, 18, 0, dy, 6);                                       // the console
+    b.box('black', 24, 1, 8, 0, dy + 20, 10, { rx: -0.4 });                      // its dash
+    b.box('glass', 30, 15, 1, 0, dy + 19, 15.5, { rx: 0.42 });                   // the windscreen
+    b.box('chrome', 31, 1, 1.4, 0, dy + 33, 21, { rx: 0.42 });
+    b.cyl('black', 4, 4, 1, 0, dy + 20, 2, 10, { rx: 1.1 });                     // the wheel
+    for (const sx of [-9, 9]) { b.box('cream', 12, 9, 10, sx, dy, -18); b.box('cream', 12, 12, 3, sx, dy + 9, -23); } // the seats
+    b.box('white', 2 * B - 10, 8, 14, 0, 34, -L / 2 + 9);                         // the stern bench
+    b.box('metalDark', 12, 14, 12, 0, 30, -L / 2 - 6);                           // the outboard: its cowl…
+    b.box('black', 5, 26, 5, 0, 6, -L / 2 - 6);                                   // …its leg into the water
+    for (const z of [-40, 20]) { b.cyl('white', 3.4, 3.4, 13, -B - 3, 20, z, 8); b.box('black', 0.6, 8, 0.6, -B - 2, 33, z); } // fenders over the side
+    for (const z of [30, 55]) for (const s of [-1, 1]) b.box('chrome', 1, 7, 1, s * (secs[Math.round((z + L / 2) / L * N)].bd - 3), 36 + 5 * ((z + L / 2) / L) ** 2, z); // the bow rail's posts
+  },
+  // D200 (the audit FA-05: the hall's machines read as dark-green crates from the camera — their pictures on boxes):
+  // built as the reference L04-2 draws them, in machine green over darker frames, the steel parts bright. The lathe:
+  // two cabinet legs, the chip tray, the bed, the headstock and its chuck, the carriage and tool post, the tailstock, the
+  // handwheels on the front (south), the control panel
+  ee_lathe(b) {
+    for (const sx of [-1, 1]) b.box('machineDark', 20, 24, 30, sx * 33, 0, 0);
+    b.box('metal', 86, 2, 32, 0, 24, 0);
+    b.box('machine', 84, 6, 14, 0, 26, -4);
+    b.box('machine', 24, 16, 26, -31, 32, -2);
+    b.cyl('metal', 7, 7, 6, -13, 40, -2, 14, { rz: Math.PI / 2 });
+    b.box('machine', 12, 10, 16, 30, 32, -4);
+    b.cyl('metal', 2, 2, 12, 24, 38, -4, 8, { rz: Math.PI / 2 });
+    b.box('machineDark', 16, 5, 20, 2, 32, 2).box('metal', 10, 4, 8, 2, 37, -2);
+    b.cyl('metal', 5, 5, 1.6, 2, 30, 12.5, 12, { rx: Math.PI / 2 }).cyl('metal', 4, 4, 1.6, 30, 35, 4.5, 10, { rx: Math.PI / 2 });
+    b.box('black', 10, 8, 1, -31, 36, 11.4).box('lightstrip', 6, 1, 0.4, -31, 41, 12);
+  },
+  // …the drill press: the base, the column at the back, the table on its bracket, the head, the motor on top, the quill,
+  // the three feed handles
+  ee_drill(b) {
+    b.box('machineDark', 24, 4, 24, 0, 0, 0);
+    b.cyl('metal', 2.6, 2.6, 52, 0, 4, -7, 10);
+    b.box('machine', 3, 4, 10, 0, 22, -3).box('machine', 16, 2.4, 14, 0, 26, 2);
+    b.box('machine', 12, 12, 20, 0, 42, -1);
+    b.cyl('machineDark', 4.5, 4.5, 9, 0, 54, -6, 10);
+    b.cyl('metal', 1.2, 1.2, 8, 0, 34, 5, 8);
+    for (let k = 0; k < 3; k++) b.box('metal', 0.8, 9, 0.8, 6.5, 48, 1, { rx: (k * 2 * Math.PI) / 3 });
+  },
+  // …the enclosed machining centre: its plinth, the green enclosure under a light cap, the door's window lit inside,
+  // its handle, the control panel, the stack light (red / amber / green)
+  ee_mill(b) {
+    b.box('machineDark', 104, 6, 40, 0, 0, 0);
+    b.box('machine', 104, 42, 38, 0, 6, -1);
+    b.box('white', 104, 3, 38, 0, 48, -1);
+    b.box('metalDark', 42, 28, 0.8, -14, 13, 18.2).box('glass', 40, 26, 1, -14, 14, 18.6);
+    b.box('lightstrip', 34, 1, 0.6, -14, 37, 17.6);
+    b.box('metal', 2, 14, 2, 9, 20, 19.2);
+    b.box('black', 18, 24, 3, 38, 14, 19).box('lightstrip', 12, 6, 0.4, 38, 30, 20.6);
+    b.cyl('metal', 0.8, 0.8, 7, 46, 51, -14, 6).cyl('alarm', 1.8, 1.8, 2.6, 46, 58, -14, 10).cyl('safety', 1.8, 1.8, 2.6, 46, 60.6, -14, 10).cyl('signalGreen', 1.8, 1.8, 2.6, 46, 63.2, -14, 10);
+  },
+  // D200 (the audit FA-06: the plant's hall lit by a grid of pools with no lamp anywhere — it is roofless from the
+  // camera): a high-bay lamp hanging over each pool — its chain up into the dark roof, the dark shade, its lit rim
+  // (data/lighting.js LAMP_GLOWS glows it). (Roof trusses over them were tried: from the camera they were thick black
+  // bars over the hero — gone.)
+  ee_highbay(b) {
+    b.box('metalDark', 0.8, 60, 0.8, 0, 108, 0);
+    b.cyl('metalDark', 2.6, 8.5, 7, 0, 101, 0, 12);
+    b.cyl('lampShade', 8, 8, 1, 0, 100.4, 0, 12);
+  },
   wall_light(b) { b.box('metalDark', 42, 4, 3, 0, 66, -1.5); b.box('lightstrip', 38, 1.6, 0.6, 0, 66.6, 0.2); },
   alarm_light(b) { b.box('black', 7, 7, 2.4, 0, 58, -1.2); b.box('alarm', 5, 5, 1, 0, 59, 0.4); },
   planter(b) {

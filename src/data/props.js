@@ -280,7 +280,7 @@ export const PROP_TYPES = {
   mt_forklift: { w: 39.9, d: 107.7, h: 66.6, cover: 'low' },
   mt_truck: { w: 85.2, d: 245.4, h: 103.5, cover: 'high' },
   mt_boat: { w: 71.4, d: 183.6, h: 57.6, decor: true },
-  mt_mast: { w: 46.5, d: 46.5, h: 315, shape: 'circle', r: 8, bullet: false, sight: false, noAo: true },
+  mt_mast: { w: 30, d: 30, h: 315, shape: 'circle', r: 17, bullet: false, sight: false, noAo: true }, // (D200: its footing — the 3D lattice on it)
   mt_crane: { w: 166.5, d: 345, h: 277.5, bullet: false, sight: false, parts: [[-0.5, -0.5, -0.4, -0.44], [0.4, -0.5, 0.5, -0.44], [-0.5, 0.44, -0.4, 0.5], [0.4, 0.44, 0.5, 0.5]], noAo: true }, // (its four legs)
   mt_bollard: { w: 22, d: 22, h: 20.2, shape: 'circle', r: 9.9, cover: 'low' },
   mt_fender: { w: 12, d: 11.4, h: 28.2, decor: true },
@@ -407,7 +407,7 @@ export const PROP_TYPES = {
   mt_bench_case: { w: 9.9, d: 8.2, h: 8.7, decor: true },
   mt_parts_tin: { w: 5, d: 5, h: 2.3, decor: true },
   mt_desk_accessory: { w: 6, d: 6, h: 5.5, decor: true },
-  mt_access_tower: { w: 77.1, d: 78.6, h: 385.2, shape: 'circle', r: 8, bullet: false, sight: false },
+  mt_access_tower: { w: 72, d: 72, h: 400, bullet: false, sight: false }, // (D200: its four posts and the stair inside — walked round, not through)
   mt_wire_topper: { w: 74.4, d: 8.4, h: 11.1, decor: true },
   mt_mic: { w: 2.3, d: 5.1, h: 1.3, decor: true },
   // D151: the user's extra set (NEW/marseille/extra — needs.txt): the flat's bath, the fight round Moro, the door
@@ -524,6 +524,7 @@ export const PROP_TYPES = {
   ee_sign: { w: 9.6, d: 1.5, h: 6.6, wall: true },
   ee_notice: { w: 6.3, d: 1.5, h: 9, wall: true },
   ee_lamp: { w: 7.2, d: 6.6, h: 11.4, wall: true },
+  ee_highbay: { w: 17, d: 17, h: 168, decor: true, noAo: true }, // D200: the plant hall's high-bay lamp (built in code: render3d/officeProps.js)
   ee_beacon: { w: 5.4, d: 5.4, h: 7.2, wall: true },
   ee_junction: { w: 7.8, d: 4.2, h: 10.2, wall: true },
   ee_steam_pipe: { w: 120, d: 13.2, h: 19.5, wall: true },

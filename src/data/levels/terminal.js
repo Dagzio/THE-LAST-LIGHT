@@ -147,7 +147,8 @@ export const TERMINAL = {
   ],
   spriteWalls: { fence: 'port_fence', rail: 'port_rail' }, // (the port's own chain-link and guardrail)
   // D199 (user: the light by the time of the story — night darker, dusk / sunset a little darker and warm, rain darker; indoors the lamps keep theirs, the rest darker): the rain before dawn
-  lighting: { hemi: 0.66, key: 0.66, exposure: 1.12, sky: 0xa2b2cc, ground: 0x1c1f25, sun: 0xc0cce2, background: 0x04070c },
+  // D200 (the audit, TE-01: a neutral midday overcast, no dawn): the low sun under the rain clouds from the east, warm
+  lighting: { hemi: 0.66, key: 0.6, exposure: 1.12, sky: 0x8c94b0, ground: 0x2a2622, sun: 0xffb27a, background: 0x1a1418, sunDir: [560, 180, -120] }, // (the wet quay is darker itself — the light a touch up from the audit's)
 
   zones: [
     // --- the water and the ship (its deck raised over the water, the bridge house a block)
@@ -243,7 +244,7 @@ export const TERMINAL = {
     at(Y1, 'mt_drum_striped', 212, 197), at(Y1, 'mt_drum_striped', 239, 195), at(Y1, 'mt_drum_blue', 262, 190),
     at(Y1, 'mt_drum_red', 824, 488), at(Y1, 'mt_drum_blue', 844, 479), at(Y1, 'mt_drum_striped', 868, 483),
     { type: 'mt_forklift', x: 334, y: 1830, rot: FACE_S }, at(Y1, 'mt_forklift', 1079, 703, { rot: FACE_W, yaw: 0.15 }), // (D159: parked along the fence, not across its aisle)
-    at(Y1, 'mt_crate', 650, 330, { solid: false }), at(Y1, 'mt_box', 668, 345, { solid: false }),
+    at(Y1, 'mt_crate', 650, 330), at(Y1, 'mt_box', 668, 345), // (D200, the audit TE-08: solid — the hero walked through them)
     // (cargo inside the open containers — D160: solid, against their back walls: a way past it, cover in there)
     { type: 'mt_crate', x: 1100, y: 1572 }, { type: 'mt_crate', x: 1140, y: 1572 }, { type: 'mt_box', x: 1120, y: 1572, elev: 32.4, solid: false },
     { type: 'mt_box', x: 1240, y: 2066 }, { type: 'mt_crate', x: 1380, y: 2068 },
@@ -252,8 +253,8 @@ export const TERMINAL = {
     // the floodlight masts, the fences' posts and lanterns, the gates standing open
     at(Y1, 'mt_mast', 163, 231), at(Y1, 'mt_mast', 1283, 233),
     { type: 'mt_gate_leaf', x: 360, y: 2490, rot: FACE_E, yaw: -0.6 }, { type: 'mt_gate_ped', x: 1978, y: 2490, rot: FACE_S, yaw: 0.9 },
-    { type: 'mt_gate_leaf', x: 975, y: 1346, rot: FACE_S, yaw: 0.7 }, { type: 'mt_gate_leaf', x: 1086, y: 1346, rot: FACE_S, yaw: -0.7 },
-    ...[600, 1400, 1800].map((x) => ({ type: 'mt_fence_lantern', x, y: 1340, rot: FACE_S })),
+    // (D200, the audit TE-05: the pier gate's decor leaves stood open through the chain-link while its door drew it shut — gone)
+    ...[600, 1110, 1400, 1800].map((x) => ({ type: 'mt_fence_lantern', x, y: 1340, rot: FACE_S })), // (D200 TE-06: 1110 — the pier gate's pool its lamp)
     ...[1600, 2000].map((y) => ({ type: 'mt_fence_lantern', x: 301, y, rot: FACE_E })), // (D181: on the fence — it floated 10 off)
     { type: 'mt_hazard_strip', x: 430, y: 2484, rot: FACE_S }, { type: 'mt_drain', x: 1100, y: 2420 },
     // D159 (user: a better stealth level): low cover at the aisles' container ends — places to crouch out of sight
@@ -294,7 +295,7 @@ export const TERMINAL = {
     { type: 'mt_port_plan', x: 2372, y: 2070.8, rot: FACE_S }, { type: 'mt_wall_clock', x: 2229, y: 2070.8, rot: FACE_S },
     { type: 'mt_control_desk', x: 2366, y: 2099, rot: FACE_S }, { type: 'mt_window_side', x: 2409.3, y: 2150, rot: FACE_W },
     { type: 'mt_monitor_blue', x: 2346, y: 2083, elev: 23.1, rot: FACE_S }, { type: 'mt_monitor_cyan', x: 2382, y: 2086, elev: 23.1, rot: FACE_S, yaw: -0.35 },
-    { type: 'mt_keyboard', x: 2350, y: 2095, elev: 23.1 }, { type: 'mt_mouse', x: 2366, y: 2096, elev: 23.1 }, // (D181: on the desk — they floated in its knee space) { type: 'mt_laptop', x: 2396, y: 2112, elev: 23.1, yaw: -0.6 },
+    { type: 'mt_keyboard', x: 2350, y: 2095, elev: 23.1 }, { type: 'mt_mouse', x: 2366, y: 2096, elev: 23.1 }, { type: 'mt_laptop', x: 2396, y: 2112, elev: 23.1, yaw: -0.6 }, // (D181: on the desk — they floated in its knee space; D200, the audit TE-14: the laptop had been swallowed by this comment)
     { type: 'mt_radio', x: 2332, y: 2090, elev: 23.1 }, { type: 'mt_receiver', x: 2397, y: 2122, elev: 23.1 }, { type: 'mt_mic', x: 2343, y: 2096, elev: 23.1 },
     { type: 'mt_desk_accessory', x: 2398, y: 2088, elev: 23.1 }, { type: 'mt_task_chair', x: 2398, y: 2156, rot: FACE_N, yaw: 0.7 },
     // the workshop: the lockers, the shelf of parts bins, the alarm's panel on its back wall; the workbench (tools, a
@@ -326,8 +327,7 @@ export const TERMINAL = {
     ...[1700, 1880].map((y) => ({ type: 'mt_fender', x: 2386, y, rot: FACE_E })), { type: 'mt_drain', x: 2300, y: 1840 },
     { type: 'mt_pile', x: 2392, y: 1412 }, { type: 'mt_pile', x: 2552, y: 1412 }, { type: 'mt_pile', x: 2552, y: 1508 }, { type: 'mt_pile', x: 2470, y: 1508 },
     { type: 'mt_jetty_lantern', x: 2396, y: 1428 }, { type: 'mt_jetty_lantern', x: 2548, y: 1428 }, { type: 'mt_hawser', x: 2500, y: 1462 },
-    { type: 'mt_boat', x: 2680, y: 1560, rot: FACE_E, yaw: 0.25, solid: false, elev: -16 }, { type: 'mt_outboard', x: 2780, y: 1590, solid: false },
-    { type: 'mt_boat_fender', x: 2650, y: 1515 }, { type: 'mt_boat_fender', x: 2720, y: 1525 },
+    { type: 'mt_boat', x: 2680, y: 1560, rot: FACE_E, yaw: 0.25, solid: false, elev: -16 }, // (D200 TE-04: its outboard and fenders its model's own)
 
     // ===================== the pier (L03-2) =====================
     // the gantry crane at the water (its cab over the water: the sniper), its rails, its lifting gear
@@ -351,9 +351,10 @@ export const TERMINAL = {
     // the quay's edge: bollards, coiled hawsers, lanterns; the access tower (east), its junction box
     at(P2, 'mt_bollard', 540, 299), at(P2, 'mt_bollard', 803, 297), at(P2, 'mt_bollard', 1260, 299), at(P2, 'mt_bollard', 1443, 297),
     at(P2, 'mt_hawser', 476, 313), at(P2, 'mt_hawser', 1387, 314), { type: 'mt_jetty_lantern', x: 1700, y: 520 }, { type: 'mt_jetty_lantern', x: 2700, y: 520 },
+    { type: 'mt_jetty_lantern', x: 2170, y: 560 }, { type: 'mt_jetty_lantern', x: 2282, y: 560 }, // (D200 TE-06: the gangway foot's pool — its lanterns)
     { type: 'mt_container_blue', x: 2600, y: 1100, rot: FACE_S }, { type: 'mt_container_red', x: 2896, y: 1100, rot: FACE_N }, // (by the fence, L03-2 bottom right)
     { type: 'mt_container_red_20', x: 2748, y: 1190, rot: FACE_S }, // (D151: the user's 20-footer)
-    at(P2, 'mt_access_tower', 1588, 616), at(P2, 'mt_junction', 1617, 582, { rot: FACE_S }),
+    at(P2, 'mt_access_tower', 1588, 616), { type: 'mt_junction', x: 3113, y: 1060, rot: FACE_E }, // (D200 TE-09: on the tower's south-east post — it stood in the open)
     // the watch platform: two cases for cover up there (the rifle's case is the crate)
     { type: 'mt_case', x: 1462, y: 862, elev: 70 }, { type: 'mt_case', x: 1558, y: 862, elev: 70 },
     // ===================== the ship "Meridian" (L03-2, top) =====================
@@ -380,11 +381,13 @@ export const TERMINAL = {
   decals: [
     { t: 'marking', x: 1030, y: 1380, w: 140, d: 6 }, { t: 'hazard', x: 1030, y: 1316, w: 90, d: 22 },
     { t: 'hazard', x: 2226, y: 610, w: 70, d: 22 }, { t: 'marking', x: 1800, y: 640, w: 1400, d: 6 }, { t: 'marking', x: 1300, y: 2440, w: 900, d: 6 },
+    { t: 'marking', x: 1195, y: 1495, w: 1490, d: 5 }, { t: 'marking', x: 465, y: 1900, w: 900, d: 5, r: PI / 2 }, // (D200, the audit TE-07: the aisles' lane paint)
     { t: 'scuff', x: 1000, y: 2150, w: 140, r: 0.4 }, { t: 'scuff', x: 1600, y: 1000, w: 160 }, { t: 'coffee', x: 2350, y: 2135, w: 26 },
   ],
   lights: [
-    { x: 407, y: 1560, kind: 'flood', sx: 1, sz: 1 }, { x: 2311, y: 1560, kind: 'flood', sx: 1, sz: 1 },
-    { x: 1030, y: 1400, kind: 'dim', sx: 1.4, sz: 1 }, { x: 1510, y: 900, kind: 'dim', sx: 0.8, sz: 0.8 }, { x: 2226, y: 560, kind: 'lamp', sx: 1.2, sz: 1.2 },
+    // (D200, the audit TE-02 / TE-06: the masts' second flood pools blew the quay white — their own stay; the pier gate's
+    // and the gangway foot's pools come from their lanterns now)
+    { x: 1510, y: 900, kind: 'dim', sx: 0.8, sz: 0.8 },
     { x: 2700, y: 540, kind: 'lamp', sx: 1.5, sz: 1 }, // (D172, the audit: the jetty blown white — its two lanterns light it, no third pool)
     { x: 2366, y: 2112, kind: 'screen', sx: 0.8, sz: 0.6 }, { x: 2265, y: 2412, kind: 'lamp', sx: 1, sz: 0.8 },
   ],
@@ -397,7 +400,7 @@ export const TERMINAL = {
     { type: 'cleaner', x: 500, y: 2422, angle: 0, patrol: [[500, 2422, 2.5, -PI / 2], [1050, 2422, 1.5, -PI / 2], [1600, 2422, 2.5, PI]] },
     { type: 'cleaner', x: 1300, y: 1495, angle: 0, patrol: [[1300, 1495, 2, PI / 2], [1600, 1495, 1.5, PI / 2], [1900, 1495, 2.5, PI]] },
     { type: 'assaulter', x: 2065, y: 1850, angle: PI, patrol: [[2065, 1850, 3.5, PI], [2066, 1850, 3, PI / 2], [2065, 1851, 3, -PI / 2]] },
-    { type: 'cleaner', x: 2285, y: 1400, angle: PI / 2, patrol: [[2285, 1400, 2, PI / 2], [2285, 1700, 2, PI], [2285, 2000, 3, -PI / 2]] },
+    { type: 'cleaner', x: 2274, y: 1400, angle: PI / 2, patrol: [[2274, 1400, 2, PI / 2], [2274, 1700, 2, PI], [2274, 2000, 3, -PI / 2]] }, // (D200: off the 3D mast's footing)
     // the dispatcher at his screens (unarmed, busy — his back to the room; alarmed: he runs for his boat)
     { type: 'dispatcher', x: 2350, y: 2145, angle: -PI / 2, busy: true, harmless: true, capture: true, tag: 'dispatcher', flee: [2540, 1460], castFace: 0.62 }, // (D150: casting off he faces his boat)
     // the pier: the sniper in the crane's cab over the water (never reached), two of the cleaners

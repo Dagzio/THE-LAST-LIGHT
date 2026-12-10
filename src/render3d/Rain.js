@@ -8,6 +8,12 @@
 // hard across.
 import * as THREE from '../../lib/three.module.js';
 import { openAirMap } from '../core/openAir.js';
+import { CAMERA } from '../config/camera.js';
+
+// D200 (the audits FA-14 / VI-18: flakes falling outside by a south wall were seen over the hall / the lobby behind it —
+// the tilted camera shows a point h up over the ground h·tan(tilt) north of it): a drop is drawn only where both its own
+// ground point and the ground point it is seen over are open
+const TAN_TILT = Math.tan((CAMERA.tilt * Math.PI) / 180);
 
 // (D157, user: less rain — fewer drops, fainter; a level may thin it more: ambience.rainDensity)
 const RAIN = { drops: 900, box: [1000, 700], top: 420, speed: 820, len: 26, wind: [-38, 10], cell: 16, alpha: 0.26 };
@@ -61,12 +67,12 @@ export class Rain {
       uniforms: {
         uTime: { value: 0 }, uCenter: { value: new THREE.Vector2() }, uMask: { value: this.mask },
         uSize: { value: new THREE.Vector2(W * air.cell, H * air.cell) }, uBox: { value: new THREE.Vector2(...RAIN.box) },
-        uAlpha: { value: A.rainAlpha || RAIN.alpha }, uVoid: { value: A.rainVoid === false ? 0 : 1 },
+        uAlpha: { value: A.rainAlpha || RAIN.alpha }, uVoid: { value: A.rainVoid === false ? 0 : 1 }, uTan: { value: TAN_TILT },
       },
       vertexShader: `
         attribute vec3 seed; attribute float end;
-        uniform float uTime; uniform vec2 uCenter; uniform vec2 uBox; uniform sampler2D uMask; uniform vec2 uSize;
-        varying vec2 vXZ; varying float vEnd;
+        uniform float uTime; uniform vec2 uCenter; uniform vec2 uBox; uniform sampler2D uMask; uniform vec2 uSize; uniform float uTan;
+        varying vec2 vXZ; varying vec2 vSeen; varying float vEnd;
         void main() {
           float fall = fract(seed.z + uTime * ${(RAIN.speed / top).toFixed(4)});
           float y = ${top.toFixed(1)} * (1.0 - fall);
@@ -76,16 +82,15 @@ export class Rain {
           float base = (muv.x < 0.0 || muv.y < 0.0 || muv.x > 1.0 || muv.y > 1.0) ? 0.0 : texture2D(uMask, muv).g * 510.0; // (D157: onto a roof)
           vec3 p = vec3(xz.x, y + base, xz.y);
           if (end > 0.5) p += vec3(${(RAIN.wind[0] * RAIN.len / RAIN.speed).toFixed(3)}, ${RAIN.len.toFixed(1)}, ${(RAIN.wind[1] * RAIN.len / RAIN.speed).toFixed(3)});
-          vXZ = xz; vEnd = end;
+          vXZ = xz; vSeen = vec2(xz.x, xz.y - p.y * uTan); vEnd = end;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
         }`,
       fragmentShader: `
         uniform sampler2D uMask; uniform vec2 uSize; uniform float uAlpha; uniform float uVoid;
-        varying vec2 vXZ; varying float vEnd;
+        varying vec2 vXZ; varying vec2 vSeen; varying float vEnd;
+        float openAt(vec2 w) { vec2 uv = w / uSize; return (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) ? uVoid : texture2D(uMask, uv).r; } // (D156: past the level's edge — its void's rule)
         void main() {
-          vec2 uv = vXZ / uSize;
-          float open = (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) ? uVoid : texture2D(uMask, uv).r; // (D156: past the level's edge — its void's rule)
-          if (open < 0.5) discard;
+          if (openAt(vXZ) < 0.5 || openAt(vSeen) < 0.5) discard;
           gl_FragColor = vec4(0.78, 0.84, 0.95, uAlpha * (0.35 + 0.65 * vEnd));
         }`,
       transparent: true, depthWrite: false,
@@ -110,12 +115,12 @@ export class Rain {
       uniforms: {
         uTime: { value: 0 }, uCenter: { value: new THREE.Vector2() }, uMask: { value: this.mask },
         uSize: { value: new THREE.Vector2(W * air.cell, H * air.cell) }, uBox: { value: new THREE.Vector2(...RAIN.box) },
-        uAlpha: { value: F.alpha }, uVoid: { value: A.rainVoid === false ? 0 : 1 }, uScale: { value: 400 },
+        uAlpha: { value: F.alpha }, uVoid: { value: A.rainVoid === false ? 0 : 1 }, uScale: { value: 400 }, uTan: { value: TAN_TILT },
       },
       vertexShader: `
         attribute vec3 seed;
-        uniform float uTime; uniform vec2 uCenter; uniform vec2 uBox; uniform sampler2D uMask; uniform vec2 uSize; uniform float uScale;
-        varying vec2 vXZ;
+        uniform float uTime; uniform vec2 uCenter; uniform vec2 uBox; uniform sampler2D uMask; uniform vec2 uSize; uniform float uScale; uniform float uTan;
+        varying vec2 vXZ; varying vec2 vSeen;
         void main() {
           float fall = fract(seed.z + uTime * ${f(F.speed / top)} * (0.8 + 0.4 * seed.x));
           float y = ${top.toFixed(1)} * (1.0 - fall);
@@ -125,17 +130,16 @@ export class Rain {
           vec2 muv = xz / uSize;
           float base = (muv.x < 0.0 || muv.y < 0.0 || muv.x > 1.0 || muv.y > 1.0) ? 0.0 : texture2D(uMask, muv).g * 510.0;
           vec4 mv = modelViewMatrix * vec4(xz.x, y + base, xz.y, 1.0);
-          vXZ = xz;
+          vXZ = xz; vSeen = vec2(xz.x, xz.y - (y + base) * uTan);
           gl_Position = projectionMatrix * mv;
           gl_PointSize = max(1.5, ${f(F.size)} * (0.6 + 0.8 * fract(seed.x * 13.7)) * uScale / -mv.z);
         }`,
       fragmentShader: `
         uniform sampler2D uMask; uniform vec2 uSize; uniform float uAlpha; uniform float uVoid;
-        varying vec2 vXZ;
+        varying vec2 vXZ; varying vec2 vSeen;
+        float openAt(vec2 w) { vec2 uv = w / uSize; return (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) ? uVoid : texture2D(uMask, uv).r; }
         void main() {
-          vec2 uv = vXZ / uSize;
-          float open = (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) ? uVoid : texture2D(uMask, uv).r;
-          if (open < 0.5) discard;
+          if (openAt(vXZ) < 0.5 || openAt(vSeen) < 0.5) discard;
           float d = length(gl_PointCoord - 0.5);
           if (d > 0.5) discard;
           gl_FragColor = vec4(0.92, 0.95, 1.0, uAlpha * (1.0 - smoothstep(0.15, 0.5, d)));

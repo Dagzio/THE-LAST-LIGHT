@@ -41,33 +41,40 @@ const footprint = ([type, x, t]) => [x - LEN[type] / 2, TRACK[t] - 45, x + LEN[t
 // out through the checkpoint
 const PATHS = [
   [270, 1230, 3250, 1320], [270, 1230, 360, 2690], [3160, 1230, 3250, 2530], [270, 2440, 3250, 2530],
-  [1850, 1130, 1950, 2530], [2620, 2530, 2780, 3020], [270, 2690, 360, 2860],
+  [1850, 1130, 1950, 2530], [2620, 2530, 2780, 3020], [270, 2690, 360, 3020], // (D200, the audit FA-02: the breach's track on to the field's edge — it ended cut off in the snow)
 ];
+/** D200 (the audit FA-01): the roads that cross the tracks — a level crossing on each (x0, x1). */
+const CROSSINGS = [[270, 360], [1850, 1950], [3160, 3250]];
 /**
  * D173: a trodden road's plough banks — low strips of deep snow along its long sides (render only), broken where
  * another road or a track bed crosses them.
  */
 function berms(r) {
-  const [x0, y0, x1, y1] = r, alongX = x1 - x0 >= y1 - y0, B = 12, H = 3.2;
+  const [x0, y0, x1, y1] = r, alongX = x1 - x0 >= y1 - y0, B = 26;
   const cuts = [...PATHS.filter((q) => q !== r), ...TRACK.map((y) => [-900, y - 51, 4400, y + 51])];
   const out = [];
-  for (const c of alongX ? [y0, y1] : [x0, x1]) {
+  for (const e of alongX ? [y0, y1] : [x0, x1]) {
+    const c = e + (e === (alongX ? y0 : x0) ? -6 : 6); // (D200: the bank's crest just outside the road's edge)
     const strip = alongX ? [x0, c - B / 2, x1, c + B / 2] : [c - B / 2, y0, c + B / 2, y1];
     const gaps = cuts.filter((q) => q[0] < strip[2] && q[2] > strip[0] && q[1] < strip[3] && q[3] > strip[1])
       .map((q) => (alongX ? [q[0], q[2]] : [q[1], q[3]])).sort((a, b) => a[0] - b[0]);
     let a = alongX ? x0 : y0;
     const end = alongX ? x1 : y1;
     for (const [g0, g1] of [...gaps, [end, end]]) {
-      if (g0 - a > 20) out.push(alongX ? [a, strip[1], g0, strip[3]] : [strip[0], a, strip[2], g0]);
+      if (g0 - a > 20) out.push(alongX ? [a, c, g0] : [a, c, g0]);
       a = Math.max(a, g1);
     }
   }
-  return out.map((rect) => ({ rect, h: H, wall: 'snow_roof', roof: 'flat', top: 'snow', lip: false }));
+  // D200 (the audit FA-02: 12 wide, 3.2 high, the roof's texture — read as dark kerbs): a rounded bank — three steps of
+  // the deep snow (26 / 16 / 8 wide, 1.2 / 2.4 / 3.4 high)
+  return out.flatMap(([a, c, b]) => [[26, 1.2], [16, 2.4], [8, 3.4]].map(([w, h]) => ({
+    rect: alongX ? [a, c - w / 2, b, c + w / 2] : [c - w / 2, a, c + w / 2, b], h, wall: 'snow_roof', roof: 'flat', top: 'snow', lip: false,
+  })));
 }
 // the hall's big things (its grid's way-finding goes round them)
 const HALL_BLOCKS = [[1370, 135, 1590, 225], [1680, 270, 1730, 880], [1260, 660, 1445, 720], [2173, 80, 2425, 320], [2477, 174, 2567, 1038], [2050, 300, 2275, 760],
   // (D173: the hall dressed — the second machines' row, the receiving's crates, the stores by the south wall, the north strip)
-  [1090, 275, 1210, 325], [1100, 538, 1200, 582], [1720, 990, 1772, 1062], [2020, 965, 2158, 1012], [1288, 1022, 1472, 1088], [1960, 200, 2040, 282], [2055, 122, 2150, 160], [1615, 122, 1665, 160]];
+  [1090, 275, 1210, 325], [1100, 538, 1200, 582], [1720, 990, 1772, 1062], [2020, 965, 2158, 1012], [1288, 1022, 1472, 1088], [1985, 130, 2064, 170], [2055, 122, 2150, 160], [1615, 122, 1665, 160]]; // (D200: the north forklift up to its crates)
 
 /**
  * A rect as a grid of rooms for the enemies' way-finding (rule 14: rooms and their openings, no navmesh): nx × ny
@@ -92,6 +99,8 @@ function gridZones(prefix, rect, nx, ny, blocks, floor, light, clear = 26) {
 const YARD = gridZones('y', [0, 1130, 3500, 2520], 7, 4, WAGONS.map(footprint), 'snow', 'dark');
 const HALL = gridZones('h', [902, 90, 2642, 1110], 4, 3, HALL_BLOCKS, 'factory', 'dim');
 const HALL_ROOMS = HALL.zones.map((z) => z.id);
+/** D200: where the hall's light grid puts its pools (rows; x of the lamps hanging over them — data/lighting.js MOODS). */
+const HALL_LAMP_ROWS = [260, 600, 940], HALL_LAMP_X = [1119.5, 1445.75, 1663.25, 1880.75, 2098.25, 2315.75];
 // D172 (the audit: the hall too dark — crates, drums, the men in dark clothes lost on its floor): lit as a working
 // shop (warm lamps) but its west strip under the walkway — the photo's way — left dim (the light counts for the stealth)
 for (const z of HALL.zones) if (!z.id.startsWith('h0_')) z.light = 'warm';
@@ -106,9 +115,10 @@ function fencePanels() {
     out.push({ type: 'ee_fence', x, y: 2690, rot: FACE_S });
   }
   out.push({ type: 'ee_fence_broken', x: 315, y: 2690, rot: FACE_S });
+  out.push({ type: 'ee_fence', x: 2990, y: 2690, rot: FACE_S, w: 40, h: 78 }); // (D200, the audit FA-15: the 40 up to the booth's wall had no panel)
   // D173 (user: "extend the wall" — it ended in the open snow at the map's edge): on past both ends (drawn only)
   for (let x = -45; x > -900; x -= 90) out.push({ type: 'ee_fence', x, y: 2690, rot: FACE_S, solid: false });
-  for (let x = 3545; x < 4400; x += 90) out.push({ type: 'ee_fence', x, y: 2690, rot: FACE_S, solid: false });
+  for (let x = 3555; x < 4400; x += 90) out.push({ type: 'ee_fence', x, y: 2690, rot: FACE_S, solid: false }); // (D200 FA-15: 3545 overlapped the last real panel — a z-fight)
   return out;
 }
 
@@ -163,8 +173,9 @@ export const FACTORY = {
     // D199 (user: "the road crossing the railway — an awful overlay of textures"): a level crossing — the road's own way
     // over the tracks on concrete crossing panels (no gravel, no sleepers under the wheels), the rails running on across
     // it in steel (the bed's two rails, ±28 off its middle)
-    ...TRACK.map((y) => ({ rect: [1850, y - 51, 1950, y + 51], h: 0.6, wall: 'masonry', roof: 'flat', top: 'snow_concrete', lip: false })),
-    ...TRACK.flatMap((y) => [-28, 28].map((o) => ({ rect: [1850, y + o - 1.4, 1950, y + o + 1.4], h: 1.6, wall: 'painted_steel', roof: 'flat', top: 'chequer', lip: false }))),
+    // D200 (the audit FA-01): on all three roads that cross them; the rails in steel the whole way (never lost under a slab)
+    ...CROSSINGS.flatMap(([x0, x1]) => TRACK.map((y) => ({ rect: [x0, y - 51, x1, y + 51], h: 0.6, wall: 'masonry', roof: 'flat', top: 'snow_concrete', lip: false }))),
+    ...TRACK.flatMap((y) => [-28, 28].map((o) => ({ rect: [-900, y + o - 1.4, 4400, y + o + 1.4], h: 1.6, wall: 'painted_steel', roof: 'flat', top: 'chequer', lip: false }))),
   ],
 
   zones: [
@@ -172,10 +183,10 @@ export const FACTORY = {
     { id: 'office', rect: [2183, 90, 2415, 310], floor: 'factory', light: 'warm', wallLights: false, noFloor: true },
     // --- the hall (its grid of rooms), the walkway along its west wall (raised) and its two stairs
     ...HALL.zones,
-    { id: 'stair_n', rect: [842, 90, 902, 200], floor: 'ee_grating', light: 'dim', wallLights: false, steps: { axis: 'y', from: 0, to: 70, n: 6 } },
+    { id: 'stair_n', rect: [842, 90, 902, 200], floor: 'ee_grating', light: 'dim', wallLights: false, steps: { axis: 'y', from: 0, to: 70, n: 6 }, flight: 'ee_stair' }, // (D200, the audit FA-07: drawn once — by its steel flight)
     { id: 'walk_n', rect: [842, 200, 902, 500], floor: 'ee_grating', light: 'dim', wallLights: false, elev: 70, side: 'corrugated', zoom: 1.45, zoomTouch: 1.55 }, // (D173: an overlook — the photo is taken by the deal now)
     { id: 'walk', rect: [842, 500, 902, 1000], floor: 'ee_grating', light: 'dim', wallLights: false, elev: 70, side: 'corrugated' },
-    { id: 'stair_s', rect: [842, 1000, 902, 1110], floor: 'ee_grating', light: 'dim', wallLights: false, steps: { axis: 'y', from: 70, to: 0, n: 6 } },
+    { id: 'stair_s', rect: [842, 1000, 902, 1110], floor: 'ee_grating', light: 'dim', wallLights: false, steps: { axis: 'y', from: 70, to: 0, n: 6 }, flight: 'ee_stair' },
     // --- the yard (its grid), its south strip, the guard booth; the field outside the fence
     ...YARD.zones,
     { id: 'yard_s', rect: [0, 2520, 3010, 2690], floor: 'snow', light: 'dark', wallLights: false },
@@ -196,7 +207,7 @@ export const FACTORY = {
     // the glass office in the hall's north-east corner (its door at the south-west)
     W(2173, 80, 2173, 320, 'glass', [], OFFICE_SILL), W(2425, 80, 2425, 320, 'glass', [], OFFICE_SILL), W(2173, 320, 2425, 320, 'glass', [[2185, 2245]], OFFICE_SILL), // (D173: on a brick half wall)
     // the concrete fence (drawn by its panels: data/props ee_fence) — the breach, the checkpoint; the guard booth on it
-    W(0, 2690, 3010, 2690, 'cfence', [[270, 360], [2600, 2780]]), W(3290, 2690, 3500, 2690, 'cfence'),
+    W(0, 2690, 3010, 2690, 'cfence', [[270, 360], [2600, 2790]]), W(3290, 2690, 3500, 2690, 'cfence'), // (D200, the audit FA-15: the gap to the panels — 10 of wall drawn by none)
     W(3010, 2520, 3290, 2520, 'factory_brick'), W(3010, 2520, 3010, 2690, 'factory_brick', [[2590, 2654]]),
     W(3290, 2520, 3290, 2690, 'factory_brick'), W(3010, 2690, 3290, 2690, 'factory_brick'),
   ],
@@ -230,13 +241,16 @@ export const FACTORY = {
     // low cover between the tracks (places to crouch out of the beams; off the roads)
     { type: 'ee_block', x: 1180, y: 1640 }, { type: 'ee_block', x: 2480, y: 1640 }, { type: 'ee_sleepers', x: 620, y: 1940 },
     { type: 'ee_block', x: 1720, y: 1950 }, { type: 'ee_drum_red', x: 2620, y: 1945 }, { type: 'ee_drum_dark', x: 2645, y: 1958 },
-    { type: 'ee_pipes', x: 2980, y: 2300 }, { type: 'ee_block', x: 1420, y: 2310 }, { type: 'ee_sleepers', x: 3000, y: 1640 },
+    { type: 'ee_pipes', x: 2980, y: 2300 }, { type: 'ee_block', x: 1300, y: 2310 }, { type: 'ee_sleepers', x: 3000, y: 1640 }, // (D200, the audit FA-10: the block off the pipe stack it was buried in)
     // the yard's north wall: its lamps, the gate's beacons, the steam risers (the hall's heating) and their soot
     ...[194, 968, 1601, 2248, 3292].map((x) => ({ type: 'ee_lamp', x, y: 1133.3, rot: FACE_S })),
     { type: 'ee_beacon', x: 1820, y: 1133, rot: FACE_S }, { type: 'ee_beacon', x: 1978, y: 1133, rot: FACE_S },
     { type: 'ee_riser', x: 799, y: 1142, rot: FACE_S }, { type: 'ee_riser', x: 2418, y: 1142, rot: FACE_S },
     { type: 'ee_soot', x: 799, y: 1130.1, rot: FACE_S }, { type: 'ee_soot', x: 2418, y: 1130.1, rot: FACE_S },
-    { type: 'ee_window', x: 1250, y: 1131, rot: FACE_S }, { type: 'ee_window', x: 2250, y: 1131, rot: FACE_S }, { type: 'ee_window', x: 1550, y: 1131, rot: FACE_S },
+    // (D200, the audit FA-11 / closer to L04-2: the gate's lamps on its pillars; the hall's big arched windows, its steam pipe)
+    { type: 'ee_lamp', x: 1800, y: 1133.3, rot: FACE_S }, { type: 'ee_lamp', x: 1998, y: 1133.3, rot: FACE_S },
+    ...[1150, 1380, 2100, 2330].map((x) => ({ type: 'ee_window_arch', x, y: 1131.8, rot: FACE_S })),
+    { type: 'ee_steam_pipe', x: 1500, y: 1136.6, rot: FACE_S }, { type: 'ee_steam_pipe', x: 2540, y: 1136.6, rot: FACE_S },
     { type: 'ee_runoff', x: 1000, y: 1130.1, rot: FACE_S }, { type: 'ee_runoff', x: 2700, y: 1130.1, rot: FACE_S },
     // the hall's gate leaves standing open into the yard
     { type: 'ee_gate_open', x: 1846, y: 1156, rot: FACE_S, yaw: 1.15 }, { type: 'ee_gate_open', x: 1952, y: 1156, rot: FACE_S, yaw: -1.15 },
@@ -258,8 +272,9 @@ export const FACTORY = {
 
     // ===================== the shipping hall (L04-2) =====================
     // the walkway along the west wall: its deck, railing, trestles; the two stairs
-    ...[260, 380, 500, 620, 740, 860, 940].map((y) => ({ type: 'ee_walkway', x: 872, y, rot: FACE_W, elev: 61, solid: false })),
-    ...[260, 380, 500, 620, 740, 860, 940].map((y) => ({ type: 'ee_railing', x: 903, y, rot: FACE_W, elev: 70, solid: false })),
+    // (D200, the audit FA-16: the last piece 80 long — two overlapped 40 in one plane)
+    ...[260, 380, 500, 620, 740, 860, 960].map((y) => ({ type: 'ee_walkway', x: 872, y, rot: FACE_W, elev: 61, solid: false, ...(y === 960 ? { w: 80 } : {}) })),
+    ...[260, 380, 500, 620, 740, 860, 960].map((y) => ({ type: 'ee_railing', x: 903, y, rot: FACE_W, elev: 70, solid: false, ...(y === 960 ? { w: 80 } : {}) })),
     ...[240, 460, 680, 900].map((y) => ({ type: 'ee_trestle', x: 880, y, rot: FACE_W, solid: false, h: 61 })), // (D181: up to the walkway — it rose 41 through it)
     // (D173, user: "the steps run into the wall" — the model is 150 deep and 120 high, the flights 110 × 70: sized to them)
     { type: 'ee_stair', x: 872, y: 145, rot: FACE_S, solid: false, d: 108, h: 72 }, { type: 'ee_stair', x: 872, y: 1055, rot: FACE_N, solid: false, d: 108, h: 72 },
@@ -276,7 +291,7 @@ export const FACTORY = {
     // the deal: the server crates (one on the forklift), the closed crate, the folding table — the laptop, the papers,
     // a mug, a flask — the transit case
     at(H2, 'ee_servers', 1121, 261), at(H2, 'ee_servers', 1206, 410), at(H2, 'ee_crate', 1121, 412),
-    at(H2, 'ee_forklift', 1093, 546, { rot: FACE_E }), at(H2, 'ee_servers', 1183, 545),
+    { type: 'ee_forklift', x: 2150, y: 717, rot: FACE_S }, at(H2, 'ee_servers', 1183, 545), // (D200, the audit FA-08: its forks east, under the crate — they pointed north, the crate 58 off)
     // (D173, the audits: the deal spread over 10 x 20 m, the table 9 m off the crates — one scene now: the table by them,
     // the open crate's lid on the floor by it)
     { type: 'ee_table', x: 2330, y: 640 }, { type: 'ee_laptop', x: 2340, y: 631, elev: 22.5, yaw: -0.26 }, { type: 'ee_papers', x: 2312, y: 642, elev: 22.5, yaw: -0.38 },
@@ -292,13 +307,17 @@ export const FACTORY = {
     { type: 'ee_boxcar_open', x: 2522, y: 384, rot: FACE_W }, { type: 'ee_boxcar_open', x: 2522, y: 828, rot: FACE_W },
     { type: 'ee_boxcar_roof', x: 2522, y: 384, rot: FACE_W, elev: 116, solid: false }, { type: 'ee_boxcar_roof', x: 2522, y: 828, rot: FACE_W, elev: 116, solid: false },
     { type: 'ee_buffer', x: 2522, y: 116, rot: FACE_S }, { type: 'ee_buffer', x: 2522, y: 1084, rot: FACE_N },
+    // D200 (the audit FA-06: the pools of the hall's light grid had no lamp — roofless from the camera): a high-bay lamp
+    // hanging over each pool (data/lighting.js MOODS: warm 230 / dim 300 a cell — h0 x 1119.5; h1–h3 two a cell; the
+    // office's own) — none inside the boxcars (x 2533)
+    ...HALL_LAMP_ROWS.flatMap((y) => HALL_LAMP_X.map((x) => ({ type: 'ee_highbay', x, y }))), { type: 'ee_highbay', x: 2299, y: 200 },
     // the walls: arched windows (north), lamps, the heating's pipes and risers, junction boxes, soot
     ...[1180, 1500, 1820].map((x) => ({ type: 'ee_window_arch', x, y: 91.8, rot: FACE_S })),
     ...[1060, 1340, 1660, 1980].map((x) => ({ type: 'ee_lamp', x, y: 93.3, rot: FACE_S })),
     ...[1100, 1500, 2200, 2400].map((x) => ({ type: 'ee_lamp', x, y: 1106.7, rot: FACE_N })),
     ...[300, 700].map((y) => ({ type: 'ee_lamp', x: 2638.7, y, rot: FACE_W })),
     { type: 'ee_steam_pipe', x: 1300, y: 98, rot: FACE_S }, { type: 'ee_steam_pipe', x: 1420, y: 98, rot: FACE_S },
-    { type: 'ee_riser', x: 1206, y: 105 }, { type: 'ee_riser', x: 1040, y: 105 },
+    { type: 'ee_riser', x: 1206, y: 105 }, { type: 'ee_riser', x: 1066, y: 105 }, // (D200, the audit FA-09: it stood inside the third locker)
     { type: 'ee_junction', x: 1640, y: 92.1, rot: FACE_S }, { type: 'ee_junction', x: 2620, y: 1107.9, rot: FACE_N }, { type: 'ee_junction', x: 1040, y: 1107.9, rot: FACE_N },
     { type: 'ee_soot', x: 1206, y: 90.1, rot: FACE_S }, { type: 'ee_sign', x: 2120, y: 1108.4, rot: FACE_N },
     // D173 (the audits: 47 % of the hall's floor empty, no cover on the ways in): dressed as a working shop — the
@@ -313,7 +332,7 @@ export const FACTORY = {
     { type: 'ee_workbench', x: 1500, y: 600 }, { type: 'ee_workbench', x: 1200, y: 900 },
     ...[1000, 1018, 1036].map((x) => ({ type: 'ee_locker', x, y: 98, rot: FACE_S })),
     { type: 'ee_crate', x: 1655, y: 485 }, { type: 'ee_crate', x: 1655, y: 715 },
-    { type: 'ee_forklift', x: 2000, y: 240, rot: FACE_E }, { type: 'ee_crate', x: 2080, y: 140 }, { type: 'ee_crate', x: 2125, y: 140 },
+    { type: 'ee_forklift', x: 2025, y: 150, rot: FACE_S }, { type: 'ee_crate', x: 2080, y: 140 }, // (D200: its forks to the crates) { type: 'ee_crate', x: 2125, y: 140 },
     { type: 'ee_crate_lid', x: 2102, y: 172, yaw: -0.3 }, { type: 'ee_servers_off', x: 1640, y: 140 },
   ],
 
@@ -323,8 +342,8 @@ export const FACTORY = {
   ],
   lights: [
     { x: 2229, y: 1330, kind: 'lamp', sx: 1.4, sz: 1.4 }, { x: 770, y: 2344, kind: 'lamp', sx: 1.4, sz: 1.4 }, // the braziers
-    { x: 1899, y: 1180, kind: 'lamp', sx: 1.4, sz: 1 }, { x: 3150, y: 2600, kind: 'lamp', sx: 1, sz: 0.8 },
-    { x: 2690, y: 2700, kind: 'red', sx: 0.7, sz: 0.7 }, { x: 2330, y: 640, kind: 'desk', sx: 1.2, sz: 1.2 }, // (D173: the table moved to the crates)
+    { x: 3150, y: 2600, kind: 'lamp', sx: 1, sz: 0.8 }, // (D200, the audit FA-11: the gate's pool — its lamps now; the barrier's red pool on the road gone, its beacon has one)
+    { x: 2330, y: 640, kind: 'desk', sx: 1.2, sz: 1.2 }, // (D173: the table moved to the crates)
     { x: 2238, y: 541, kind: 'rack', sx: 1.3, sz: 1.3 }, { x: 2128, y: 349, kind: 'rack', sx: 1.3, sz: 1.3 }, { x: 2208, y: 716, kind: 'rack', sx: 1.3, sz: 1.3 },
     { x: 2344, y: 205, kind: 'desk', sx: 1.2, sz: 1.2 },
   ],
