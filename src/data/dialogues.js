@@ -14,12 +14,15 @@ export const SPEAKERS = {
   corvin: { nameKey: 'dlg.name.corvin', portrait: 'assets/ui/dialogue/corvin.webp', side: 'left' },
   // D177: Elliot on the trophy phone — TODO his own portrait (the user's); now a caller's silhouette
   elliot: { nameKey: 'dlg.name.elliot', portrait: 'assets/ui/dialogue/elliot_phone.webp', side: 'left' },
+  // D198: Mirek (the user's NEW/dialogue/Mirek.png)
+  mirek: { nameKey: 'dlg.name.mirek', portrait: 'assets/ui/dialogue/mirek.webp', side: 'left' },
 };
 
 const H = (key) => ['handler', key], K = (key) => ['hero', key];
 const V = (key) => ['vance', key], D = (key) => ['dispatcher', key]; // D148
 const C = (key) => ['corvin', key]; // D170
 const E = (key) => ['elliot', key]; // D177
+const MI = (key) => ['mirek', key]; // D198
 
 /** id → lines [speaker, locale key]. */
 export const DIALOGUES = {
@@ -102,6 +105,15 @@ export const DIALOGUES = {
   'vl.key': [H('dlg.vl.10')],                                              // the key: to the gallery
   'vl.seller': [H('dlg.vl.11'), K('dlg.vl.12'), H('dlg.vl.13')],           // [СЦЕНА] the seller is Vance (the key moment)
   'vl.down': [K('dlg.vl.14'), H('dlg.vl.15')],                             // to the private lift
+  // ---- D198: the Alps, level 10 — the lab and the fire (STORY_DESIGN_D133.md §7)
+  'lb.start': [H('dlg.lb.1'), K('dlg.lb.2'), H('dlg.lb.3')],                // the lab: its systems; Mirek behind the airlock
+  'lb.airlock': [H('dlg.lb.4')],                                           // past the beams: the airlock's reader, the turrets
+  'lb.mirek': [MI('dlg.lb.5'), K('dlg.lb.6'), MI('dlg.lb.7')],             // the cell open: Mirek
+  'lb.monitors': [V('dlg.lb.8'), E('dlg.lb.9'), H('dlg.lb.10'), E('dlg.lb.11'), H('dlg.lb.12')], // [СЦЕНА] Elliot shoots Vance, sets the fire
+  'lb.up': [K('dlg.lb.13')],                                               // to the lift with Mirek
+  'lb.fire': [H('dlg.lb.14')],                                             // upstairs: the villa on fire
+  'lb.pad': [H('dlg.lb.15')],                                              // the terrace: the helipad held
+  'lb.end': [E('dlg.lb.16'), H('dlg.lb.17'), MI('dlg.lb.18')],             // the key moment: Elliot to Lyra; Mirek
   // ---- office · stealth
   'stealth.start': [H('dlg.ss.1'), K('dlg.ss.2'), H('dlg.ss.3'), H('dlg.ss.4'), K('dlg.ss.5')],
   'stealth.keycard': [K('dlg.sk.1'), H('dlg.sk.2')],
@@ -153,6 +165,7 @@ export const LEVEL_DIALOGUES = {
   station: { mission: { start: 'st.start' } }, // D185
   chase: { mission: { start: 'ch.start' } }, // D177
   villa: { mission: { start: 'vl.start' } }, // D197
+  lab: { mission: { start: 'lb.start' } }, // D198
 };
 
 /** Letters per second of the typed text (fast — the user asked for a quick typewriter). */

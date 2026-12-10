@@ -1,0 +1,174 @@
+// D198 — the Alps, level 10 "The lab and the fire" (STORY_DESIGN_D133.md §7, IV). Laid out from the user's references
+// and the catalogue's own placement of their objects (props, walls, rooms: lab.props.js, tools/build-alps-lab-layout.py):
+//   L10-1 — the lab under the villa (the area 'lab'): the lift lobby, the two glass labs, the corridor crossed by the
+//   laser beams with the pressure plates, the server hall under it (the way round them — its camera, its guard), the
+//   airlock with the two turrets in their niches, the glass cell where Mirek is held;
+//   L10-2 — the villa's floor on fire (level 9's rooms, burnt — the area 'villa'), the terrace and the helipad on its
+//   ledge east of the villa.
+// Section 1 (the lab): [ОХРАННЫЕ СИСТЕМЫ] the beams by their cycle, the plates, the cameras, the turrets' eyes — one
+// mistake: the lockdown, the turrets' burst, the restart; the airlock by its reader, the cell by its own — Mirek;
+// [СЦЕНА] on the cell's monitors Elliot shoots Vance before the buyers, takes the copy ("I don't sell, Vance. I
+// publish") and sets the villa on fire — the power fails (the systems off). Section 2 (the fire): up by the lift with
+// Mirek; [СОПРОВОЖДЕНИЕ] lead him across the burning villa (the flames burn, they shut doorways; the smoke hides; the
+// guards fight in a panic) to the terrace; [БОЙ] the helipad held by Elliot's men — his helicopter already in the air.
+import { LAB_PROPS, LAB_WALLS, LAB_VILLA_WALLS, LAB_ROOMS, LAB_OPENINGS, LAB_LASERS, LAB_PLATES, LAB_TURRETS, LAB_TERRACE, LAB_HELIPAD } from './lab.props.js';
+import { VILLA_ROOMS, VILLA_OPENINGS, VILLA_POOL } from './villa.props.js';
+
+const PI = Math.PI;
+const W = ([x0, y0, x1, y1, style, gaps]) => ({ x0, y0, x1, y1, style, gaps });
+
+// ------------------------------------------------------------------ the lab (area 'lab') ------------------------------
+const LAB_FLOOR = { l_srv: 'av_lab', l_air: 'av_grating', l_cell: 'av_lab' };
+const LAB_LIGHT = { l_srv: 'dim', l_air: 'cool', l_cell: 'cool', l_nw: 'dim', l_west: 'dim' };
+const LAB_IDS = Object.keys(LAB_ROOMS);
+// ------------------------------------------------------------------ the villa on fire (area 'villa') -----------------
+const V_FLOOR = {
+  v_auc: 'av_limestone', v_lobby: 'av_marble', v_hall_n: 'av_marble', v_pool: 'av_ivory', v_hall_e: 'av_marble', v_sec: 'av_oak',
+  v_hall_ne: 'av_marble', v_hall_sw: 'av_marble', v_suite1: 'av_porcelain', v_suite2: 'av_porcelain', v_suite3: 'av_porcelain',
+  v_hall_s: 'av_marble', v_east_n: 'av_flags', v_plift: 'av_black', v_east_s: 'av_black',
+};
+const V_IDS = Object.keys(V_FLOOR);
+
+// the lift: the lab's (its lobby's west wall) ↔ the villa's staff lift (the lobby — the floor's west end); up only once
+// the power has failed (the fire)
+const STAIRS = [
+  { id: 'l_lift', area: 'lab', needs: 'fire', lift: true, door: { x: 75.75, y: 2010, elev: 0, view: 'al_elevator_open_amber', rot: 3 }, out: [150, 2010, 0], to: 'v_lift', leads: ['villa', 'ledge'] },
+  { id: 'v_lift', area: 'villa', lift: true, door: { x: 116.75, y: 944, elev: 0, view: 'al_elevator_open_blue', rot: 3 }, out: [200, 944, 0], to: 'l_lift', leads: ['lab'] },
+];
+const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, lift: true, x: s.door.x, y: s.door.y, elev: s.door.elev, view: s.door.view, rot: s.door.rot || 0, label: 'hud.lift' });
+
+const ROCK = (rect, h = 160) => ({ rect, h, wall: 'av_rock', roof: 'flat', top: 'av_snow', lip: false });
+const SLAB = (rect, h, top, wall = 'av_concrete') => ({ rect, h, wall, roof: 'flat', top, lip: false });
+// the cameras (systems/Searchlights.js kind 'camera'): seen — the lockdown; the turrets: cameras that fire
+const CAM = (x, y, face, sweep, period, during, h = 90, range = 300, fov = 56) => ({ kind: 'camera', x, y, h, face, sweep, period, range, fov, spot: 1.1, during });
+const SECURE = ['lasers', 'airlock', 'cell'];
+
+export const LAB = {
+  id: 'lab',
+  nameKey: 'level.lab.name',
+  descKey: 'level.lab.desc',
+  location: 'alps',
+  requires: 'villa',
+  preview: 'assets/ui/previews/lab.webp',
+  width: 2420,
+  height: 2840,
+  wallHeight: 96,
+  wallThickness: 20,
+  outdoor: true,
+  playerSpawn: { x: 160, y: 2060, angle: 0 }, // out of the lab's lift
+  menuModes: ['mission'],
+  modes: { mission: {} },
+  loadout: { weapons: ['pistol_sd', 'smg'], grenades: { frag: 2 } },
+  enemyTypes: ['villaGuard', 'mercenary', 'mirek'],
+  sounds: ['heliLoop'],
+  indoor: { areas: ['lab'], zones: V_IDS.filter((id) => id !== 'v_east_n') },
+  // the night round the villa cold (the snow white); the burning floor warm (its fires' own light — LevelFx); the lab cool
+  lighting: { hemi: 0.85, key: 0.5, exposure: 1.1, sky: 0x9fb0c8, ground: 0x6a6e78, sun: 0xc8d4ec, background: 0x03050a, sunDir: [-260, 520, 180] },
+  areaLighting: {
+    lab: { hemi: 0.9, key: 0.2, exposure: 1.05, sky: 0xdfeaff, ground: 0x9aa6b8, sun: 0xd8e6ff, background: 0x020305 },
+    villa: { hemi: 0.82, key: 0.3, exposure: 1.08, sky: 0xffd2a8, ground: 0x9a6448, sun: 0xffb27a, background: 0x05060c },
+    ledge: { hemi: 0.9, key: 0.45, exposure: 1.1, sky: 0xa6b4cc, ground: 0x5a5e6a, sun: 0xc8d4ec, background: 0x03050a },
+  },
+  stairs: STAIRS,
+  // [ОХРАННЫЕ СИСТЕМЫ] the beams, the plates, the turrets (their eyes: the searchlights below) — off with the power
+  security: { lasers: LAB_LASERS, plates: LAB_PLATES, turrets: LAB_TURRETS, off: 'fire', fail: 'lockdown' },
+  // the fire upstairs: its flames (the props), the smoke (the auction hall, suite 2, the lounge's west), from the scene on
+  fire: { on: 'fire', types: { al_fire: 26, al_fire_small: 22 }, smoke: [VILLA_ROOMS.v_auc, VILLA_ROOMS.v_suite2, [543, 101, 880, 400]] },
+  // Elliot's helicopter going off into the dark once Kane is out on the terrace
+  heliAway: { when: 'outside', until: 'padClear', from: [2230, 290], to: [2900, -500], dur: 16 },
+  blocks: [
+    // the rock round the lab; round the villa and its ledge; the pool
+    ROCK([-600, 1400, 0, 2840]), ROCK([2140, 1400, 2420, 2840]), ROCK([-600, 2780, 2420, 3200]), ROCK([0, 1400, 2140, 1530], 40),
+    ROCK([1610, 1530, 2140, 1820]), ROCK([1310, 2215, 2140, 2780]), ROCK([0, 2770, 1310, 2780]),
+    ROCK([-600, -600, 2420, 101], 160), ROCK([-600, 101, 106, 1400], 160), ROCK([1923, 470, 2420, 1400], 160),
+    ROCK([1923, 101, 2060, 230], 60), ROCK([1923, 342, 2060, 470], 60), ROCK([2400, 101, 2420, 470], 60),
+    SLAB([106, 1147, 1923, 1400], 0.5, 'av_snow'),
+    SLAB([VILLA_POOL[0] - 6, VILLA_POOL[1] - 6, VILLA_POOL[2] + 6, VILLA_POOL[3] + 6], 0.4, 'av_pooltile', 'av_steel'), SLAB(VILLA_POOL, 0.6, 'av_pool', 'av_steel'),
+    // the strip over the airlock (the turrets' niches in its face)
+    SLAB([1261, 1945, 1677, 2005], 96, 'av_steel', 'av_labdark'),
+  ],
+
+  zones: [
+    ...LAB_IDS.map((id) => ({ id, rect: LAB_ROOMS[id], floor: LAB_FLOOR[id] || 'av_lab', light: LAB_LIGHT[id] || 'cool', wallLights: false, area: 'lab' })),
+    ...V_IDS.map((id) => ({ id, rect: VILLA_ROOMS[id], floor: V_FLOOR[id], light: id === 'v_east_n' ? 'dark' : 'dim', wallLights: false, area: id === 'v_east_n' ? 'ledge' : 'villa' })),
+    // (the terrace, its bridge and the helipad: out in the snowy night — their own cold light)
+    { id: 'v_bridge', rect: LAB_TERRACE, floor: 'av_grating', light: 'dark', wallLights: false, area: 'ledge' },
+    { id: 'v_pad', rect: LAB_HELIPAD, floor: 'av_helipad', light: 'dark', wallLights: false, area: 'ledge' },
+  ],
+  walls: [...LAB_WALLS.map(W), ...LAB_VILLA_WALLS.map(W)],
+  doors: [
+    // the airlock's west door and the cell's: glass, by their readers
+    { id: 'airlock', x: 1261, y: 2110, axis: 'y', width: 130, kind: 'glass', lock: 'airlockOpen', zones: ['l_main', 'l_air'] },
+    { id: 'cell', x: 1807, y: 2117, axis: 'y', width: 116, kind: 'glass', lock: 'cellOpen', zones: ['l_air', 'l_cell'] },
+  ],
+  openings: [
+    ...LAB_OPENINGS.filter((o) => !(o.zones.includes('l_air'))), ...VILLA_OPENINGS.filter((o) => o.zones.every((z) => z.startsWith('v_'))),
+    { x: 1923, y: 286, zones: ['v_east_n', 'v_bridge'] }, { x: 2060, y: 286, zones: ['v_bridge', 'v_pad'] },
+  ],
+
+  props: [
+    ...LAB_PROPS,
+    // the cell's monitor wall (the buyers' room upstairs on it)
+    { type: 'al_cctv_mosaic_on', x: 1990, y: 1835.6 },
+  ],
+
+  decals: [],
+  lights: [
+    // the lab: the corridor's lights, the server hall's blue, the cell; the beams' red glow at the emitters
+    ...[400, 700, 1000].map((x) => ({ x, y: 2080, kind: 'cool', sx: 1.2, sz: 1 })), ...[500, 900, 1300].map((x) => ({ x, y: 2500, kind: 'rack', sx: 2.2, sz: 2.2 })),
+    { x: 1990, y: 2010, kind: 'cool', sx: 1, sz: 1 }, ...LAB_LASERS.map(([x, y0]) => ({ x, y: y0 + 120, kind: 'red', sx: 0.5, sz: 1.2 })),
+    { x: 1530, y: 2100, kind: 'cool', sx: 1.4, sz: 0.6 },
+    // the villa: the fires' own light (LevelFx), the helipad's markers
+    { x: 2230, y: 290, kind: 'flood', sx: 0.9, sz: 0.9 },
+  ],
+
+  enemies: [
+    // --- the lab (3): lab A's guard, the server hall's walker, the airlock's watch (at its west door)
+    { type: 'villaGuard', x: 568, y: 1718, angle: 0, patrol: [[568, 1718, 4, PI / 2], [820, 1730, 4, PI / 2]] },
+    { type: 'villaGuard', x: 400, y: 2720, angle: 0, torch: true, patrol: [[400, 2720, 3, PI], [1600, 2720, 3, 0], [1600, 2260, 2, PI], [400, 2260, 2, 0]] },
+    { type: 'villaGuard', x: 1180, y: 1990, angle: PI, patrol: [[1180, 1990, 5, PI], [1180, 2180, 4, PI]] },
+    // Mirek in his cell — freed, he keeps after Kane (`follow`); dead: the failure
+    { type: 'mirek', x: 2000, y: 2100, angle: PI, tag: 'mirek', protect: 'mirekKilled', follow: { when: 'cellOpen' } },
+  ],
+
+  pickups: [
+    ...STAIRS.map(doorSpot),
+    { id: 'reader_air', kind: 'inspect', task: 'airlock', x: 1240, y: 2050, h: 40 },
+    { id: 'reader_cell', kind: 'inspect', task: 'cell', x: 1790, y: 2060, h: 40, dialogue: 'lb.mirek' },
+    { id: 'monitors', kind: 'inspect', task: 'scene', x: 1990, y: 1870, h: 52, dialogue: 'lb.monitors' },
+  ],
+
+  // the cameras' / the turrets' eyes raise this "alarm" — the lockdown (no men come: the turrets are its answer)
+  alarm: { radio: 0.2, first: 999, every: [999, 999], group: [0, 0], maxAlive: 0, types: ['villaGuard'], from: { lab: { x: 150, y: 2010 } }, during: [] },
+  searchlights: [
+    CAM(280, 1562, PI * 0.25, 0.5, 8, SECURE), CAM(2035, 1562, PI * 0.75, 0.5, 9, SECURE), CAM(910, 2240, PI / 2, 0.7, 9, SECURE),
+    // the turrets over the airlock: wider eyes, a slow sweep along it
+    ...LAB_TURRETS.map(([x, y], i) => ({ ...CAM(x, y + 10, PI / 2 + (i ? -0.35 : 0.35), 0.8, 7 + i, SECURE, 40, 260, 50), turret: true })),
+  ],
+
+  objectives: [
+    { id: 'lasers', type: 'reach', zone: [1130, 1945, 1261, 2215], room: ['l_air'], security: true, noAlarm: true, alarmFail: 'lockdown', textKey: 'obj.lb.lasers', target: [1200, 2080], done: 'pastLasers' },
+    { id: 'airlock', type: 'inspect', security: true, noAlarm: true, alarmFail: 'lockdown', textKey: 'obj.lb.airlock', target: [1240, 2050], gives: 'airlockOpen', done: 'airlockOpen', startDialogue: 'lb.airlock' },
+    { id: 'cell', type: 'inspect', security: true, noAlarm: true, alarmFail: 'lockdown', textKey: 'obj.lb.cell', target: [1790, 2060], gives: 'cellOpen', done: 'cellOpen' },
+    { id: 'scene', type: 'inspect', textKey: 'obj.lb.scene', target: [1990, 1870], done: 'fire' },
+    { id: 'up', type: 'reach', room: V_IDS, textKey: 'obj.lb.up', target: [75, 2010], done: 'upstairs', startDialogue: 'lb.up' },
+    {
+      id: 'escape', type: 'reach', zone: LAB_TERRACE, escort: 'mirek', textKey: 'obj.lb.escape', target: [1923, 286], done: 'outside', startDialogue: 'lb.fire',
+      // the guards in a panic — fighting whatever moves
+      spawn: [
+        { type: 'villaGuard', x: 802, y: 752, angle: PI, hunt: true }, { type: 'villaGuard', x: 1150, y: 300, angle: PI, hunt: true },
+        { type: 'villaGuard', x: 1360, y: 540, angle: PI, hunt: true }, { type: 'villaGuard', x: 1600, y: 300, angle: PI, hunt: true },
+      ],
+    },
+    {
+      id: 'pad', type: 'clear', tag: 'pad', textKey: 'obj.lb.pad', target: [2230, 290], done: 'padClear', startDialogue: 'lb.pad',
+      spawn: [
+        { type: 'mercenary', x: 2180, y: 200, angle: PI, tag: 'pad' }, { type: 'mercenary', x: 2300, y: 360, angle: PI, tag: 'pad' },
+        { type: 'mercenary', x: 2330, y: 200, angle: PI, tag: 'pad' }, { type: 'mercenary', x: 2160, y: 400, angle: PI, tag: 'pad' },
+      ],
+    },
+    { id: 'end', type: 'call', textKey: 'obj.lb.pad', dialogue: 'lb.end', done: 'heard' },
+    { id: 'exit', textKey: 'obj.lb.exit', target: 'exit' },
+  ],
+  exit: { rect: [2180, 240, 2280, 340], x: 2230, y: 290 },
+};

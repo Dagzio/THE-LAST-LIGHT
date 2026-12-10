@@ -160,7 +160,7 @@ function wireLevelSounds(events, game) {
     const want = {
       rain: A && A.rain ? 1 : 0,
       siren: A && A.siren && run.has && run.has[A.siren] === true ? 1 : 0,
-      heli: lamps && lamps.some((s) => s.on && s.def.kind === 'heli') ? 1 : 0,
+      heli: (lamps && lamps.some((s) => s.on && s.def.kind === 'heli')) || (live && run.level.heliAway && run.has[run.level.heliAway.when] === true && !run.has[run.level.heliAway.until]) ? 1 : 0, // (D198: Elliot's helicopter going off while the pad is fought for)
     };
     for (const key of ['rain', 'siren', 'heli']) {
       const C = AMBIENCE[key];

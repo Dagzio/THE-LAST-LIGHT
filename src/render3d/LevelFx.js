@@ -8,7 +8,7 @@ import * as THREE from '../../lib/three.module.js';
 import { cpuCanvas } from './render-guard.js';
 import { propGeometry, viewTextureOf } from './propViews.js';
 
-const MAX_CONES = 24, MAX_LIGHTS = 8, MAX_LASERS = 5; // (D173: + the hero's)
+const MAX_CONES = 24, MAX_LIGHTS = 8, MAX_LASERS = 9; // (D173: + the hero's; D198: + the lab's beams, the turrets' tracers)
 // D173: the police light bars — their height (units), the strobes' offset across the roof, a strobe's glow size, the
 // blue light's disc on the ground round the car
 const MAX_STROBES = 16;
@@ -16,8 +16,12 @@ const FLASHERS = { mf_police_car: { h: 49, across: 11, size: 34, pool: 230 }, mf
 // D185: the station's alarm lamps — a red pulse on each and its red light on the floor in front, while the alarm rings
 const ALARM_LAMPS = { rs_wall_alarm_off: { h: 70.5, size: 30, pool: 170, ahead: 46 }, rs_wall_alarm_on: { h: 70.5, size: 30, pool: 170, ahead: 46 } };
 // D173: fires — the flames' foot height, their size, the light's disc on the ground (units)
-const MAX_FIRES = 6, MAX_FLAMES = 18;
-const FIRES = { ee_brazier: { h: 30, size: 16, pool: 210 } };
+const MAX_FIRES = 14, MAX_FLAMES = 42; // (D198: the villa on fire)
+const FIRES = { ee_brazier: { h: 30, size: 16, pool: 210 }, al_fire: { h: 2, size: 56, pool: 330 }, al_fire_small: { h: 2, size: 40, pool: 250 } };
+// D198: the villa's smoke — dark soft puffs drifting up over its rects (`level.fire.smoke`), a few each; the lab's beams'
+// height over the floor; the departing helicopter's strobes (`level.heliAway`)
+const MAX_SMOKE = 36, SMOKE = { per: 5, size: [90, 170], rise: 14, life: 7, alpha: 0.42 };
+const BEAM_H = 9;
 const P = new THREE.Vector3(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4();
 const UP = new THREE.Vector3(0, 1, 0), DIR = new THREE.Vector3(), C = new THREE.Color();
 const CONE = { len: 230, width: 150, y: 0.9 };   // the torch's wedge on the floor (units)
@@ -122,6 +126,57 @@ export class LevelFx {
     this.flames.renderOrder = 14;
     this.firePools = add(new THREE.InstancedMesh(dg, new THREE.MeshBasicMaterial({ map: disc, color: 0xff8a3a, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending }), MAX_FIRES));
     this.firePools.renderOrder = 2;
+    // D198: the smoke's puffs (camera-facing, dark, soft — normal blending: they darken what is under them)
+    this.smoke = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: soft, color: 0x1c1a1a, transparent: true, opacity: SMOKE.alpha, depthWrite: false }), MAX_SMOKE));
+    this.smoke.renderOrder = 13;
+  }
+
+  /** D198: the villa's smoke — each rect's puffs rise and swell, looping (game clock), while its fire burns. */
+  _smoke(run, time, faceCam, onScreen) {
+    let n = 0;
+    const F = run.level && run.level.fire;
+    if (F && F.smoke && (!F.on || run.has[F.on] === true)) {
+      for (let r = 0; r < F.smoke.length; r++) {
+        const [x0, y0, x1, y1] = F.smoke[r];
+        for (let i = 0; i < SMOKE.per && n < MAX_SMOKE; i++) {
+          const seed = r * 7.13 + i * 3.71, k = ((time / SMOKE.life) + (seed % 1)) % 1;
+          const x = x0 + (x1 - x0) * ((Math.sin(seed * 12.9) + 1) / 2), y = y0 + (y1 - y0) * ((Math.sin(seed * 78.2) + 1) / 2);
+          if (!onScreen(x, y)) continue;
+          const sz = SMOKE.size[0] + (SMOKE.size[1] - SMOKE.size[0]) * k;
+          P.set(x + Math.sin(time * 0.3 + seed) * 20, 30 + k * SMOKE.rise * SMOKE.life, y); S.set(sz, sz, 1);
+          M.compose(P, faceCam, S); this.smoke.setMatrixAt(n++, M);
+        }
+      }
+    }
+    this.smoke.count = n;
+    if (n) this.smoke.instanceMatrix.needsUpdate = true;
+  }
+
+  /**
+   * D198: the lab's beams (lit ones: a red bar between their emitters) and, on the lockdown, the turrets' bursts — a
+   * flash at each turret and its tracer to the hero, flickering — `lasers` / `glints` from their counts on.
+   */
+  _lab(run, time, faceCam, hero, counts) {
+    const sec = run.mode && run.mode.tasks && run.mode.tasks.security;
+    if (!sec) return;
+    for (const b of sec.beams) {
+      if (!b.on || counts.lasers >= MAX_LASERS) continue;
+      P.set(b.x0, BEAM_H, b.y0); DIR.set(b.x1 - b.x0, 0, b.y1 - b.y0);
+      const len = DIR.length(); DIR.normalize(); Q.setFromUnitVectors(X_AXIS, DIR); S.set(len, 1.4, 1.4);
+      M.compose(P, Q, S); this.lasers.setMatrixAt(counts.lasers++, M);
+    }
+    const T = sec.tripped, turrets = (run.level.security && run.level.security.turrets) || [];
+    if (!T || time - T.at > 1.6) return;
+    for (let i = 0; i < turrets.length; i++) {
+      const [tx, ty] = turrets[i], on = Math.sin(time * 40 + i * 2) > 0;
+      if (!on) continue;
+      if (counts.glints < MAX_LASERS) { P.set(tx, 26, ty); S.setScalar(30); M.compose(P, faceCam, S); this.glints.setMatrixAt(counts.glints++, M); }
+      if (counts.lasers < MAX_LASERS) {
+        P.set(tx, 26, ty); DIR.set(hero.x - tx, 41 - 26, hero.y - ty);
+        const len = DIR.length(); DIR.normalize(); Q.setFromUnitVectors(X_AXIS, DIR); S.set(len, 0.8, 0.8);
+        M.compose(P, Q, S); this.lasers.setMatrixAt(counts.lasers++, M);
+      }
+    }
   }
 
   /** D173: the fires' flames and their light (game clock: a pause holds them). */
@@ -132,6 +187,7 @@ export class LevelFx {
       for (const p of props) {
         const F = FIRES[p.type];
         if (!F || pools >= MAX_FIRES || n + 3 > MAX_FLAMES || !onScreen(p.x, p.y)) continue;
+        const LF = run.level.fire; if (LF && LF.on && run.has && run.has[LF.on] !== true && FIRES[p.type] && p.type.startsWith('al_')) continue; // (D198: not before it catches)
         const ph = (p.x * 0.37 + p.y * 0.71) % 6.28;
         for (let i = 0; i < 3; i++) {
           const t = time * (7 + i * 2.3) + ph + i * 2.1;
@@ -188,6 +244,20 @@ export class LevelFx {
         P.set(p.x, 0.9 + (p.elev || 0), p.y); Q.identity(); S.set(F.pool, 1, F.pool);
         M.compose(P, Q, S); this.strobePools.setMatrixAt(pools, M);
         C.setRGB(0.15, 0.32, 1).multiplyScalar(0.25 + 0.85 * glow); this.strobePools.setColorAt(pools, C); pools++;
+      }
+    }
+    // D198: the departing helicopter — its red and white strobes going off up into the dark (`level.heliAway`)
+    const HA = run.level && run.level.heliAway;
+    if (HA && run.has && run.has[HA.when] === true && n + 2 <= MAX_STROBES) {
+      if (this._heliRun !== run) { this._heliRun = run; this._heliAt = undefined; } // (presentation's own clock of it: render never writes the run)
+      const t0 = this._heliAt ?? (this._heliAt = time), k = Math.min(1, (time - t0) / HA.dur);
+      if (k < 1) {
+        const x = HA.from[0] + (HA.to[0] - HA.from[0]) * k, z = HA.from[1] + (HA.to[1] - HA.from[1]) * k, h = 160 + 380 * k;
+        for (const [ox, col, ph] of [[-16, [1, 0.15, 0.1], 0], [16, [1, 1, 1], 0.5]]) {
+          const pulse = Math.exp(-((((((time + ph) % 1) - 0.1) / 0.06)) ** 2));
+          P.set(x + ox, h, z); S.setScalar(18 + 30 * pulse); M.compose(P, faceCam, S); this.strobes.setMatrixAt(n, M);
+          C.setRGB(col[0], col[1], col[2]).multiplyScalar(0.25 + 1.2 * pulse); this.strobes.setColorAt(n, C); n++;
+        }
       }
     }
     this.strobes.count = n; this.strobePools.count = pools;
@@ -273,6 +343,10 @@ export class LevelFx {
     if (!heli) this.heliGun = null;
     this._strobes(run, time, faceCam, onScreen); // D173
     this._fires(run, time, faceCam, onScreen);   // D173
+    this._smoke(run, time, faceCam, onScreen);   // D198
+    const counts = { lasers, glints };
+    this._lab(run, time, faceCam, hero, counts); // D198
+    lasers = counts.lasers; glints = counts.glints;
     this.cones.count = cones; this.lasers.count = lasers; this.glints.count = glints;
     this.discs.count = this.beams.count = lights;
     for (const im of [this.cones, this.lasers, this.glints, this.discs, this.beams]) im.instanceMatrix.needsUpdate = true;
@@ -329,6 +403,7 @@ export class LevelFx {
     this.dot.visible = false;
     this.strobes.count = this.strobePools.count = 0;
     this.flames.count = this.firePools.count = 0;
+    this.smoke.count = 0; // (D198)
   }
 }
 

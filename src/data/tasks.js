@@ -84,6 +84,14 @@ export const TASKS = {
   // D197 (the Alps, level 9): the guard's uniform — a run faster than `run` × his walk, his shot within `shotFor` s are
   // suspicious; an officer within `check` units fills his meter × `officer` all the same (he knows the faces)
   disguise: { run: 0.8, shotFor: 2, check: 170, officer: 0.5 },
+  // D198 (the Alps, level 10): the lab's beams — lit `on` s, dark `off` s, each the next one `stagger` s later; a plate —
+  // stepped on within `plate` units of its middle; the lockdown — the world goes on `lockdownFor` s under the failure
+  lab: { laser: { on: 2.0, off: 1.6, stagger: 0.7 }, plate: 20, lockdownFor: 1.4 },
+  // D198: the man led out (Mirek) — keeps within `keep` units of the hero, runs beyond `run`; his walk / run (units/s)
+  escort: { keep: 70, run: 220, walkSpeed: 62, runSpeed: 92, arrive: 320 }, // (arrive: an objective's place reached with him this near)
+  // D198: the villa's fire — `dps` to whoever stands in the flames (checked every `every` s; × `protectMult` for the man
+  // led out), the smoke — the guards see × `smokeSight` of the hero in it
+  fire: { dps: 14, every: 0.25, protectMult: 1.5, smokeSight: 0.55 },
   // D197: the pickpocket — within `reach` units of the man, outside his front (`behind` rad off his facing), E held `hold` s
   pickpocket: { reach: 34, behind: 1.9, hold: 1.1 },
   // D176: ankle-deep water (level.water: rects minus the walkways): the walkers slowed, every step heard

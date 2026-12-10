@@ -72,6 +72,7 @@ export class HumanAISystem {
       if (ai.mode === 'grabbed' || e.dummy) { e.vx = 0; e.vy = 0; continue; } // D85: held in a takedown; D88: a dummy
       if (g.reloading && time >= g.reloadEndsAt) { g.reloading = false; g.ammo = g.stats.magazineSize; g.burstLeft = g.stats.burst || 1; }
       if (e.type.sniper) { this._sniper(e, player, dt, time); continue; } // D148
+      if (e.follow) { this._follow(e, player, dt, time); continue; } // D198: Mirek, freed — after the hero
       if (e.civilian) { this._civilian(e, enemies, player, dt, time); continue; } // D173
       if (e.tail) { this._tailWalk(e, dt, time); continue; } // D176: the courier (his own eyes: MissionTasks 'tail')
       if (e.drive) { this._drive(e, player, dt, time); this._shoot(e, player, time); continue; } // D177: a chaser in a vehicle
@@ -418,6 +419,31 @@ export class HumanAISystem {
     }
     if (ai.mode === 'idle') { e.vx = 0; e.vy = 0; return; }
     this._behave(e, p, dt, time); // (his work: the patrol; back to it by 'return')
+  }
+
+  /**
+   * D198 (the Alps, level 10 — [СОПРОВОЖДЕНИЕ]): a man freed keeps after the hero (`follow.when` — the fact that frees
+   * him; before it he stands at his post): through the rooms (no navmesh) when further than TASKS.escort.keep, at a run
+   * when far; close by he stands and looks where the hero looks. Never sees nor fights.
+   */
+  _follow(e, p, dt, time) {
+    const C = TASKS.escort, ai = e.ai, S = e.type.speed;
+    e.vx = 0; e.vy = 0;
+    if (!(this.has && this.has[e.follow.when] === true) || !p.alive) return;
+    ai.mode = 'follow';
+    const d = Math.hypot(p.x - e.x, p.y - e.y);
+    let mx = 0, my = 0, face = Math.atan2(p.y - e.y, p.x - e.x), speed = 0;
+    if (d > C.keep && this._next(e, p.x, p.y, NEXT)) {
+      const dx = NEXT.x - e.x, dy = NEXT.y - e.y, n = Math.hypot(dx, dy) || 1;
+      mx = dx / n; my = dy / n; face = Math.atan2(dy, dx);
+      speed = d > C.run ? C.runSpeed : C.walkSpeed;
+    } else if (d <= C.keep) face = Number.isFinite(p.aimAngle) ? p.aimAngle : face;
+    const x0 = e.x, y0 = e.y, g = this.groundMult ? this.groundMult(e.x, e.y) : 1;
+    if (speed > 0) this.world.move(e, mx * speed * g * dt, my * speed * g * dt, ((e.spawnIdx ?? e.id) & 1) ? 1 : -1, null, BLOCK.MOVE);
+    e.vx = dt > 0 ? (e.x - x0) / dt : 0; e.vy = dt > 0 ? (e.y - y0) / dt : 0;
+    const da = angDiff(face, e.faceAngle), mt = 6 * dt;
+    e.faceAngle += Math.abs(da) <= mt ? da : Math.sign(da) * mt;
+    void S; void time;
   }
 
   /**

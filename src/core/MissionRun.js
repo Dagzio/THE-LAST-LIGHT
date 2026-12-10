@@ -659,6 +659,11 @@ export class MissionRun {
       p.x = p.prevX = x; p.y = p.prevY = y; p.vx = 0; p.vy = 0;
       p.aimAngle = p.bodyAngle = a; p.facingX = Math.cos(a); p.facingY = Math.sin(a);
       tr.moved = true; tr.arrive = q;
+      // D198: a man following the hero comes through with him (behind him, out of the same door)
+      for (const e of this.enemies) {
+        if (!e.alive || !e.follow || this.has[e.follow.when] !== true) continue;
+        e.x = e.prevX = x - Math.cos(a) * 34; e.y = e.prevY = y - Math.sin(a) * 34; e.vx = 0; e.vy = 0; e.faceAngle = a; e.ai.routeGoalX = NaN;
+      }
       this.openDoor(q.id, time);
       this.events.emit('stairs', tr.s.id);
     }

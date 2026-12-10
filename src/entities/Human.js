@@ -56,7 +56,8 @@ export class Human {
     this.noFade = !!spawn.noFade || !!spawn.dead;
     this.elev = spawn.elev || 0; // D148 presentation: drawn this high (the sniper on the crane's walkway)
     this.onlyBy = Array.isArray(spawn.onlyBy) ? spawn.onlyBy : null; // D161: only these weapons hurt him (the sniper's armoured cab)
-    this.protect = !!spawn.protect; // D165: a man to be kept alive (Corvin) — the hero's rounds / grenades pass him; dead → failure
+    this.protect = typeof spawn.protect === 'string' ? spawn.protect : !!spawn.protect; // D165: a man to be kept alive (Corvin) — the hero's rounds / grenades pass him; dead → failure (D198: a string — its own failure)
+    this.follow = spawn.follow || null; // D198: { when } — freed by that fact, he keeps after the hero (Mirek)
     // D173 (user: Mirek loops a search on bare ground, reacts to nothing): a civilian at his work — his patrol's stops are
     // his work (`workStops`: the busy clip there); trouble near (a fight, shots, the alarm) — he runs to `civilian.hide`
     // and stays there until it has been quiet `calm` s, then back to his work; after the fact `after.fact` — at his post

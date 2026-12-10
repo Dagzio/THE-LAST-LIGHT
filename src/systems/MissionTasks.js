@@ -83,6 +83,8 @@ import { SeededRandom } from '../core/SeededRandom.js';
 import { Searchlights } from './Searchlights.js';
 import { SnowTracks } from './SnowTracks.js';
 import { Wading } from './Wading.js';
+import { LabSecurity } from './LabSecurity.js';
+import { Fires } from './Fires.js';
 import { Chase } from './Chase.js';
 import { openAirMap, openAirDistance } from '../core/openAir.js';
 import { BLOCK } from './Collision.js';
@@ -146,6 +148,9 @@ export class MissionTasks {
     this.water = run.level.water ? new Wading(run) : null;
     if (this.water) { const g = (x, y) => this.water.speedAt(x, y); run.ai.groundMult = g; run.controller.groundMult = g; }
     this.tailLost = 0;
+    // D198: the lab's security (its beams, its plates) and the villa's fire (its flames burn, its smoke hides)
+    this.security = run.level.security ? new LabSecurity(run) : null;
+    this.blaze = run.level.fire ? new Fires(run) : null;
     // D197: the disguise (the guards' meter while he is in the uniform); the pickpocket's hold
     this.disguised = false;
     this.suspect = null;         // why he looks suspicious now (a HUD text key) or null
@@ -169,7 +174,7 @@ export class MissionTasks {
     this._unsubs = [
       run.events.on('escaped', (e) => { if (e && e.capture && !run.over) run._setDefeat('escaped'); }),
       run.events.on('kill', (e) => { if (e && e.capture && !e.captured && !run.over) run._setDefeat('targetKilled'); }),
-      run.events.on('kill', (e) => { if (e && e.protect && !run.over) run._setDefeat('protectedKilled'); }), // D165
+      run.events.on('kill', (e) => { if (e && e.protect && !run.over) run._setDefeat(typeof e.protect === 'string' ? e.protect : 'protectedKilled'); }), // D165 (D198: its own reason)
       run.events.on('kill', (e) => { if (e && e.civilian && run.level.noCivilianKills && !run.over) run._setDefeat('civilianKilled'); }), // QA D176
       run.events.on('kill', (e) => { if (e && run.level.noKill && e.killedBy !== 'takedown' && !e.harmless && !run.over) run._setDefeat(run.level.noKill); }), // D185
     ];
@@ -261,6 +266,7 @@ export class MissionTasks {
     if (this._unsub) { this._unsub(); this._unsub = null; }
     for (const u of this._unsubs || []) u();
     this._unsubs = [];
+    if (this.security && this.security._unsub) { this.security._unsub(); this.security._unsub = null; } // D198
   }
 
   get objective() { return this.run.level.objectives[this.run.objectiveIndex] || null; }
@@ -491,6 +497,13 @@ export class MissionTasks {
               : sp > (PLAYER.moveSpeed || 95) * C.run ? 'hud.suspRun' : null;
   }
 
+  /** D198: the man led out (`escort` — his tag) is with the hero (within TASKS.escort.arrive), or none is asked for. */
+  _escorted(o) {
+    if (!o.escort) return true;
+    const p = this.run.player, e = this.run.enemies.find((q) => q.alive && q.tag === o.escort);
+    return !!e && Math.hypot(e.x - p.x, e.y - p.y) <= TASKS.escort.arrive;
+  }
+
   /** D197: how much of his meter a guard fills seeing the hero now (HumanAISystem): 1 — as ever. */
   _disguiseK(e, p) {
     if (!this.disguised || this.suspect) return 1;
@@ -623,7 +636,10 @@ export class MissionTasks {
     this.inspected.add(pk.def.id);
     run.events.emit('inspected', pk.def.id);
     if (pk.def.dialogue) run.events.emit('dialogue', pk.def.dialogue);
-    if (o && o.type === 'inspect' && o.id === pk.def.task && this._spots(o).every((q) => q.taken) && o.done) run.has[o.done] = true;
+    if (o && o.type === 'inspect' && o.id === pk.def.task && this._spots(o).every((q) => q.taken)) {
+      if (o.gives) run.give(o.gives, run.lastTime); // (D198: a reader — its door unlocked)
+      if (o.done) run.has[o.done] = true;
+    }
   }
 
   /**
@@ -749,6 +765,9 @@ export class MissionTasks {
     if (!o || run.over || !p.alive) return;
     if (this.snow) this.snow.update(dt, time); // D165
     if (this.water) this.water.update(dt, time); // D176
+    if (this.security) this.security.update(dt, time); // D198
+    if (this.blaze) this.blaze.update(dt, time); // D198
+    if (run.over) return;
     if (time >= this.timerEnd && !(this.chase && (this.chase.inAir || this.chase.landed))) { this._timeOut(o); return; } // D165 (QA D190: not in the air over the water — the jump is made)
     if (time >= this.fuseAt) this._breach(o, time); // D165
     if (!this.blackoutDone && time >= this.blackoutAt + (o.duration || TASKS.blackout.duration)) this._afterBlackout(o, time); // D165
@@ -759,7 +778,7 @@ export class MissionTasks {
     if (this.lights) this.lights.update(dt, time); // D148
     if (this.pending.length) this._pendingUpdate(time); // D150
     // D145: 'reach' — done once the hero is in its room (the parking crossed: on the service stairs)
-    if (o.type === 'reach' && ((o.room && [].concat(o.room).includes(run.levelWorld.zoneAt(p.x, p.y))) || (o.zone && inRect(o.zone, p.x, p.y)))) { run.has[o.done] = true; return; } // (D169: or any of a list — the hall's grid of rooms; D197: or its rect)
+    if (o.type === 'reach' && ((o.room && [].concat(o.room).includes(run.levelWorld.zoneAt(p.x, p.y))) || (o.zone && inRect(o.zone, p.x, p.y))) && this._escorted(o)) { run.has[o.done] = true; return; } // (D169: or any of a list — the hall's grid of rooms; D197: or its rect; D198: with the man led out)
     // D148: the other sub-tasks of Marseille
     if (o.type === 'call') { if (o.gives) run.give(o.gives, time); if (o.done) run.has[o.done] = true; return; } // (its words played at its start)
     if (o.type === 'clear') { if (!this._tagged(o.tag).length && !this.pending.length && o.done) run.has[o.done] = true; return; }
