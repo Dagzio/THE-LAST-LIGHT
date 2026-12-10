@@ -50,6 +50,24 @@ const BELOW = gridZones('mb', [878, 2744, 2025, 2906], 3, 1, [], 'av_snow', 'dar
 const GARAGE = gridZones('mg', VILLA_GARAGE, 3, 2, [...footOf(CARS, 60), ...footOf(['av_garage_workbench_on', 'av_olive_equipment_crate_closed'], 40)], 'av_garage', 'cool', MT);
 const OUTDOOR = [SLOPES, PLAZA, RAMP, BELOW];
 const LOCKER_ROOMS = ['m_lw', 'm_lk', 'm_le', 'm_lift'];
+/**
+ * D199 (user: "the locker room is very empty, and there are no lockers at all"): the guards' locker rooms as the
+ * reference has them — rows of steel lockers along the walls (now and then one open), changing benches before them, the
+ * mirrors; the east room the kit store (drawer cabinets, kit crates). The line between the rooms' doorways kept clear.
+ */
+const LOCKER_DRESS = [
+  // the middle room (m_lk): its north wall's row, two benches
+  ...Array.from({ length: 13 }, (_, i) => ({ type: i % 4 === 2 ? 'av_steel_locker_open' : 'av_steel_locker_closed', x: 1170 + i * 26, y: 2012, rot: 0 })),
+  { type: 'av_changing_bench', x: 1250, y: 2105, rot: 0 }, { type: 'av_changing_bench', x: 1440, y: 2105, rot: 0 },
+  // the west room (m_lw): its west wall's row, two benches along it, the mirrors on its north wall
+  ...Array.from({ length: 9 }, (_, i) => ({ type: i % 3 === 1 ? 'av_steel_locker_open' : 'av_steel_locker_closed', x: 890, y: 2030 + i * 26, rot: 3 })),
+  { type: 'av_changing_bench', x: 960, y: 2080, rot: 1 }, { type: 'av_changing_bench', x: 960, y: 2215, rot: 1 },
+  { type: 'av_wide_vanity_mirror', x: 1010, y: 2002, rot: 0 }, { type: 'av_single_vanity_mirror', x: 1090, y: 2002, rot: 0 },
+  // the east room (m_le): the kit store
+  ...[1560, 1586, 1612, 1638].map((x) => ({ type: 'av_rolling_drawer_cabinet', x, y: 2014, rot: 0 })),
+  { type: 'av_olive_equipment_crate_closed', x: 1720, y: 2026 }, { type: 'av_olive_equipment_crate_closed', x: 1760, y: 2030, yaw: 0.2 },
+  { type: 'av_olive_equipment_crate_closed', x: 1600, y: 2245 }, { type: 'av_workshop_canister', x: 1640, y: 2250 },
+];
 
 // ------------------------------------------------------------------ the villa (area 'villa') ---------------------------
 const VILLA_FLOORS = {
@@ -162,7 +180,7 @@ export const VILLA = {
     { x: 1049, y: 2272, zones: ['m_lw', GARAGE.at(1049, 2290)] }, { x: 1650, y: 2272, zones: ['m_le', GARAGE.at(1650, 2290)] },
   ],
 
-  props: [...VILLA_PROPS],
+  props: [...VILLA_PROPS, ...LOCKER_DRESS],
 
   decals: [],
   lights: [

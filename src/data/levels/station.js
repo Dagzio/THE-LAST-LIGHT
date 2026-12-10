@@ -81,6 +81,9 @@ const Z_U_MAIN = u('u_main_stair', [1876, 80, 1966, 250], 'rs_blocks', 'dim', { 
 // the city round the station: rooftops across the back street, either side of the garden and the yard, south of the
 // front street; round the chief's floor (its surroundings — the city at night)
 const CITY = (rect, h = 112) => { const w = rect[2] - rect[0], d = rect[3] - rect[1]; return { rect, h, wall: 'bz_stucco', roof: 'gable', ridge: w >= d ? 'x' : 'y', rise: Math.min(80, Math.min(w, d) / 4), tiles: 'bz_tiles' }; };
+// D199 (user: "make the road's lamps realistic — where they stand and where their light comes from"): street lights on the
+// garden's pavement by the kerb (behind the bollards), their arms out over the road, the light under their heads
+const STREET_LIGHTS = [130, 610, 1110, 1560, 2010].map((x) => ({ type: 'street_light', x, y: 3408, rot: 0 }));
 const SLAB = (rect, h, top) => ({ rect, h, wall: 'rs_marble', roof: 'flat', top, lip: false });
 
 // the cameras (systems/Searchlights.js kind 'camera'): [x, y, mount height, facing, sweep ± (rad), period s]
@@ -193,6 +196,7 @@ export const STATION = {
 
   props: [
     ...STATION_PROPS,
+    ...STREET_LIGHTS, // D199
     flight(Z_G_STAIR, 'rs_flight_indoor'), flight(Z_U_SVC, 'rs_flight_indoor'), flight(Z_U_MAIN, 'rs_flight_indoor'),
     // the fire escape's two flights zigzagging up the building's back (the landing and the balcony: station.props.js)
     { type: 'rs_flight_fire', x: 695, y: 1025, w: 30, d: 90, h: 60, elev: 0, rot: 3, steps: 6 },
@@ -206,7 +210,8 @@ export const STATION = {
     { x: 1350, y: 1625, kind: 'lamp', sx: 0.8, sz: 0.7 }, { x: 1580, y: 1668, kind: 'street', sx: 1.3, sz: 0.7 },
     { x: 1908, y: 2130, kind: 'dim', sx: 0.7, sz: 0.9 }, { x: 1921, y: 170, kind: 'dim', sx: 0.7, sz: 0.9 }, { x: 347, y: 170, kind: 'dim', sx: 0.7, sz: 0.9 }, // (the audit: the stairs washed out)
     { x: 1081, y: 3086, kind: 'lamp', sx: 1.6, sz: 1.5 }, // the fountain lit from its rim
-    ...[300, 760, 1200, 1680, 2050].map((x) => ({ x, y: 3420, kind: 'street', sx: 1, sz: 0.8 })), // the front street's lamps
+    // (D199, user: the street's lamps real, their light where their heads are — the pools that lit the road from nothing
+    // gone: the street lights in the props bring theirs)
     // D191: warm lamps — along the building's front (either side of its door), inside the garden's wall, on the paths'
     // corners; the yard: over the garages' doors, along the building's back, the back street
     ...[340, 520, 700, 880, 1280, 1460, 1640, 1820].map((x) => ({ x, y: 2868, kind: 'lamp', sx: 0.9, sz: 0.75 })),
@@ -259,7 +264,7 @@ export const STATION = {
   alarm: { radio: 3, first: 999, every: [999, 999], group: [0, 0], maxAlive: 0, types: ['stationAgent'], from: { yard: { x: 1188, y: 1600 } }, during: [] },
   // the cameras: on poles in the garden, on the front of the building, on the back (the yard)
   searchlights: [
-    CAM(180, 3290, -1.1, 0.4, 8, ZONE1), // (D199: on the west lawn — the gate's inside its blind spot at its foot) CAM(902, 3077, -PI / 2, 0.7, 9, ZONE1), CAM(2030, 3080, -PI / 2 - 0.3, 0.55, 8, ZONE1),
+    CAM(180, 3290, -1.1, 0.4, 8, ZONE1), CAM(902, 3077, -PI / 2, 0.7, 9, ZONE1), CAM(2030, 3080, -PI / 2 - 0.3, 0.55, 8, ZONE1), // (D199: the first on the west lawn — the gate's inner side past its reach)
     CAM(330, 2849, PI / 2 - 0.2, 0.6, 9, ZONE1), CAM(1915, 2849, PI / 2 + 0.2, 0.6, 9, ZONE1),
     CAM(380, 1010.6, PI / 2 - 0.25, 0.6, 9, ['out']), CAM(1290, 1010.6, PI / 2, 0.65, 10, ['out']),
   ],
