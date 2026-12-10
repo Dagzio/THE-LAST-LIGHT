@@ -11,6 +11,7 @@
 // publish") and sets the villa on fire — the power fails (the systems off). Section 2 (the fire): up by the lift with
 // Mirek; [СОПРОВОЖДЕНИЕ] lead him across the burning villa (the flames burn, they shut doorways; the smoke hides; the
 // guards fight in a panic) to the terrace; [БОЙ] the helipad held by Elliot's men — his helicopter already in the air.
+import { PROP_TYPES } from '../props.js';
 import { LAB_PROPS, LAB_WALLS, LAB_VILLA_WALLS, LAB_ROOMS, LAB_OPENINGS, LAB_LASERS, LAB_PLATES, LAB_TURRETS, LAB_TERRACE, LAB_HELIPAD } from './lab.props.js';
 import { VILLA_ROOMS, VILLA_OPENINGS, VILLA_POOL } from './villa.props.js';
 
@@ -46,12 +47,22 @@ const ROCK = (rect, h = 160, solid = false, top = 'av_snow') => ({ rect, h, wall
  */
 const BENCH = { al_rear_lab_counter_closed: 1560.5, al_lab_hood_closed: 1563, al_reagent_chiller_closed_on: 1561, al_instrument_cabinet_on: 1561, al_centrifuge_closed: 1562 };
 const SMALL = new Set(['al_microscope', 'al_lab_analyser', 'al_balance', 'al_graduated_cylinder', 'al_test_tube_rack', 'al_test_tube', 'al_reagent_bottle', 'al_sample_vial', 'al_sample_tray', 'al_sample_box_open', 'al_instrument_stack', 'al_flask']);
-const LABS = [[260, 910, 1699], [1105, 1677, 1733]]; // [x0, x1, the band's south end: the old counters' line + 12]
+const LABS = [[260, 910, 1716], [1105, 1677, 1760]]; // [x0, x1, the band's south end: the old counters' line + ~25]
+/** The middle benches (islands, the computer bench, the side bench): their tops take the instruments lying round them. */
+const TOPS = new Set(['al_lab_island_long', 'al_lab_island_short', 'al_computer_bench', 'al_side_lab_bench']);
 function fixLabs(props) {
   const stackAt = new Map();
+  const tops = props.filter((p) => TOPS.has(p.type)).map((p) => { const t = PROP_TYPES[p.type], odd = (p.rot | 0) % 2 === 1, hw = (odd ? t.d : t.w) / 2, hd = (odd ? t.w : t.d) / 2; return { x0: p.x - hw, x1: p.x + hw, y0: p.y - hd, y1: p.y + hd, h: t.h }; });
+  const onTop = (p, m = 45) => { // (an instrument within m of a bench's top: on it, inside its edge)
+    const b = tops.find((q) => p.x > q.x0 - m && p.x < q.x1 + m && p.y > q.y0 - m && p.y < q.y1 + m);
+    return b ? { ...p, x: Math.min(b.x1 - 4, Math.max(b.x0 + 4, p.x)), y: Math.min(b.y1 - 4, Math.max(b.y0 + 4, p.y)), elev: b.h } : p;
+  };
   return props.map((p) => {
     if (p.type === 'al_access_reader_on' && Math.abs(p.x - 1817.6) < 1 && Math.abs(p.y - 2093.5) < 1) return { ...p, y: 2045 };
     const L = LABS.find(([x0, x1]) => p.x > x0 && p.x < x1);
+    if (L && p.y > L[2] && p.y < 1945 && SMALL.has(p.type)) return onTop(p);
+    if (L && p.type === 'al_monitor_on') return onTop(p, 100); // (lab B's screens: on the computer bench, at its back…)
+    if (L && (p.type === 'al_keyboard' || p.type === 'al_mouse')) { const q = onTop(p, 100); return q === p ? p : { ...q, y: q.y + 13 }; } // (…their keyboards before them)
     if (!L || p.y < 1590 || p.y > L[2]) return p;
     if (BENCH[p.type]) return { ...p, y: BENCH[p.type] };
     if (p.type === 'al_lab_shelf') return { ...p, y: 1555, elev: 27.9, solid: false };
@@ -142,7 +153,7 @@ export const LAB = {
     ...LAB_TURRETS.map(([x]) => ({ type: 'al_turret_prop_stowed', x, y: 1984, elev: 16.8 })),
     // D200 (the audit LB-07: ten candle-sized flames — the reference's villa is ablaze): fire along the hall's north glass,
     // on the auction stage, the lounge's sofa, the bar's end, suite 2 (walk-through: the escort's way stays open)
-    ...[620, 710, 800, 890, 980, 1070, 1160].map((x) => ({ type: 'al_fire', x, y: 128, solid: false, drawn: false })),
+    ...[620, 710, 800, 890, 980, 1070, 1160].map((x) => ({ type: 'al_fire', x, y: 152, solid: false, drawn: false })),
     ...[[262, 240], [372, 232], [472, 242], [773, 426], [985, 950], [1380, 820], [1445, 905], [1480, 975]].map(([x, y]) => ({ type: 'al_fire', x, y, solid: false, drawn: false })),
     // the cell's monitor wall (the buyers' room upstairs on it)
     { type: 'al_cctv_mosaic_on', x: 1990, y: 1835.6 },
