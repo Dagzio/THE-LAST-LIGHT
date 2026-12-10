@@ -102,6 +102,10 @@ const MOVES = [
   ['em_shaded_lamp_on', 425.6, 1621.8, { x: 433, y: 1634 }],
   ['em_pier_lantern_on', 916.8, 1549.4, { elev: 40.5 }], ['em_pier_lantern_on', 1123.2, 1549.4, { elev: 40.5 }],
   ...[[1796.8, 1988.2], [1713.6, 2113], [1897.6, 2135.4]].map(([x, y]) => ['em_pier_lantern_on', x, y, { type: 'em_garden_lamp_on' }]),
+  // (MA-05: the garden gate's piers at its doorway — its drawn opening was 60 wider each side than the railing's gap,
+  // its leaves ran into the hedges; their lanterns with them)
+  ['em_gate_pier', 894.4, 2426.6, { x: 949 }], ['em_gate_pier', 1190.4, 2425, { x: 1139 }], ['em_wall_lantern_on', 894.4, 2440.8, { x: 949 }], ['em_wall_lantern_on', 1190.4, 2439.2, { x: 1139 }],
+  ['em_pier_lantern_on', 889.6, 2421.8, { x: 949 }], ['em_pier_lantern_on', 1195.2, 2420.2, { x: 1139 }],
 ];
 function fixMansion(props) {
   const out = [], seen = new Set(), riders = [];
@@ -126,6 +130,38 @@ function fixMansion(props) {
     ...[[175, 1450], [175, 1600], [260, 1705]].map(([x, y]) => ({ type: 'em_potted_palm', x, y })),
   ];
 }
+
+/**
+ * D200 (the audit B, MA-04 / MA-05: the terrace's balustrade and the garden's railing are hidden walls drawn by their
+ * bays — 20–95 wide holes between the bays blocked the hero with nothing drawn there): every stretch of those two walls
+ * that no bay or pier draws gets bays of its own, sized to fill it (so what stops the hero is what he sees).
+ */
+const RAIL_DRAW = { balustrade: 'em_stone_balustrade', ironfence: 'em_iron_fence_bay' };
+const RAIL_PIECES = new Set(['em_fence_pier', 'em_gate_pier', 'em_stone_balustrade', 'em_iron_fence_bay']);
+function fillRails(props, walls) {
+  const add = [];
+  for (const w of walls) {
+    const type = RAIL_DRAW[w.style];
+    if (!type || w.y0 !== w.y1 || (w.y0 !== 1838 && w.y0 !== 2422)) continue; // (the terrace's, the garden's; the north edge stays a bound)
+    const T = PROP_TYPES[type], on = props.filter((p) => RAIL_PIECES.has(p.type) && Math.abs(p.y - w.y0) < 14);
+    const like = on.find((p) => p.type === type) || { y: w.y0, rot: 2 };
+    const cov = on.map((p) => { const half = (p.w || PROP_TYPES[p.type].w) / 2; return [p.x - half, p.x + half]; });
+    let pieces = [[Math.min(w.x0, w.x1), Math.max(w.x0, w.x1)]];
+    for (const [g0, g1] of w.gaps || []) pieces = pieces.flatMap(([a, b]) => [[a, Math.min(b, g0)], [Math.max(a, g1), b]].filter(([c, d]) => d - c > 0.5));
+    for (const [a, b] of pieces) {
+      const iv = cov.map(([c, d]) => [Math.max(a, c), Math.min(b, d)]).filter(([c, d]) => d > c).sort((u, v) => u[0] - v[0]);
+      let x = a;
+      for (const [c, d] of [...iv, [b, b]]) {
+        if (c - x > 3) { const n = Math.max(1, Math.round((c - x) / T.w)), step = (c - x) / n; for (let k = 0; k < n; k++) add.push({ type, x: Math.round((x + step * (k + 0.5)) * 10) / 10, y: like.y, rot: like.rot, w: Math.round((step + 1) * 10) / 10, h: T.h }); }
+        x = Math.max(x, d);
+      }
+    }
+  }
+  return [...props, ...add];
+}
+
+/** The terrace's balustrade (its steps down to the garden) and the garden's railing (its gate) — hidden walls, drawn by their bays. */
+const RAIL_WALLS = [W(158, 1838, 1902, 1838, 'balustrade', [[328, 456], [896, 1192], [1736, 1840]]), W(0, 2422, 2170, 2422, 'ironfence', [[960, 1128]])]; // (D200 MA-05: the gap between the gate's piers)
 
 export const MANSION = {
   id: 'mansion',
@@ -202,8 +238,7 @@ export const MANSION = {
     W(122, 696, 122, 1116, 'ashlar'), W(876, 696, 876, 1116, 'ashlar'), W(122, 696, 876, 696, 'panelling', [[790, 850]]),
     W(122, 271, 122, 696, 'garage_wall'), W(876, 271, 876, 696, 'garage_wall'), W(122, 271, 876, 271, 'garage_wall', [[200, 420], [560, 780]]),
     // the terrace's balustrade (its steps down to the garden), the garden's railing and its gate, the driveway's
-    W(158, 1838, 1902, 1838, 'balustrade', [[328, 456], [896, 1192], [1736, 1840]]),
-    W(0, 2422, 2170, 2422, 'ironfence', [[968, 1120]]), W(0, 60, 2170, 60, 'balustrade', [[420, 572]]),
+    ...RAIL_WALLS, W(0, 60, 2170, 60, 'balustrade', [[420, 572]]),
   ],
   doors: [
     // the strong room's armoured door — blown by the charge (objective 'vault')
@@ -230,7 +265,7 @@ export const MANSION = {
   ],
 
   props: [
-    ...gateAndPiers(fixMansion(MANSION_PROPS)), // (D173: the gate's leaves, the piers' lanterns; D200: the layout's fixes)
+    ...fillRails(gateAndPiers(fixMansion(MANSION_PROPS)), RAIL_WALLS), // (D173: the gate's leaves, the piers' lanterns; D200: the layout's fixes, the rails' holes filled)
   ],
 
   decals: [{ t: 'scuff', x: 1075, y: 1760, w: 120 }, { t: 'dirt', x: 496, y: 230, w: 160 }, { t: 'scuff', x: 670, y: 300, w: 140 }],
