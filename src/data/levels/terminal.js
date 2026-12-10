@@ -340,7 +340,7 @@ export const TERMINAL = {
     at(P2, 'mt_container_red', 385, 500, { rot: FACE_S }), at(P2, 'mt_container_green', 385, 500, { rot: FACE_N, elev: 78, solid: false }),
     at(P2, 'mt_container_blue', 1378, 419, { rot: FACE_E }), at(P2, 'mt_container_red', 1434, 487, { rot: FACE_W }),
     // the box truck, crates, cages, pallets, cartons, drums
-    at(P2, 'mt_truck', 787, 423, { rot: FACE_W, yaw: 0.4 }),
+    at(P2, 'mt_truck', 787, 423, { rot: FACE_W, yaw: 0.4, row: 42 }), // (D200: parked askew — collision along it, not an unturned box: core/LevelWorld.js `row`)
     at(P2, 'mt_case', 465, 453), at(P2, 'mt_crate', 469, 427), at(P2, 'mt_crate', 469, 427, { elev: 32, solid: false }), at(P2, 'mt_crate', 517, 463),
     ...[0, 1, 2, 3, 4].map((k) => at(P2, 'mt_pallet', 477, 500, { elev: k * 4.5 })),
     at(P2, 'mt_cage_empty', 1237, 415), at(P2, 'mt_crate', 1172, 528), at(P2, 'mt_crate', 1204, 541), at(P2, 'mt_crate', 1248, 511),

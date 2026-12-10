@@ -126,9 +126,32 @@ function fixMansion(props) {
     ...out.map((p) => { if (!p.elev || moved.has(p)) return p; const r = riders.find(([x, y]) => Math.hypot(p.x - x, p.y - y) < 45); return r ? { ...p, x: p.x + r[2], y: p.y + r[3] } : p; }),
     { type: 'em_fence_pier', x: 916.8, y: 1549.4 }, { type: 'em_fence_pier', x: 1123.2, y: 1549.4 },
     { type: 'em_conservatory_table', x: 523, y: 1486, rot: 2 },
-    { type: 'em_large_conservatory_palm', x: 220, y: 1470 }, { type: 'em_large_conservatory_palm', x: 720, y: 1690 },
+    { type: 'em_large_conservatory_palm', x: 220, y: 1470 }, { type: 'em_large_conservatory_palm', x: 700, y: 1680 },
     ...[[175, 1450], [175, 1600], [260, 1705]].map(([x, y]) => ({ type: 'em_potted_palm', x, y })),
   ];
+}
+
+/**
+ * D200 (the audit B, MA-03; tools/check-props.mjs: the six garden beds' hedges were 90-long pieces 160–184 apart — gaps of
+ * 38–95 — and the turned ones collided as boxes that ignored their turn: invisible corners): each bed a closed ring now —
+ * one hedge run along each side of its outline (its corner pieces' places, in order round it), drawn as long as the side,
+ * colliding where it is drawn (props.js `row`). The greenhouse's L of hedge stays as it was.
+ */
+const BEDS = [[60, 1860, 345, 2075], [60, 2100, 345, 2300], [440, 1860, 935, 2060], [1140, 1860, 1725, 2060], [450, 2150, 940, 2345], [1135, 2145, 1645, 2345]];
+function rebuildHedges(props) {
+  const isHedge = (p) => /^em_hedge_/.test(p.type), inBed = (p, r) => p.x >= r[0] && p.x <= r[2] && p.y >= r[1] && p.y <= r[3];
+  const out = props.filter((p) => !(isHedge(p) && BEDS.some((r) => inBed(p, r))));
+  for (const r of BEDS) {
+    const bed = props.filter((p) => isHedge(p) && inBed(p, r)), corners = bed.filter((p) => /corner/.test(p.type));
+    if (corners.length < 3) continue;
+    const cx = bed.reduce((s, p) => s + p.x, 0) / bed.length, cy = bed.reduce((s, p) => s + p.y, 0) / bed.length;
+    corners.sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
+    corners.forEach((a, i) => {
+      const b = corners[(i + 1) % corners.length], len = Math.hypot(b.x - a.x, b.y - a.y);
+      out.push({ type: 'em_hedge_straight', x: Math.round((a.x + b.x) * 5) / 10, y: Math.round((a.y + b.y) * 5) / 10, rot: 0, w: Math.round(len + 14), yaw: Math.round(Math.atan2(b.y - a.y, b.x - a.x) * 1000) / 1000 });
+    });
+  }
+  return out;
 }
 
 /**
@@ -265,7 +288,7 @@ export const MANSION = {
   ],
 
   props: [
-    ...fillRails(gateAndPiers(fixMansion(MANSION_PROPS)), RAIL_WALLS), // (D173: the gate's leaves, the piers' lanterns; D200: the layout's fixes, the rails' holes filled)
+    ...fillRails(gateAndPiers(rebuildHedges(fixMansion(MANSION_PROPS))), RAIL_WALLS), // (D173: the gate's leaves, the piers' lanterns; D200: the layout's fixes, the rails' holes filled)
     // D200 (the audit B, MA-02: 15 spruces in the 1294 × 845 wood east of the garage — L05-2 is a dense wood): 26 more,
     // 75 apart at least, off the drive (x 1960–2120) and the walls (3D, one instanced mesh a kind — trainingTree.js)
     ...[[1182, 947], [1906, 357], [1751, 763], [1877, 910], [1327, 917], [1936, 440], [1835, 485], [1891, 1022], [1361, 796], [1535, 476], [1874, 578], [1947, 557], [1551, 855],

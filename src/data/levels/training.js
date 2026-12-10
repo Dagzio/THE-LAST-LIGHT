@@ -145,7 +145,7 @@ export const TRAINING = {
     // D117 (user's sketch): a sandbag U opening north — the bottom wall, two slanted wings (yaw), three crouched dummies
     // inside it; the grenade chest south of it, lengthwise
     { type: 'sandbags', x: 1925, y: 292 }, { type: 'sandbags', x: 2015, y: 292 },
-    { type: 'sandbags', x: 1855, y: 240, yaw: Math.atan2(104, 50) }, { type: 'sandbags', x: 2085, y: 240, yaw: Math.atan2(104, -50) },
+    { type: 'sandbags', x: 1855, y: 240, yaw: Math.atan2(104, 50), row: 12 }, { type: 'sandbags', x: 2085, y: 240, yaw: Math.atan2(104, -50), row: 12 }, // (D200: turned — collision along them, core/LevelWorld.js `row`)
     { type: 'supply_chest_open', x: 1970, y: 430, rot: 0 }, { type: 'barrel', x: 1730, y: 160 }, { type: 'crate_wood', x: 2200, y: 520 },
     { type: 'signal_amber', x: 2050, y: 545 },
     // --- F roll yard: jersey barriers, hurdles, the blue mats (roll across them)

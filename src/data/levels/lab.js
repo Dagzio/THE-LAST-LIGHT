@@ -12,6 +12,7 @@
 // Mirek; [СОПРОВОЖДЕНИЕ] lead him across the burning villa (the flames burn, they shut doorways; the smoke hides; the
 // guards fight in a panic) to the terrace; [БОЙ] the helipad held by Elliot's men — his helicopter already in the air.
 import { PROP_TYPES } from '../props.js';
+import { treesOnRocks, pushOffWalls } from './placement.js';
 import { LAB_PROPS, LAB_WALLS, LAB_VILLA_WALLS, LAB_ROOMS, LAB_OPENINGS, LAB_LASERS, LAB_PLATES, LAB_TURRETS, LAB_TERRACE, LAB_HELIPAD } from './lab.props.js';
 import { VILLA_ROOMS, VILLA_OPENINGS, VILLA_POOL } from './villa.props.js';
 
@@ -38,7 +39,7 @@ const STAIRS = [
 ];
 const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, lift: true, x: s.door.x, y: s.door.y, elev: s.door.elev, view: s.door.view, rot: s.door.rot || 0, label: 'hud.lift' });
 
-const ROCK = (rect, h = 160, solid = false, top = 'av_snow') => ({ rect, h, wall: 'av_rock', roof: 'flat', top, lip: false, solid }); // (D200: solid — core/LevelWorld.js; underground — bare rock on top)
+const ROCK = (rect, h = 160, solid = false, top = 'av_snow') => ({ rect, h, wall: 'av_rockface', roof: 'flat', top, lip: false, solid }); // (D200: solid — core/LevelWorld.js; underground — bare rock on top)
 /**
  * D200 (the audit C, LB-04: the generator mapped the slanted reference to the floor — the rear counters stood 150–180
  * off the north walls, their instruments on the floor between): the counters, the hoods, the chiller and the cabinet
@@ -53,12 +54,28 @@ const TOPS = new Set(['al_lab_island_long', 'al_lab_island_short', 'al_computer_
 function fixLabs(props) {
   const stackAt = new Map();
   const tops = props.filter((p) => TOPS.has(p.type)).map((p) => { const t = PROP_TYPES[p.type], odd = (p.rot | 0) % 2 === 1, hw = (odd ? t.d : t.w) / 2, hd = (odd ? t.w : t.d) / 2; return { x0: p.x - hw, x1: p.x + hw, y0: p.y - hd, y1: p.y + hd, h: t.h }; });
+  const topOf = (p, m) => tops.find((q) => p.x > q.x0 - m && p.x < q.x1 + m && p.y > q.y0 - m && p.y < q.y1 + m);
+  // (a row of test tubes, of vials goes up as one — shifted together inside the top's edge, never squeezed to a point)
+  const shiftOf = new Map(), want = props.filter((p) => { const L = LABS.find(([x0, x1]) => p.x > x0 && p.x < x1); return L && p.y > L[2] && p.y < 1945 && SMALL.has(p.type) && topOf(p, 45); });
+  const seen = new Set();
+  for (const p of want) {
+    if (seen.has(p)) continue;
+    const group = [p]; seen.add(p);
+    for (let i = 0; i < group.length; i++) for (const q of want) if (!seen.has(q) && q.type === group[i].type && Math.hypot(q.x - group[i].x, q.y - group[i].y) < 20) { seen.add(q); group.push(q); }
+    const b = topOf(p, 45), gx0 = Math.min(...group.map((q) => q.x)), gx1 = Math.max(...group.map((q) => q.x)), gy0 = Math.min(...group.map((q) => q.y)), gy1 = Math.max(...group.map((q) => q.y));
+    const fit = (g0, g1, t0, t1) => (g1 - g0 > t1 - t0 - 8 ? (t0 + t1) / 2 - (g0 + g1) / 2 : g0 < t0 + 4 ? t0 + 4 - g0 : g1 > t1 - 4 ? t1 - 4 - g1 : 0);
+    const dx = fit(gx0, gx1, b.x0, b.x1), dy = fit(gy0, gy1, b.y0, b.y1);
+    for (const q of group) shiftOf.set(q, [dx, dy, b.h]);
+  }
   const onTop = (p, m = 45) => { // (an instrument within m of a bench's top: on it, inside its edge)
-    const b = tops.find((q) => p.x > q.x0 - m && p.x < q.x1 + m && p.y > q.y0 - m && p.y < q.y1 + m);
+    const s = shiftOf.get(p);
+    if (s) return { ...p, x: p.x + s[0], y: p.y + s[1], elev: s[2] };
+    const b = topOf(p, m);
     return b ? { ...p, x: Math.min(b.x1 - 4, Math.max(b.x0 + 4, p.x)), y: Math.min(b.y1 - 4, Math.max(b.y0 + 4, p.y)), elev: b.h } : p;
   };
   return props.map((p) => {
     if (p.type === 'al_access_reader_on' && Math.abs(p.x - 1817.6) < 1 && Math.abs(p.y - 2093.5) < 1) return { ...p, y: 2045 };
+    if (p.type === 'al_rear_lab_counter_closed' && p.y === 1721.5 && (p.x === 1210.3 || p.x === 1263.6)) return null; // (D200: under lab B's two hoods — the hoods stand on their own cabinets)
     const L = LABS.find(([x0, x1]) => p.x > x0 && p.x < x1);
     if (L && p.y > L[2] && p.y < 1945 && SMALL.has(p.type)) return onTop(p);
     if (L && p.type === 'al_monitor_on') return onTop(p, 100); // (lab B's screens: on the computer bench, at its back…)
@@ -72,7 +89,29 @@ function fixLabs(props) {
     let elev = (p.elev || 0) > 30 ? p.elev + 27.9 : 27.9; // (on a shelf before: on it, on the counter now)
     if (p.type === 'al_instrument_stack' && !(p.elev > 30)) { const key = Math.round(p.x); const n = stackAt.get(key) || 0; stackAt.set(key, n + 1); elev += n * 7.5; }
     return { ...p, x: p.x < 1192 && p.x > 1105 ? 1196 : p.x, y: 1553 + k * 15, elev };
-  });
+  }).filter(Boolean);
+}
+/**
+ * D200 (tools/check-props.mjs on the burning villa): the pines round it stood in the frame's rock and into its outer
+ * walls — on the rock's top, clear of the walls; rubble, beams, slabs, nightstands, a cabinet, planters, a toilet sunk
+ * into walls and the suites' glass — pushed off; the suites' tables in front of their loveseats (they stood in them);
+ * wall things in doorways — along their walls; the terrace's rail and its planter inside the rock beside the bridge — on
+ * the bridge's edge / gone.
+ */
+const LAB_ROCK_TOPS = [[[-600, -600, 2420, 101], 160], [[-600, 101, 106, 1400], 160], [[1923, 470, 2420, 1400], 160], [[1923, 101, 2060, 230], 60], [[1923, 342, 2060, 470], 60], [[2400, 101, 2420, 470], 60]];
+function fixBurningVilla(props) {
+  const out = [];
+  for (const p of props) {
+    if (p.type === 'al_suite_table' && p.y > 940 && p.y < 970) { out.push({ ...p, y: p.y - 30 }); continue; }
+    if (p.type === 'al_lit_planter_on' && Math.abs(p.x - 1931) < 2 && Math.abs(p.y - 408) < 2) continue;
+    if (p.type === 'al_terrace_rail' && Math.abs(p.x - 1969) < 2 && Math.abs(p.y - 393) < 2) { out.push({ ...p, y: 338 }); continue; }
+    if (p.type === 'al_access_reader_off' && Math.abs(p.x - 249.4) < 1 && Math.abs(p.y - 2036.5) < 1) { out.push({ ...p, y: 1990 }); continue; }
+    if (p.type === 'al_wall_scorch' && Math.abs(p.x - 532) < 2 && Math.abs(p.y - 268) < 2) { out.push({ ...p, y: 320 }); continue; }
+    if (p.type === 'al_villa_sconce_on' && Math.abs(p.x - 1796) < 2 && Math.abs(p.y - 252) < 2) { out.push({ ...p, y: 320 }); continue; }
+    out.push(p);
+  }
+  const walls = [...LAB_VILLA_WALLS, [808, 1147, 968, 1147, 'edge']];
+  return pushOffWalls(treesOnRocks(out, LAB_ROCK_TOPS, walls.filter((w) => w[1] <= 1147 && w[3] <= 1147), /pine/), walls, /rubble|charred_beam|broken_slab|nightstand|guest_cabinet|villa_planter|suite_toilet/);
 }
 const SLAB = (rect, h, top, wall = 'av_concrete') => ({ rect, h, wall, roof: 'flat', top, lip: false });
 // the cameras (systems/Searchlights.js kind 'camera'): seen — the lockdown; the turrets: cameras that fire
@@ -148,7 +187,7 @@ export const LAB = {
   ],
 
   props: [
-    ...fixLabs(LAB_PROPS),
+    ...fixBurningVilla(fixLabs(LAB_PROPS)),
     // D200 (the audit LB-05): the turrets' guns on their housings, stowed (render: LevelFx flashes them on the lockdown)
     ...LAB_TURRETS.map(([x]) => ({ type: 'al_turret_prop_stowed', x, y: 1984, elev: 16.8 })),
     // D200 (the audit LB-07: ten candle-sized flames — the reference's villa is ablaze): fire along the hall's north glass,

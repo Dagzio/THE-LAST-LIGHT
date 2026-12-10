@@ -1012,6 +1012,7 @@ export const PROP_MODELS = {
   av_velvet_rope: { view: 'velvet_rope', atlas: 'alps_l09' },
   av_villa_wall_sconce_on: { view: 'villa_wall_sconce_on', atlas: 'alps_l09', wall: true, at: 54, lift: 1.6 },
   av_wheel_stop: { view: 'wheel_stop', atlas: 'alps_l09' },
+  alps_boulder: { custom: 'tree', tree: { kind: 'bush', clumps: 3, snow: 0.95, dark: 0x3c4149, tip: 0x858b94, snowCol: 0xe8edf2 } }, // D200 (user: the villa's verges): a snowy boulder — lumps of rock, snow on top
   av_white_branch_tree: { view: 'white_branch_tree', atlas: 'alps_l09', custom: 'tree', tree: { kind: 'bare', bark: 0xbdbab2, tip: 0xe6e4de } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
   av_white_parking_suv_lights_off: { view: 'white_parking_suv_lights_off', atlas: 'alps_l09', custom: 'car', car: { kind: 'suv', paint: [0xd9dbde, 0xf1f2f3, 0xb9bcc0, 0x5c6066, 0xa7aaae] } },
   av_wide_snowy_planter: { view: 'wide_snowy_planter', atlas: 'alps_l09' },

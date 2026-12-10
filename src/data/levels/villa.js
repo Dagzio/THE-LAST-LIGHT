@@ -13,6 +13,8 @@
 // lift); the officers check every face up close — kept away from; [ЖУЧКИ] three bugs: the bar, the organiser's podium,
 // the buyer's case; [КАРМАННАЯ КРАЖА] the private lift's key from the security chief's pocket; [СЦЕНА] from the gallery
 // the auction: Lyra hears the seller — Vance. Down by the private lift.
+import { PROP_TYPES } from '../props.js';
+import { treesOnRocks } from './placement.js';
 import { VILLA_PROPS, VILLA_WALLS, VILLA_ROOMS, VILLA_OPENINGS, VILLA_ROAD, VILLA_ROAD_HALF, VILLA_ROCKS, VILLA_POOL, VILLA_GARAGE, VILLA_BOOTH, VILLA_RESTRICTED } from './villa.props.js';
 
 const PI = Math.PI;
@@ -45,7 +47,7 @@ function gridZones(prefix, rect, nx, ny, blocks, floor, light, extra = {}, clear
  * things inside it, the glazed entry in its doorway (closed — the villa is not walked into from the snow), the strays.
  */
 const ROCK_FIX = { '405,1880,736,2128': [405, 1880, 736, 2053], '256,2360,486,2520': [256, 2360, 466, 2445], '0,1400,378,1664': [0, 1400, 378, 1634], '634,2552,810,2744': [664, 2552, 810, 2744] };
-const ROCKS = VILLA_ROCKS.map((r) => ROCK_FIX[r.join(',')] || r);
+const ROCKS = VILLA_ROCKS.map((r) => ROCK_FIX[r.join(',')] || r), ROCK_H = 44;
 /** [type ('*': any), x, y, patch | null (gone)] — matched within 1.5 units. */
 const PROP_FIX = [
   ['av_silver_parking_fastback_lights_off', 1398.6, 1681.6, { rot: 3 }], ['av_black_parking_suv_lights_off', 1547.1, 1672, { rot: 3 }],
@@ -72,6 +74,13 @@ const PROP_FIX = [
   ['av_branch_vase', 651.1, 907.6, { x: 700, y: 962, elev: 33.6 }], ['av_branch_vase', 1014.5, 907.6, { x: 972, y: 962, elev: 33.6 }],
   // (VI-07: the workbench's things lay on the floor north of it — on its top now; the cans by its end)
   ['av_bench_vise', 1823.9, 2385.6, { x: 1815, y: 2418, elev: 30 }], ['av_hand_tools', 1772.6, 2382.4, { y: 2420, elev: 30 }], ['av_hand_tools', 1838.7, 2384, { x: 1795, y: 2422, elev: 30 }],
+  // (D200, tools/check-props.mjs: the showers / a toilet sunk into the suites' glass, a palm into a wall; wall things in
+  // doorways — along their walls; a window on a glass wall gone, one in a doorway moved)
+  ['av_glass_shower_closed', 1164, 752, { y: 742 }], ['av_glass_shower_closed', 1369, 752, { y: 742 }], ['av_glass_shower_closed', 1642.4, 760.6, { y: 742 }],
+  ['av_suite_toilet', 1629.7, 755, { x: 1594, y: 746 }], ['av_guest_tea_table', 1204, 965, { y: 940 }], ['av_indoor_floor_palm', 1524, 919, { x: 1546 }],
+  ['av_villa_wall_sconce_on', 2035.6, 2462.4, { y: 2420 }], ['av_villa_wall_sconce_on', 553.6, 241.2, { y: 300 }], ['av_villa_wall_sconce_on', 1220.6, 405, { y: 350 }],
+  ['av_panoramic_window_intact', 532.4, 193.6, null], ['av_panoramic_window_intact', 1774.4, 197.8, { y: 330 }],
+  ['av_road_bollard_on', 72.7, 2880.2, null],
   ['av_workshop_canister', 1756.4, 2366.4, { x: 1738, y: 2424 }], ['av_workshop_canister', 1768.5, 2369.6, { x: 1742, y: 2433 }], ['av_workshop_canister', 1796.9, 2377.6, { x: 1735, y: 2441 }],
 ];
 function fixProps(props) {
@@ -96,7 +105,107 @@ function regularHall(props) {
   rows.forEach((y, j) => chairs.filter((p) => p.y === y).sort((a, b) => a.x - b.x).forEach((p, i) => place.set(p, { x: (i < 5 ? 232 : 405 - 5 * 23) + i * 23, y: 515 + j * 32.5 })));
   return props.filter((p) => !(p.type === 'av_glass_balustrade_intact' && p.x < 700 && p.y < 900)).map((p) => (place.has(p) ? { ...p, ...place.get(p) } : p));
 }
-const PROPS = regularHall(fixProps(VILLA_PROPS));
+/**
+ * D200 (user: "on the villa's road there are things like benches or walls on the verges, firs in the middle of the
+ * asphalt"; the audit VI-03 / VI-04): the road's 20 picked points drawn as a polygon with a kink at each — a smooth line
+ * now (Catmull-Rom through them, a point every ~24); its 13 guard-rail pictures stood at odd angles along it, some on the
+ * asphalt (and collided as boxes that ignored their turn — invisible walls): gone, a continuous steel rail drawn along the
+ * bends' outer side instead (render3d/ChaseRoad.js `rails` with a side; render only — the hero still steps off the road
+ * into the snow); the trees and shrubs on the asphalt or its edge moved off it.
+ */
+function smoothRoad(P, step = 24) {
+  const out = [];
+  for (let i = 0; i < P.length - 1; i++) {
+    const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+    const n = Math.max(1, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / step));
+    for (let k = 0; k < n; k++) {
+      const t = k / n, t2 = t * t, t3 = t2 * t;
+      const f = (a, b, c, d) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3);
+      out.push([Math.round(f(p0[0], p1[0], p2[0], p3[0]) * 10) / 10, Math.round(f(p0[1], p1[1], p2[1], p3[1]) * 10) / 10]);
+    }
+  }
+  out.push(P[P.length - 1]);
+  return out;
+}
+const ROAD = smoothRoad(VILLA_ROAD).filter(([x], i, a) => x <= 905 || i === 0), HALF_ROAD = VILLA_ROAD_HALF; // (D200, tools/check-props.mjs: it ran on over the plaza's paving under the booth — it ends at the barrier)
+const segDist = (px, py, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / l)); return Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy); };
+/** The road's nearest point to (x, y): [distance, index of the segment]. */
+function roadNear(x, y) { let d = Infinity, k = 0; for (let i = 0; i < ROAD.length - 1; i++) { const e = segDist(x, y, ROAD[i], ROAD[i + 1]); if (e < d) { d = e; k = i; } } return [d, k]; }
+/** The bends' outer sides: [s0, s1, side (+1 the road's left, −1 its right)] where it turns sharper than ~1 rad in 480. */
+function bendRails(P, minTurn = 0.05) {
+  const n = P.length, cum = [0];
+  for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const turn = P.map((_, i) => { if (!i || i === n - 1) return 0; const [a, b, c] = [P[i - 1], P[i], P[i + 1]]; const d = Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]); return Math.atan2(Math.sin(d), Math.cos(d)); });
+  const sm = turn.map((_, i) => { let t = 0, k = 0; for (let j = i - 2; j <= i + 2; j++) if (j >= 0 && j < n) { t += turn[j]; k++; } return t / k; });
+  // (the rail's side point not on another leg of the road — a hairpin's legs lie close)
+  const clear = (i, side) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], h = Math.atan2(b[1] - a[1], b[0] - a[0]); const x = P[i][0] + Math.sin(h) * side * HALF_ROAD, y = P[i][1] - Math.cos(h) * side * HALF_ROAD; for (let j = 0; j < n - 1; j++) if (Math.abs(j - i) > 8 && segDist(x, y, P[j], P[j + 1]) < HALF_ROAD + 20) return false; return true; };
+  const side = sm.map((t, i) => { const sd = Math.abs(t) < minTurn ? 0 : t > 0 ? 1 : -1; return sd && clear(i, sd) ? sd : 0; });
+  const runs = [];
+  for (let i = 0; i < n; i++) {
+    if (!side[i]) continue;
+    const last = runs[runs.length - 1];
+    if (last && last.side === side[i] && i - last.i1 <= 3) last.i1 = i; else runs.push({ side: side[i], i0: i, i1: i });
+  }
+  return runs.filter((r) => cum[r.i1] - cum[r.i0] >= 48).map((r) => [Math.max(0, cum[r.i0] - 48), Math.min(cum[n - 1], cum[r.i1] + 48), r.side]);
+}
+const ROAD_RAILS = bendRails(ROAD);
+/** Trees, shrubs and bollards on the asphalt or its very edge — out along the road's normal (gone if a rock is there). */
+function offTheRoad(props, rocks) {
+  const out = [];
+  for (const p of props) {
+    if (p.type === 'av_straight_road_guardrail') continue; // (the rail is drawn along the road now)
+    if (p.type === 'av_road_bollard_on' && p.y > 2906) continue; // (VI-22: one outside the map)
+    const tree = /fir|shrub|pine|spruce/.test(p.type), bollard = p.type === 'av_road_bollard_on';
+    if (!tree && !bollard) { out.push(p); continue; }
+    const t = PROP_TYPES[p.type], r = Math.max(t.w, t.d) / 2, need = HALF_ROAD + r + (tree ? 22 : 14);
+    const [d, k] = roadNear(p.x, p.y);
+    if (d >= need) { out.push(p); continue; }
+    const a = ROAD[k], b = ROAD[k + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    const sd = Math.sign((p.x - a[0]) * (-dy / l) + (p.y - a[1]) * (dx / l)) || 1; // (which side of the road it is on)
+    const tt = Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.y - a[1]) * dy) / (l * l))), cx = a[0] + dx * tt, cy = a[1] + dy * tt;
+    const q = { ...p, x: Math.round((cx + (-dy / l) * sd * need) * 10) / 10, y: Math.round((cy + (dx / l) * sd * need) * 10) / 10 };
+    if (rocks.some(([x0, y0, x1, y1]) => q.x > x0 - r && q.x < x1 + r && q.y > y0 - r && q.y < y1 + r) || roadNear(q.x, q.y)[0] < need - 2) continue;
+    out.push(q);
+  }
+  return out;
+}
+/**
+ * D200 (tools/check-props.mjs): the firs and shrubs round the villa's floor stood in the frame's rock (160 high) and into
+ * the villa's outer walls and glass; on the slopes some stood inside the rocks — each on its rock's top now (`elev`),
+ * the ones by the villa's walls 36 off them; a small fir standing in a tall one's crown gone.
+ */
+/** The rocks' rects and heights (the slopes' 70, the frame round the villa 160 / 140 / 40). */
+const ROCK_TOPS = [...ROCKS.map((r) => [r, ROCK_H]), [[-600, 1400, 0, 2906], 140], [[2257, 1400, 2800, 2906], 140], [[-600, 2906, 2800, 3400], 40], [[-600, -600, 2800, 101], 160], [[-600, 101, 106, 1400], 160], [[1923, 101, 2800, 1400], 160]];
+/**
+ * D200 (user: the villa's verges — "things like walls"): the slopes' rocks dressed as outcrops — firs on their tops,
+ * snowy boulders at their feet (off the road, off each other), so their straight sides read as rock, not walls.
+ */
+function rockDress() {
+  const out = [];
+  let seed = 97;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const inRock = (x, y, m = 0) => ROCKS.some(([x0, y0, x1, y1]) => x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m);
+  for (const [x0, y0, x1, y1] of ROCKS) {
+    const w = x1 - x0, d = y1 - y0, n = Math.max(1, Math.round((w * d) / 26000));
+    for (let k = 0; k < n * 4 && out.filter((p) => p.elev && p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1).length < n; k++) {
+      const x = x0 + 34 + rnd() * Math.max(1, w - 68), y = y0 + 34 + rnd() * Math.max(1, d - 68);
+      if (out.some((p) => p.elev && Math.hypot(p.x - x, p.y - y) < 70)) continue;
+      out.push({ type: rnd() < 0.55 ? 'av_tall_snowy_fir' : 'av_small_snowy_fir', x: Math.round(x), y: Math.round(y), elev: ROCK_H });
+    }
+    // the boulders along the sides, a step out from the rock
+    const sides = [[[x0, y0 - 16], [x1, y0 - 16]], [[x0, y1 + 16], [x1, y1 + 16]], [[x0 - 16, y0], [x0 - 16, y1]], [[x1 + 16, y0], [x1 + 16, y1]]];
+    for (const [[ax, ay], [bx, by]] of sides) {
+      const L = Math.hypot(bx - ax, by - ay);
+      for (let t = 40 + rnd() * 40; t < L - 30; t += 90 + rnd() * 70) {
+        const x = Math.round(ax + ((bx - ax) * t) / L), y = Math.round(ay + ((by - ay) * t) / L);
+        if (x < 10 || y < 1410 || x > 870 || inRock(x, y, 6) || roadNear(x, y)[0] < HALF_ROAD + 40 || out.some((p) => !p.elev && Math.hypot(p.x - x, p.y - y) < 60)) continue;
+        out.push({ type: 'alps_boulder', x, y, yaw: Math.round(rnd() * 628) / 100, scale: 0.8 + rnd() * 0.5 });
+      }
+    }
+  }
+  return out;
+}
+const PROPS = treesOnRocks(offTheRoad(regularHall(fixProps(VILLA_PROPS)), ROCKS), ROCK_TOPS, VILLA_WALLS.filter((w) => w[1] <= 1147 && w[3] <= 1147), /fir|shrub/);
 const footOf = (types, pad = 40) => PROPS.filter((p) => types.includes(p.type)).map((p) => [p.x - pad, p.y - pad, p.x + pad, p.y + pad]);
 const CARS = ['av_silver_parking_fastback_lights_off', 'av_black_parking_suv_lights_off', 'av_blue_sports_coupe_lights_off', 'av_burgundy_sports_coupe_lights_off',
   'av_white_parking_suv_lights_off', 'av_silver_garage_sedan_lights_off', 'av_black_garage_crossover_lights_off'];
@@ -131,14 +240,14 @@ const GARAGE_DRESS = [
  */
 const LOCKER_DRESS = [
   // the middle room (m_lk): its north wall's row, two benches
-  ...Array.from({ length: 13 }, (_, i) => ({ type: i % 4 === 2 ? 'av_steel_locker_open' : 'av_steel_locker_closed', x: 1170 + i * 26, y: 2012, rot: 0 })),
+  ...Array.from({ length: 13 }, (_, i) => ({ type: i % 4 === 2 ? 'av_steel_locker_open' : 'av_steel_locker_closed', x: 1170 + i * 26, y: 2018.5, rot: 0 })), // (D200: off the wall's face)
   { type: 'av_changing_bench', x: 1250, y: 2105, rot: 0 }, { type: 'av_changing_bench', x: 1440, y: 2105, rot: 0 },
   // the west room (m_lw): its west wall's row, two benches along it, the mirrors on its north wall
-  ...Array.from({ length: 9 }, (_, i) => ({ type: i % 3 === 1 ? 'av_steel_locker_open' : 'av_steel_locker_closed', x: 890, y: 2030 + i * 26, rot: 3 })),
+  ...Array.from({ length: 9 }, (_, i) => ({ type: i % 3 === 1 ? 'av_steel_locker_open' : 'av_steel_locker_closed', x: 896.5, y: 2030 + i * 26, rot: 3 })),
   { type: 'av_changing_bench', x: 960, y: 2080, rot: 1 }, { type: 'av_changing_bench', x: 960, y: 2215, rot: 1 },
   { type: 'av_wide_vanity_mirror', x: 1010, y: 2002, rot: 0 }, { type: 'av_single_vanity_mirror', x: 1090, y: 2002, rot: 0 },
   // the east room (m_le): the kit store
-  ...[1560, 1586, 1612, 1638].map((x) => ({ type: 'av_rolling_drawer_cabinet', x, y: 2014, rot: 0 })),
+  ...[1560, 1586, 1612, 1638].map((x) => ({ type: 'av_rolling_drawer_cabinet', x, y: 2019, rot: 0 })),
   { type: 'av_olive_equipment_crate_closed', x: 1720, y: 2026 }, { type: 'av_olive_equipment_crate_closed', x: 1760, y: 2030, yaw: 0.2 },
   { type: 'av_olive_equipment_crate_closed', x: 1600, y: 2245 }, { type: 'av_workshop_canister', x: 1640, y: 2250 },
 ];
@@ -162,7 +271,7 @@ const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, lift:
 
 // the masses: the rocks (snow on their tops), the villa's building over the parking, the terrace in front of the villa's
 // floor (its planters: props), the pool's water, the bar's plinth; the dark valley round the mountain
-const ROCK = (rect, h = 70, solid = false) => ({ rect, h, wall: 'av_rock', roof: 'flat', top: 'av_snow', lip: false, solid }); // (D200: the slopes' rocks solid — core/LevelWorld.js)
+const ROCK = (rect, h = 70, solid = false) => ({ rect, h, wall: 'av_rockface', roof: 'flat', top: 'av_snow', lip: false, solid }); // (D200: the slopes' rocks solid — core/LevelWorld.js)
 const SLAB = (rect, h, top, wall = 'av_concrete') => ({ rect, h, wall, roof: 'flat', top, lip: false });
 
 // the cameras (systems/Searchlights.js kind 'camera'): [x, y, mount height, facing, sweep ± (rad), period s]
@@ -212,18 +321,18 @@ export const VILLA = {
   areaLighting: {
     villa: { hemi: 0.62, key: 0.14, exposure: 1.0, sky: 0xffe0c0, ground: 0xa88a6c, sun: 0xffdcb4, background: 0x05070c },
   },
-  road: { path: VILLA_ROAD, half: VILLA_ROAD_HALF, walk: 0, along: 720, tex: { road: 'alps/road_mountain.webp' } },
+  road: { path: ROAD, half: VILLA_ROAD_HALF, walk: 0, along: 720, tex: { road: 'alps/road_mountain.webp' }, rails: ROAD_RAILS }, // (D200: smooth, railed on its bends)
   // the deep snow: the slopes and the strip below the garage (the road, the plaza, the ramp, the garage trodden)
   snow: {
     deep: [[0, 1400, 878, 2906], [878, 2744, 2025, 2906]],
-    paths: [...VILLA_ROAD.map(([x, y]) => [x - VILLA_ROAD_HALF, y - VILLA_ROAD_HALF, x + VILLA_ROAD_HALF, y + VILLA_ROAD_HALF]),
+    paths: [...ROAD.map(([x, y]) => [x - VILLA_ROAD_HALF, y - VILLA_ROAD_HALF, x + VILLA_ROAD_HALF, y + VILLA_ROAD_HALF]),
       // (between the road's points: their squares overlap along it — every 40 units)
-      ...VILLA_ROAD.slice(1).flatMap(([x1, y1], i) => { const [x0, y0] = VILLA_ROAD[i], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 40); return Array.from({ length: n }, (_, k) => { const x = x0 + ((x1 - x0) * k) / n, y = y0 + ((y1 - y0) * k) / n, h = VILLA_ROAD_HALF; return [x - h, y - h, x + h, y + h]; }); })],
+      ...ROAD.slice(1).flatMap(([x1, y1], i) => { const [x0, y0] = ROAD[i], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 40); return Array.from({ length: n }, (_, k) => { const x = x0 + ((x1 - x0) * k) / n, y = y0 + ((y1 - y0) * k) / n, h = VILLA_ROAD_HALF; return [x - h, y - h, x + h, y + h]; }); })],
   },
   stairs: STAIRS,
   restricted: VILLA_RESTRICTED,
   blocks: [
-    ...ROCKS.map((r) => ROCK(r, 70, true)),
+    ...ROCKS.map((r) => ROCK(r, ROCK_H, true)), // (D200: 44 high — at 70 their flat white tops and sheer sides read as walls)
     ...GARAGE_PILLARS.map((rect) => ({ rect, h: 96, wall: 'av_concrete', roof: 'flat', top: 'av_garage', lip: false, solid: true })), // (D200: the garage's pillars)
     // the villa over the parking (its front: the windows — props), the dark valley beyond the map's edges
     { rect: [810, 1400, 2257, 1496], h: 150, wall: 'av_facade', roof: 'flat', top: 'av_snow', lip: false },
@@ -261,7 +370,7 @@ export const VILLA = {
     { x: 1049, y: 2272, zones: ['m_lw', GARAGE.at(1049, 2290)] }, { x: 1650, y: 2272, zones: ['m_le', GARAGE.at(1650, 2290)] },
   ],
 
-  props: [...PROPS, ...LOCKER_DRESS, ...GARAGE_DRESS,
+  props: [...PROPS, ...LOCKER_DRESS, ...GARAGE_DRESS, ...rockDress(),
     // D200 (the audit VI-10: the plaza's and the ramp's pools lay on bare paving): street lights over them
     ...[1200, 1500, 1800, 2100].map((x) => ({ type: 'street_light', x, y: 1586, rot: 0 })), { type: 'street_light', x: 960, y: 1655, rot: 0 },
     ...[2380, 2700].map((y) => ({ type: 'street_light', x: 2200, y, rot: 1 })),

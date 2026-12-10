@@ -48,6 +48,12 @@ function gridZones(prefix, rect, nx, ny, blocks, floor, light, extra = {}, clear
 function fixGarden(props) {
   const out = [];
   for (const p of props) {
+    // (D200, tools/check-props.mjs: the yard's van parked askew collided as an unturned box — along it now; two palms sunk
+    // into the hall's walls, a sconce and an alarm bell in doorways — off them)
+    if (p.type === 'rs_van_white_off' && p.yaw) { out.push({ ...p, row: 30 }); continue; }
+    if (p.type === 'rs_potted_palm' && p.y === 2110 && (p.x === 1072 || p.x === 1144)) { out.push({ ...p, x: p.x < 1100 ? 1078 : 1138 }); continue; }
+    if (p.type === 'rs_interior_sconce_lit' && Math.abs(p.x - 1900) < 2 && Math.abs(p.y - 2371) < 2) { out.push({ ...p, x: 1850 }); continue; }
+    if (p.type === 'rs_wall_alarm_off' && Math.abs(p.x - 380) < 2 && Math.abs(p.y - 447) < 2) { out.push({ ...p, x: 440 }); continue; }
     if (p.type === 'rs_garden_lamp_lit' && p.y === 2862) { if (p.x === 900) out.push({ ...p, x: 915, y: 2960 }); else if (p.x === 1260) out.push({ ...p, x: 1245, y: 2960 }); continue; }
     out.push(p);
   }

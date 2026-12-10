@@ -139,6 +139,7 @@ const WALLS = {
   // fire's soot-darkened concrete and charred oak (level 10)
   av_concrete: ['alps/formed_wall_concrete.webp', 108], av_oak: ['alps/oak_slatted_cladding.webp', 72], av_facade: ['alps/formed_wall_concrete.webp', 108],
   av_rock: ['alps/alpine_rock.webp', 120], av_labwhite: ['alps/lab_wall_off_white.webp', 72], av_labdark: ['alps/lab_wall_graphite.webp', 72],
+  av_rockface: ['alps/rock_face_snowy.webp', 120], // D200 (user: the villa's rocks read as walls / tables): a cliff face, snow on its ledges (tools/build-alps-rock-face.py)
   av_soot: ['alps/concrete_soot_darkened.webp', 108], av_charred: ['alps/oak_slats_charred.webp', 72], av_steel: ['alps/brushed_stainless_steel.webp', 36],
 };
 /** D145: a texture of a story location — made on demand (its level only), not with the start-up set. */
@@ -151,7 +152,7 @@ const WALL_H = { parapet: 30, bulwark: 34, rs_low: 54, rs_garden: 44 }; // (D185
 const HIDDEN_WALLS = new Set(['edge', 'cfence', 'balustrade', 'ironfence']); // (D170: the mansion's terrace balustrade / garden railing — drawn by their props) // (D169: cfence — the plant's concrete fence: a solid wall drawn by its panels, data/props ee_fence)
 
 /** D176: wall styles capped in pale stone (outdoor walls — the bazaar, the cistern; the dark cap is the indoor plan's). */
-const STONE_CAPS = new Set(['bz_ashlar', 'bz_stucco', 'bz_brick', 'cistern', 'ch_plaster', 'ch_ochre', 'ch_quay', 'rs_marble', 'rs_stone', 'rs_garden', 'rs_low', 'rs_plaster', 'rs_stucco', 'rs_back', 'av_concrete', 'av_oak', 'av_facade', 'av_rock']); // (D197: the Alps'; D185: the station's; D191: its rooms' walls too — pale stone tops as the references, not black bars)
+const STONE_CAPS = new Set(['bz_ashlar', 'bz_stucco', 'bz_brick', 'cistern', 'ch_plaster', 'ch_ochre', 'ch_quay', 'rs_marble', 'rs_stone', 'rs_garden', 'rs_low', 'rs_plaster', 'rs_stucco', 'rs_back', 'av_concrete', 'av_oak', 'av_facade', 'av_rock', 'av_rockface']); // (D197: the Alps'; D185: the station's; D191: its rooms' walls too — pale stone tops as the references, not black bars)
 
 /** D191: wall styles built with a plinth and a coping (the station's dressed stone); the plinth — this part of the wall's height. */
 const MOULDED = new Set(['rs_marble', 'rs_stone', 'rs_garden', 'rs_low']);
@@ -756,7 +757,7 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
   for (const p of extras) if (!hasView(p)) buildProp(pb, p);
   for (const p of level.props) {
     if (hasView(p) || p.drawn === false) continue; // D85: drawn as a view box (it casts its own silhouette shadow)
-    if (!hasSprite(p)) { buildProp(pb, p); continue; }
+    if (!hasSprite(p)) { if (!(PROP_MODELS[p.type] || {}).custom) buildProp(pb, p); continue; } // (D200: a custom-built kind with no picture — a boulder — is its module's)
     const t = PROP_TYPES[p.type];
     // D95 (user: wrong shadows): a sprite card casts no 3D shadow — its primitive stand-in cast a different shape; the
     // soft contact shadow under it stays

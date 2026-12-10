@@ -588,7 +588,7 @@ export const PROP_TYPES = {
   em_heavy_desk: { w: 60, d: 30, h: 24, cover: 'low' },
   em_hedge_corner_angle: { w: 54, d: 42, h: 36, cover: 'low' },
   em_hedge_corner_sq: { w: 54, d: 54, h: 36, cover: 'low' },
-  em_hedge_straight: { w: 90, d: 30, h: 36, cover: 'low' },
+  em_hedge_straight: { w: 90, d: 30, h: 36, cover: 'low', row: 15 }, // (D200: a run of any length turned any way — core/LevelWorld.js `row`)
   em_interior_sconce_on: { w: 7.5, d: 5.4, h: 10.8, wall: true },
   em_iron_fence_bay: { w: 90, d: 4.8, h: 37.5, decor: true },
   em_kitchen_cookware: { w: 11.1, d: 7.8, h: 5.7, decor: true },
@@ -996,6 +996,7 @@ export const PROP_TYPES = {
   av_swivel_office_chair: { w: 19.8, d: 19.8, h: 30.9, shape: 'circle', r: 9 },
   av_tall_bar_bottle: { w: 2.7, d: 2.7, h: 9.3, decor: true },
   av_tall_snowy_fir: { w: 87, d: 87, h: 156, shape: 'circle', r: 14, bullet: false, sight: false, noAo: true },
+  alps_boulder: { w: 46, d: 40, h: 28, shape: 'circle', r: 18, cover: 'low', noAo: true }, // D200: a snowy boulder at the rocks' feet (3D: render3d/trainingTree.js `bush` in rock colours)
   av_uniform_rack: { w: 76.5, d: 13.5, h: 54, cover: 'low' },
   av_vanity_light_on: { w: 13.8, d: 3, h: 3, wall: true },
   av_velvet_rope: { w: 51, d: 1.5, h: 9.6, decor: true },
@@ -1033,7 +1034,7 @@ export const PROP_TYPES = {
   al_cell_door_open: { w: 34.5, d: 4.8, h: 70.5 },
   al_centrifuge_closed: { w: 22.5, d: 22.5, h: 36.9, cover: 'low' },
   al_centrifuge_lid: { w: 20.4, d: 20.4, h: 2.7 },
-  al_charred_beam: { w: 96, d: 7.8, h: 9.3, cover: 'low' },
+  al_charred_beam: { w: 96, d: 7.8, h: 9.3, cover: 'low', leaf: true }, // (D200: lying turned any way — its collision along it, not a box ignoring the turn)
   al_chiller_door: { w: 20.4, d: 1.8, h: 54.9 },
   al_chiller_shelf: { w: 18.3, d: 17.1, h: 1.5 },
   al_club_chair: { w: 25.5, d: 24.9, h: 24.6, shape: 'circle', r: 9 },

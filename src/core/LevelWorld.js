@@ -47,9 +47,15 @@ export class LevelWorld {
     // furniture: every standing object collides; bullets / sight by its height (data/props.js propBlocks); D82: cover
     for (const p of level.props) {
       const t = PROP_TYPES[p.type];
-      if (t && t.leaf && p.solid !== false) { // D173 (user: the flat's doors need collision): an open leaf, turned any way —
-        const L = p.w || t.w, c = Math.cos(p.yaw || 0), sn = Math.sin(p.yaw || 0), n = Math.max(2, Math.ceil(L / LEAF.step)); // a row of small circles along it
-        for (let i = 0; i < n; i++) { const k = (i + 0.5) / n - 0.5; this.world.add(p.x + c * L * k, p.y + sn * L * k, LEAF.r, 'prop', BLOCK.MOVE); }
+      if (t && (t.leaf || t.row || p.row) && p.solid !== false) { // D173 (user: the flat's doors need collision): an open leaf, turned any way —
+        // (D200: `row` — a long thick thing turned any way, a hedge: a row of circles that wide along it, its cover and
+        // its height theirs — its collision where it is drawn, not a box that ignores its turn)
+        const row = p.row || t.row, r = row || LEAF.r, step = row ? row * 1.1 : LEAF.step, blocks = row ? propBlocks(t) || BLOCK.MOVE : BLOCK.MOVE; // (p.row: one turned piece of a boxed kind — a parked truck askew)
+        const L = p.w || t.w, c = Math.cos(p.yaw || 0), sn = Math.sin(p.yaw || 0), n = Math.max(2, Math.ceil(L / step)); // a row of small circles along it
+        for (let i = 0; i < n; i++) {
+          const k = (i + 0.5) / n - 0.5, s = this.world.add(p.x + c * L * k, p.y + sn * L * k, r, 'prop', blocks);
+          if (row) { s.h = (t.h || 0) + (p.elev || 0); if (t.cover) s.cover = t.cover; }
+        }
         continue;
       }
       const blocks = propBlocks(t);
