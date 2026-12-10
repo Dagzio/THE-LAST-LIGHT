@@ -179,6 +179,41 @@ export const HUMAN_TYPES = {
     hp: 75, armor: 1, radius: 15, scale: 1, speed: { patrol: 30, combat: 74 },
     view: { range: 400, fov: 120, near: 80 }, reaction: 0.55, keepRange: 260, tint: 0xffffff,
   },
+  // D197 (the Alps, levels 9–10 — STORY_DESIGN_D133.md §7): the villa's private security — the guard (black uniform; the
+  // hero wears one in the reception), the officer (`checksPass`: he knows the faces — the uniform does not fool him up
+  // close), the security chief (the private lift's key in his pocket — level 9's pickpocket); the auction's guests
+  // (civilians). TODO the user's own models of the Alps (now Eastern Europe's bodyguard / enforcer / Corvin and
+  // Marseille's men, tinted)
+  villaGuard: {
+    id: 'villaGuard', nameKey: 'enemy.villaGuard', model: 'bodyguard', weapon: 'enemy_pistol',
+    hp: 60, armor: 0, radius: 15, scale: 1, speed: { patrol: 30, combat: 76 },
+    view: { range: 360, fov: 115, near: 80 }, reaction: 0.6, keepRange: 230, tint: 0xd0d4dc,
+  },
+  villaOfficer: {
+    id: 'villaOfficer', nameKey: 'enemy.villaOfficer', model: 'enforcer', weapon: 'enemy_pistol', checksPass: true,
+    hp: 70, armor: 0, radius: 15, scale: 1, speed: { patrol: 32, combat: 76 },
+    view: { range: 380, fov: 120, near: 90 }, reaction: 0.5, keepRange: 240, tint: 0xffffff,
+  },
+  villaChief: {
+    id: 'villaChief', nameKey: 'enemy.villaChief', model: 'corvin', weapon: 'enemy_pistol', checksPass: true,
+    hp: 80, armor: 0, radius: 15, scale: 1, speed: { patrol: 30, combat: 74 },
+    view: { range: 360, fov: 110, near: 80 }, reaction: 0.55, keepRange: 240, tint: 0x9aa4b4,
+  },
+  guestA: {
+    id: 'guestA', nameKey: 'enemy.guest', model: 'corvin', weapon: 'enemy_pistol', unarmed: true,
+    hp: 30, armor: 0, radius: 14, scale: 1, speed: { patrol: 26, combat: 66 }, view: { range: 0, fov: 0, near: 0 },
+    reaction: 1, keepRange: 0, tint: 0xfff0e0,
+  },
+  guestB: {
+    id: 'guestB', nameKey: 'enemy.guest', model: 'stationAgent', weapon: 'enemy_pistol', unarmed: true,
+    hp: 30, armor: 0, radius: 14, scale: 1, speed: { patrol: 26, combat: 66 }, view: { range: 0, fov: 0, near: 0 },
+    reaction: 1, keepRange: 0, tint: 0x8a8090,
+  },
+  guestC: {
+    id: 'guestC', nameKey: 'enemy.guest', model: 'moro', weapon: 'enemy_pistol', unarmed: true,
+    hp: 30, armor: 0, radius: 14, scale: 1, speed: { patrol: 26, combat: 66 }, view: { range: 0, fov: 0, near: 0 },
+    reaction: 1, keepRange: 0, tint: 0x9a8a9e,
+  },
   // D148 (level 2): Moro, the department's man in Marseille — found dead in the safe flat (a body from the start).
   // D151: his own model (the user's NEW/enemies/marseille-moro.glb); D148 / D151 the dispatcher's too
   moro: {

@@ -73,7 +73,7 @@ export class HUD {
       banner: $('waveBanner'), bannerText: $('waveBannerText'), screen: $('screen-game'),
       call: $('introCard'), callKicker: $('introKicker'), callTitle: $('introTitle'), callText: $('introText'),
       crate: $('cratePrompt'), crateText: $('cratePromptText'), arrow: $('objArrow'), arrow2: $('objArrow2'), interactBtn: $('interactBtn'),
-      coverPrompt: $('coverPrompt'), coverBtn: $('coverBtn'), sneakBtn: $('sneakBtn'), sneak: $('hudSneak'), gear: $('hudGear'), kmh: $('hudKmh'),
+      coverPrompt: $('coverPrompt'), coverBtn: $('coverBtn'), sneakBtn: $('sneakBtn'), sneak: $('hudSneak'), disguise: $('hudDisguise'), gear: $('hudGear'), kmh: $('hudKmh'),
       // D85 stealth
       stealth: $('stealthHud'), alertLabel: $('alertLabel'), vis: $('visLabel'), visText: $('visText'),
       ctx: $('ctxPrompt'), ctxKey: $('ctxKey'), ctxText: $('ctxText'), ctxIcon: $('ctxIcon'), // (D167: a gun's icon)
@@ -261,7 +261,10 @@ export class HUD {
     else if (running && it && it.def.kind === 'terminal') { key = m.copying ? `copy:${Math.floor(run.copyProgress * 100)}` : 'copy'; x = it.def.x; y = it.def.y; h = 40; }
     else if (running && it && it.def.kind === 'activate') { key = 'activate'; x = it.def.x; y = it.def.y; h = 44; } // D143: "E · START"
     else if (running && it && it.def.kind === 'door') { key = 'door'; x = it.def.x; y = it.def.y; h = (it.def.elev || 0) + 68; } // D150: "E · GO DOWN"
-    else if (running && it && it.def.kind === 'person') { key = `person:${it.def.label}`; x = r3._lx(it.e); y = r3._ly(it.e); h = it.e.tied ? 46 : 66; } // D159: "E · TIE UP" / "E · INTERROGATE"
+    else if (running && it && it.def.kind === 'person') { // D159: "E · TIE UP" / "E · INTERROGATE" (D197: "E · STEAL THE KEY" / its per cent)
+      const s = m.searching;
+      key = s && s.pk === it && it.def.id === 'steal' ? `stealing:${Math.floor(s.progress * 100)}` : `person:${it.def.label}`; x = r3._lx(it.e); y = r3._ly(it.e); h = it.e.tied ? 46 : 66;
+    }
     else if (running && it && (it.def.kind === 'weapon' || (it.def.kind === 'crate' && run.swapsGun && run.swapsGun(it.item)))) { // D167: "E · [icon] TAKE / SWAP name"
       key = `gun:${run.slotHolder(it.item) ? 'swap' : 'take'}:${it.item}`; x = it.def.x; y = it.def.y; h = 44;
     } else if (running && it && it.def.kind === 'photo') { // D165: "E · PHOTO" over the hero / "FOCUSING 40%" / "NO SHOT"
@@ -269,7 +272,7 @@ export class HUD {
       key = s && s.pk === it ? (s.blocked ? `photo:no:${s.reason || 'hud.photoNoShot'}` : `photo:${Math.floor(s.progress * 100)}`) : 'photo'; // (D173: why not)
       x = run.player.x; y = run.player.y; h = 78; // (D184, user: no PHOTO prompt — D173 left this behind its comment: the label stood at the map's 0, 0)
     } else if (running && it && (it.def.kind === 'search' || it.def.kind === 'inspect' || it.def.kind === 'plant')) { // D141: "E · SEARCH" / "SEARCHING 60%" over the spot (D148: "E · EXAMINE"; D165: "E · PLANT CHARGE")
-      const s = m.searching, ins = it.def.kind === 'inspect' ? 'inspect' : it.def.kind === 'plant' ? 'plant' : null;
+      const s = m.searching, ins = it.def.kind === 'inspect' ? 'inspect' : it.def.kind === 'plant' ? (it.def.bug ? 'bug' : 'plant') : null; // (D197: a bug)
       key = s && s.pk === it ? `${ins ? `${ins}ing` : 'searching'}:${Math.floor(s.progress * 100)}` : ins || 'search'; x = it.def.x; y = it.def.y; h = (it.def.h || 48) + 10;
     } else if (running && m.searchNote && run.lastTime < m.searchNote.until) { // …and what it gave: empty / found (D165: the photo taken)
       key = m.searchNote.text ? `note:text:${m.searchNote.text}` : m.searchNote.found ? 'note:found' : 'note:empty'; x = m.searchNote.x; y = m.searchNote.y; h = 58;
@@ -292,6 +295,9 @@ export class HUD {
       else if (key === 'inspect') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.inspect'); }
       else if (key === 'plant') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.plant'); } // D165
       else if (key.startsWith('planting:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.planting', { p: key.slice(9) }); }
+      else if (key === 'bug') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.bug'); } // D197
+      else if (key.startsWith('buging:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.bugging', { p: key.slice(7) }); }
+      else if (key.startsWith('stealing:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.stealing', { p: key.slice(9) }); }
       else if (key === 'photo') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.photo'); }
       else if (key.startsWith('photo:no')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T(key.slice(9) || 'hud.photoNoShot'); }
       else if (key.startsWith('photo:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.photographing', { p: key.slice(6) }); }
@@ -647,6 +653,14 @@ export class HUD {
       const ch = run.chase, gear = ch.gear < 0 ? 'R' : String(ch.gear), kmh = Math.round((Math.abs(ch.speed) * TASKS.chase.drive.speedo) / 5) * 5;
       if (gear !== c.gear) { c.gear = gear; el.gear.textContent = gear; }
       if (kmh !== c.kmh) { c.kmh = kmh; el.kmh.textContent = String(kmh); }
+    }
+    // D197: in the guard's uniform — "IN UNIFORM", or why he looks suspicious now (red)
+    const md = run.mode, dz = running && md && md.disguised ? md.suspect || 'hud.disguise' : '';
+    if (dz !== c.disguise && el.disguise) {
+      c.disguise = dz;
+      el.disguise.classList.toggle('on', !!dz);
+      el.disguise.classList.toggle('susp', !!dz && dz !== 'hud.disguise');
+      if (dz) el.disguise.firstChild.textContent = T(dz);
     }
     const sneak = running && run.modeId === 'mission' && !!run.player.sneak;
     if (sneak !== c.sneak) { c.sneak = sneak; if (el.sneakBtn) el.sneakBtn.classList.toggle('active', sneak); if (el.sneak) el.sneak.classList.toggle('on', sneak); }

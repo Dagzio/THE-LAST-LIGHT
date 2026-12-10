@@ -1762,6 +1762,12 @@ body.touch .hud-sneak { display: none; }
 /* D189: in the chase's car there is no sneaking — its button (the phone) and its tag (the PC) are not shown */
 .in-car #sneakBtn, .in-car .hud-sneak { display: none !important; }
 .hud-sneak kbd { padding: 2px 5px; border: 1px solid currentColor; border-radius: 3px; font: inherit; }
+/* D197: the guard's uniform on — its tag on the HUD plate (red while he looks suspicious) */
+.hud-disguise { display: none; align-items: center; margin-left: 10px; padding: 2px 7px; border-radius: 3px; font: 800 calc(12px * var(--fs)) / 1 var(--font-display); letter-spacing: 0.12em; color: #cfe0f4; background: rgba(40, 60, 90, 0.55); }
+.hud-disguise.on { display: inline-flex; }
+.hud-disguise.susp { color: #ffd2c8; background: rgba(150, 30, 20, 0.7); animation: suspPulse 0.7s ease-in-out infinite alternate; }
+@keyframes suspPulse { from { box-shadow: 0 0 2px rgba(255, 80, 60, 0.4); } to { box-shadow: 0 0 10px rgba(255, 80, 60, 0.9); } }
+body.paused .hud-disguise.susp { animation-play-state: paused; }
 /* D150: through a stairs door — its opacity follows the run's fade each frame (ui/HUD.js) */
 .stair-fade { position: absolute; inset: 0; z-index: 5; background: #000; opacity: 0; pointer-events: none; }
 .cover-neon { display: none; }

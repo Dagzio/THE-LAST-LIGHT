@@ -9,11 +9,14 @@ import { sceneTexture } from './OfficeScene.js';
 const ROAD_Y = 0.2;      // the road's surface over the land's floor (under the lights' pools at 0.35, the marks at 0.45)
 const WALK_Y = 4;        // the pavements' top (the kerb's height)
 const ALONG = 720;       // units of road one picture of it covers
+/** The road's pictures (the chase's Istanbul; D197: a level.road names its own). */
+const ROAD_TEX = { road: 'istanbul/road_city.webp', deck: 'istanbul/road_bridge.webp', walk: 'istanbul/paving_grey.webp', kerb: 'istanbul/kerb_stone_grey.webp' };
 
 export class ChaseRoad {
   /** @param {THREE.Scene} scene @param {object} level */
   constructor(scene, level, aniso = 4) {
-    const C = level.chase, P = C.path, HALF = C.half || 180, WALK = C.walk || 90;
+    // (D197: the Alps' mountain road too — level.road: its path, half-width, shoulders and its own pictures `tex`)
+    const C = level.chase || level.road, P = C.path, HALF = C.half || 180, WALK = C.walk ?? 90, T = { ...ROAD_TEX, ...(C.tex || {}) };
     this.scene = scene;
     this.group = new THREE.Group();
     scene.add(this.group);
@@ -31,12 +34,12 @@ export class ChaseRoad {
     const inBridge = (i) => cum[i] >= b0 && cum[i] <= b1 && !noRoad(i);
     const noWalk = (i) => (C.noWalk || []).some(([s0, s1]) => cum[i] >= s0 && cum[i] <= s1);
     // the road: the city's stretches, the bridge's (their own pictures)
-    const city = this._mat(sceneTexture('istanbul/road_city.webp', aniso)), deck = this._mat(sceneTexture('istanbul/road_bridge.webp', aniso));
-    this._add(this._strip((i) => !inBridge(i) && !noRoad(i), HALF, -HALF, ROAD_Y, ROAD_Y, 0, 1, ALONG), city);
-    this._add(this._strip(inBridge, HALF, -HALF, ROAD_Y, ROAD_Y, 0, 1, ALONG), deck);
+    const city = this._mat(sceneTexture(T.road, aniso)), deck = this._mat(sceneTexture(T.deck, aniso));
+    this._add(this._strip((i) => !inBridge(i) && !noRoad(i), HALF, -HALF, ROAD_Y, ROAD_Y, 0, 1, C.along || ALONG), city);
+    if (C.bridge) this._add(this._strip(inBridge, HALF, -HALF, ROAD_Y, ROAD_Y, 0, 1, ALONG), deck);
     // the pavements (their top: the grey paving, a picture a 72 units; the kerb's face to the road: the kerb stone)
-    const pave = this._mat(sceneTexture('istanbul/paving_grey.webp', aniso), true), kerb = this._mat(sceneTexture('istanbul/kerb_stone_grey.webp', aniso), true);
-    const walkOk = (i) => !noWalk(i);
+    const pave = this._mat(sceneTexture(T.walk, aniso), true), kerb = this._mat(sceneTexture(T.kerb, aniso), true);
+    const walkOk = (i) => WALK > 0 && !noWalk(i);
     const tops = [this._strip(walkOk, HALF + WALK, HALF, WALK_Y, WALK_Y, 0, WALK / 72, 72), this._strip(walkOk, -HALF, -HALF - WALK, WALK_Y, WALK_Y, 0, WALK / 72, 72)];
     this._add(merge(tops), pave);
     const faces = [this._strip(walkOk, HALF, HALF, WALK_Y, ROAD_Y, 0, 0.12, 60), this._strip(walkOk, -HALF, -HALF, ROAD_Y, WALK_Y, 0, 0.12, 60),

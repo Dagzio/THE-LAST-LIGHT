@@ -92,6 +92,16 @@ export const DIALOGUES = {
   'ch.elliot': [E('dlg.ch.4'), H('dlg.ch.5'), E('dlg.ch.6'), K('dlg.ch.7')], // the bridge: Elliot on Sokol's phone
   'ch.ferry': [H('dlg.ch.8')],                                              // the pier: the ferry leaving
   'ch.jump': [K('dlg.ch.9'), H('dlg.ch.10')],                               // the jump onto the ferry
+  // ---- D197: the Alps, level 9 — the villa White Pass (STORY_DESIGN_D133.md §7)
+  'vl.start': [H('dlg.vl.1'), K('dlg.vl.2'), H('dlg.vl.3')],                // the road below the villa: the pass, the uniform
+  'vl.pass': [K('dlg.vl.4')],                                              // the post's guard down: the pass
+  'vl.uniform': [K('dlg.vl.5')],                                           // the uniform on
+  'vl.dressed': [H('dlg.vl.6')],                                           // the staff lift; how a guard behaves
+  'vl.reception': [H('dlg.vl.7')],                                         // upstairs: three bugs
+  'vl.bugged': [H('dlg.vl.8'), K('dlg.vl.9')],                             // the bugs work: the chief's key
+  'vl.key': [H('dlg.vl.10')],                                              // the key: to the gallery
+  'vl.seller': [H('dlg.vl.11'), K('dlg.vl.12'), H('dlg.vl.13')],           // [СЦЕНА] the seller is Vance (the key moment)
+  'vl.down': [K('dlg.vl.14'), H('dlg.vl.15')],                             // to the private lift
   // ---- office · stealth
   'stealth.start': [H('dlg.ss.1'), K('dlg.ss.2'), H('dlg.ss.3'), H('dlg.ss.4'), K('dlg.ss.5')],
   'stealth.keycard': [K('dlg.sk.1'), H('dlg.sk.2')],
@@ -142,6 +152,7 @@ export const LEVEL_DIALOGUES = {
   bazaar: { mission: { start: 'bz.start' } }, // D176
   station: { mission: { start: 'st.start' } }, // D185
   chase: { mission: { start: 'ch.start' } }, // D177
+  villa: { mission: { start: 'vl.start' } }, // D197
 };
 
 /** Letters per second of the typed text (fast — the user asked for a quick typewriter). */

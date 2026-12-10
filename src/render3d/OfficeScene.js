@@ -80,6 +80,17 @@ const FLOORS = {
   rs_marble: ['istanbul/marble_veined.webp', 90], rs_walnut: ['istanbul/wood_walnut.webp', 66], rs_blocks: ['istanbul/marble_white_blocks.webp', 90],
   rs_tile: ['istanbul/stone_tile_worn.webp', 72], rs_concrete: ['istanbul/concrete_smooth.webp', 120], rs_asphalt: ['istanbul/station_yard.webp', 150],
   rs_planks: ['istanbul/wood_planks_dark.webp', 54],
+  // D197: the Alps (levels 9–10) — the user's surfaces (NEW/Alps/textures): the villa's smoke-grey marble, the bar's black
+  // marble, the auction hall's limestone, the pool deck's ivory marble, the suites' porcelain, the office's oak; the pool's
+  // tiles and water; outside the snow (fresh / trodden), the plaza's stone flags, the parking's pavers, the road's asphalt
+  // and slush, the garage's concrete, the rock; the lab's resin floor, the helipad's concrete
+  av_marble: ['alps/marble_smoke_gray.webp', 144], av_black: ['alps/marble_black_gold.webp', 72], av_limestone: ['alps/limestone_warm_gray.webp', 108],
+  av_ivory: ['alps/marble_ivory_deck.webp', 108], av_porcelain: ['alps/porcelain_warm_beige.webp', 72], av_oak: ['alps/oak_flat_panels.webp', 72],
+  av_pool: ['alps/pool_water_tint.webp', 120], av_pooltile: ['alps/pool_tile_blue.webp', 36], av_snow: ['alps/snow_fresh.webp', 120],
+  av_trodden: ['alps/snow_compacted.webp', 120], av_flags: ['alps/exterior_stone_flags.webp', 108], av_pavers: ['alps/parking_pavers.webp', 96],
+  av_asphalt: ['alps/road_asphalt.webp', 120], av_slush: ['alps/snow_icy_slush.webp', 90], av_garage: ['alps/garage_floor_concrete.webp', 120],
+  av_rock: ['alps/alpine_rock.webp', 120], av_gravel: ['alps/crushed_gravel.webp', 60], av_lab: ['alps/lab_floor_gray.webp', 108],
+  av_helipad: ['alps/helipad_concrete.webp', 120], av_grating: ['alps/steel_slot_grating.webp', 36], av_steel: ['alps/brushed_stainless_steel.webp', 36],
 };
 const WALLS = {
   ext: ['concrete_blue', 130], int: ['plaster_cool', 110], warm: ['plaster_warm', 110], acoustic: ['acoustic', 80],
@@ -123,9 +134,14 @@ const WALLS = {
   rs_marble: ['istanbul/station_wall.webp', 96], rs_plaster: ['istanbul/station_plaster.webp', 96], rs_stucco: ['istanbul/station_stucco.webp', 96],
   rs_stone: ['istanbul/station_wall.webp', 96], rs_garden: ['istanbul/station_garden_wall.webp', 88], rs_low: ['istanbul/station_garden_wall.webp', 108],
   rs_back: ['istanbul/station_back.webp', 150],
+  // D197: the Alps — the villa's cast concrete and its oak slats, the rock, the lab's off-white and graphite panels; the
+  // fire's soot-darkened concrete and charred oak (level 10)
+  av_concrete: ['alps/formed_wall_concrete.webp', 108], av_oak: ['alps/oak_slatted_cladding.webp', 72], av_facade: ['alps/formed_wall_concrete.webp', 108],
+  av_rock: ['alps/alpine_rock.webp', 120], av_labwhite: ['alps/lab_wall_off_white.webp', 72], av_labdark: ['alps/lab_wall_graphite.webp', 72],
+  av_soot: ['alps/concrete_soot_darkened.webp', 108], av_charred: ['alps/oak_slats_charred.webp', 72], av_steel: ['alps/brushed_stainless_steel.webp', 36],
 };
 /** D145: a texture of a story location — made on demand (its level only), not with the start-up set. */
-const isLocationTex = (file) => file.startsWith('marseille/') || file.startsWith('europe/') || file.startsWith('istanbul/'); // (D169: Eastern Europe; D176: Istanbul)
+const isLocationTex = (file) => file.startsWith('marseille/') || file.startsWith('europe/') || file.startsWith('istanbul/') || file.startsWith('alps/'); // (D169: Eastern Europe; D176: Istanbul; D197: the Alps)
 /** D88: wall styles drawn as a row of the user's sprites instead of a box (collision: data in core/LevelWorld.js). */
 const SPRITE_WALLS = { fence: 'mesh_fence', rail: 'guard_rail', banister: 'mf_balustrade' }; // D148: rail — the roofs' / the watch platform's railing; D149: banister — the stairs' wooden balustrade
 /** D148: low walls — the roofs' parapets, the quay's edge, the ship's bulwark — stand this tall; the rest H. */
@@ -134,7 +150,7 @@ const WALL_H = { parapet: 30, bulwark: 34, rs_low: 54, rs_garden: 44 }; // (D185
 const HIDDEN_WALLS = new Set(['edge', 'cfence', 'balustrade', 'ironfence']); // (D170: the mansion's terrace balustrade / garden railing — drawn by their props) // (D169: cfence — the plant's concrete fence: a solid wall drawn by its panels, data/props ee_fence)
 
 /** D176: wall styles capped in pale stone (outdoor walls — the bazaar, the cistern; the dark cap is the indoor plan's). */
-const STONE_CAPS = new Set(['bz_ashlar', 'bz_stucco', 'bz_brick', 'cistern', 'ch_plaster', 'ch_ochre', 'ch_quay', 'rs_marble', 'rs_stone', 'rs_garden', 'rs_low', 'rs_plaster', 'rs_stucco', 'rs_back']); // (D185: the station's; D191: its rooms' walls too — pale stone tops as the references, not black bars)
+const STONE_CAPS = new Set(['bz_ashlar', 'bz_stucco', 'bz_brick', 'cistern', 'ch_plaster', 'ch_ochre', 'ch_quay', 'rs_marble', 'rs_stone', 'rs_garden', 'rs_low', 'rs_plaster', 'rs_stucco', 'rs_back', 'av_concrete', 'av_oak', 'av_facade', 'av_rock']); // (D197: the Alps'; D185: the station's; D191: its rooms' walls too — pale stone tops as the references, not black bars)
 
 /** D191: wall styles built with a plinth and a coping (the station's dressed stone); the plinth — this part of the wall's height. */
 const MOULDED = new Set(['rs_marble', 'rs_stone', 'rs_garden', 'rs_low']);

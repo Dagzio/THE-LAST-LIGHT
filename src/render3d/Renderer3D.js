@@ -406,10 +406,10 @@ export class Renderer3D {
     return m;
   }
 
-  _newView(key, tint, gunId, scale = 1, variant = 0, look = null) {
+  _newView(key, tint, gunId, scale = 1, variant = 0, look = null, asHero = false) {
     const tpl = this.templates && this.templates[key];
     if (!tpl) return null;
-    const hero = key === 'hero';
+    const hero = key === 'hero' || asHero; // (D197: the hero in a guard's uniform — that model, the hero's look and stencil)
     const v = tpl.instantiate(this._material(tpl, tint, look || (hero ? CHAR_LOOK.hero : CHAR_LOOK.enemy)), variant, !hero); // D82: enemies mix clip variants
     if (scale !== 1) v.wrap.scale.multiplyScalar(scale);
     for (const [id, g] of Object.entries(this.gunGeos || {})) v.addGun(id, g.geometry, hero ? this._stenciled(g.material) : g.material);
@@ -420,7 +420,7 @@ export class Renderer3D {
     v.attachMuzzle(flash);
     v.flash = flash;
     v.setGun(gunId);
-    v.isHero = key === 'hero';
+    v.isHero = hero;
     this._castShadow(v);
     this.scene.add(v.group);
     return v;
@@ -697,16 +697,20 @@ export class Renderer3D {
         root.add(dot);
         if (def.kind === 'plant') { // D165: the charge once planted — a dark brick, its red light blinking
           charge = new THREE.Group();
-          charge.add(new THREE.Mesh(new THREE.BoxGeometry(12, 6, 8).translate(0, 3, 0), dark));
-          charge.add(new THREE.Mesh(new THREE.BoxGeometry(6, 1.2, 4).translate(-1.5, 6.6, 0), olive));
-          const blink = new THREE.Mesh(this._dotGeo, new THREE.MeshBasicMaterial({ color: 0xff2a1a }));
-          blink.scale.setScalar(0.55);
-          blink.position.set(3.5, 7.4, 0);
-          const glow = new THREE.Mesh(this._haloGeo, new THREE.MeshBasicMaterial({ color: 0xff3a22, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
-          glow.scale.setScalar(1.4);
+          // (D197: a bug — a tiny black pod, its light a faint green)
+          if (def.bug) charge.add(new THREE.Mesh(new THREE.BoxGeometry(4, 1.6, 3).translate(0, 0.8, 0), dark));
+          else {
+            charge.add(new THREE.Mesh(new THREE.BoxGeometry(12, 6, 8).translate(0, 3, 0), dark));
+            charge.add(new THREE.Mesh(new THREE.BoxGeometry(6, 1.2, 4).translate(-1.5, 6.6, 0), olive));
+          }
+          const blink = new THREE.Mesh(this._dotGeo, new THREE.MeshBasicMaterial({ color: def.bug ? 0x40ff70 : 0xff2a1a }));
+          blink.scale.setScalar(def.bug ? 0.32 : 0.55);
+          blink.position.set(def.bug ? 1.2 : 3.5, def.bug ? 1.8 : 7.4, 0);
+          const glow = new THREE.Mesh(this._haloGeo, new THREE.MeshBasicMaterial({ color: def.bug ? 0x50ff80 : 0xff3a22, transparent: true, opacity: def.bug ? 0.25 : 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+          glow.scale.setScalar(def.bug ? 0.6 : 1.4);
           glow.position.copy(blink.position);
           charge.add(blink, glow);
-          charge.position.y = def.ch || 0; // (its height on the wagon's side)
+          charge.position.y = def.bug ? (def.h || 48) - 12 : def.ch || 0; // (its height on the wagon's side; D197: a bug on the furniture's top)
           charge.userData.blink = [blink, glow];
           charge.visible = false;
           root.add(charge);
@@ -746,7 +750,7 @@ export class Renderer3D {
           root.rotation.y = -(def.rot | 0) * (Math.PI / 2);
           g.add(root);
           gap.visible = false;
-          return { def, root, lid, spin, dot, door: { hinge, glow, halo, gap } };
+          return { def, root, lid, spin, dot, door: { hinge, glow, halo, gap, w } };
         }
       } else if (def.kind === 'medkit') {
         root.add(new THREE.Mesh(new THREE.BoxGeometry(16, 8, 11).translate(0, 4, 0), white));
@@ -828,7 +832,8 @@ export class Renderer3D {
         const t0 = run.doorOpen ? run.doorOpen.get(v.def.stairs) : undefined, age = t0 === undefined ? Infinity : time - t0;
         let k = age < 0 ? 0 : age < 0.35 ? age / 0.35 : age < 1.5 ? 1 : age < 1.68 ? 1 - (age - 1.5) / 0.18 : 0;
         k = k * k * (3 - 2 * k);
-        v.door.hinge.rotation.y = -k * 1.65;
+        if (v.def.lift) v.door.hinge.position.x = -v.door.w / 2 - k * v.door.w * 0.92; // (D197: a lift's doors slide aside)
+        else v.door.hinge.rotation.y = -k * 1.65;
         v.door.gap.visible = k > 0.01; // (the dark doorway only while it stands open)
         const lead = this._leadDoor === v.def.stairs, pulse = 0.5 + 0.5 * Math.sin(time * 4.2);
         v.door.glow.opacity = (lead ? 0.65 : 0.38) + (lead ? 0.35 : 0.18) * pulse;
@@ -998,7 +1003,7 @@ export class Renderer3D {
     this.scene.add(this.office.group);
     this._buildPickups(level);
     if (level.chase) this.chaseVis = new ChaseVehicles(this.scene, level.chase); // D177: the chase's cars and bikes
-    if (level.chase && level.chase.path) this.chaseRoad = new ChaseRoad(this.scene, level, this.quality === 'low' ? 2 : 8); // D186: its road along its curves
+    if ((level.chase && level.chase.path) || (level.road && level.road.path)) this.chaseRoad = new ChaseRoad(this.scene, level, this.quality === 'low' ? 2 : 8); // D186: its road along its curves (D197: the Alps' mountain road)
     // D85: the stealth run's view cones / suspicion bars / noise rings
     if (level.modeId === 'stealth' || level.modeId === 'tutorial') this.stealthOverlay = new StealthOverlay(this.scene, FACE_CAM, this.quality === 'low' ? 12 : 24); // D88: the tutorial's stealth yard
     else if (level.modeId === 'mission') this.stealthOverlay = new StealthOverlay(this.scene, FACE_CAM, this.quality === 'low' ? 12 : 20, true); // D161: a story level's sectors, meters, radio calls
@@ -1048,6 +1053,7 @@ export class Renderer3D {
     for (const v of this.actorViews) if (v) v.dispose(); // D151
     this.actorViews = [];
     if (this.hero) { this.hero.dispose(); this.hero = null; }
+    this.heroWear = 'hero'; // (D197)
     this.map = null;
   }
 
@@ -1385,6 +1391,12 @@ export class Renderer3D {
     if (this.bodyYaw === undefined || !p.alive) this.bodyYaw = this.bodyYaw ?? tgt;
     if (p.alive) this.bodyYaw += Math.atan2(Math.sin(tgt - this.bodyYaw), Math.cos(tgt - this.bodyYaw)) * Math.min(1, dt * 20);
     const hx = this._lx(p), hy = this._ly(p);
+    // D197: the disguise — the hero in the uniform of the level's guards (their model; back to his own after it)
+    const wear = p.disguise && this.map.disguiseModel && this.templates && this.templates[this.map.disguiseModel] ? this.map.disguiseModel : 'hero';
+    if (wear !== (this.heroWear || 'hero')) {
+      const nv = this._newView(wear, wear === 'hero' ? 0xffffff : this.map.disguiseTint ?? 0xffffff, gunModelOf(run.weapon.weaponId), 1, 7, wear === 'hero' ? null : CHAR_LOOK.hero, true);
+      if (nv) { this.hero.dispose(); this.hero = nv; this.heroWear = wear; this.heroModelSwapped = true; }
+    }
     const h = this.hero;
     h.setGun(gunModelOf(run.weapon.weaponId));
     const speed = p.alive && !run.chase ? Math.hypot(p.vx, p.vy) : 0; // (D186, user: in the car he ran on the spot — the car carries him: he stands)

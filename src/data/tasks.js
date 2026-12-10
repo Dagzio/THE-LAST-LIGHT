@@ -81,6 +81,11 @@ export const TASKS = {
     glanceFor: 1.4,     // …each this long (he stops to look)
     speed: 34,          // his walk (units/s)
   },
+  // D197 (the Alps, level 9): the guard's uniform — a run faster than `run` × his walk, his shot within `shotFor` s are
+  // suspicious; an officer within `check` units fills his meter × `officer` all the same (he knows the faces)
+  disguise: { run: 0.8, shotFor: 2, check: 170, officer: 0.5 },
+  // D197: the pickpocket — within `reach` units of the man, outside his front (`behind` rad off his facing), E held `hold` s
+  pickpocket: { reach: 34, behind: 1.9, hold: 1.1 },
   // D176: ankle-deep water (level.water: rects minus the walkways): the walkers slowed, every step heard
   water: {
     slow: 0.82,         // speed in the water (the hero and the enemies)

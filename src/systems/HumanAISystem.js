@@ -52,6 +52,8 @@ export class HumanAISystem {
     this.groundMult = null;
     /** D165: the blizzard — { sight, noise, open(x, y) }: in the open air the guards see ×sight as far, hear ×noise */
     this.weather = null;
+    /** D197: (enemy, hero) → how much of his meter he fills seeing the hero (the uniform: 0 unless suspicious); null = 1 */
+    this.disguise = null;
   }
 
   /** D85: the global SEARCH level is on (a body found, a loud shot heard) — the enemies see further, faster. */
@@ -295,7 +297,8 @@ export class HumanAISystem {
     let part = p.cover ? this.bodySeen(e, p, p.lowProfile ? BLOCK.SIGHT | BLOCK.LOW : BLOCK.SIGHT) : 1;
     if (part >= T.coverSpot.full) part = 1;
     const aware = ai.aware || ai.investigate || ai.mode === 'alert' || ai.mode === 'search';
-    return (part * periph * (aware ? SPOT.awareMult : 1)) / (SPOT.fillNear + (SPOT.fillFar - SPOT.fillNear) * k);
+    const dk = this.disguise ? this.disguise(e, p) : 1; // (D197: in the uniform — the guards let him be; MissionTasks)
+    return (dk * part * periph * (aware ? SPOT.awareMult : 1)) / (SPOT.fillNear + (SPOT.fillFar - SPOT.fillNear) * k);
   }
 
   /** An enemy who spotted the hero alerts the others near him (in sight of him or in the same room). */

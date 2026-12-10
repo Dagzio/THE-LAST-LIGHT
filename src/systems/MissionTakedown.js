@@ -36,6 +36,9 @@ export class MissionTakedown {
   get snowPrints() { return this.tasks && this.tasks.snow ? this.tasks.snow.prints : null; }
   /** D165: the photo held — its spoiled state (the HUD: "NO SHOT"). */
   get photo() { return this.tasks ? this.tasks.photo : null; }
+  /** D197: in the guard's uniform now; why he looks suspicious (a HUD key) or null. */
+  get disguised() { return !!(this.tasks && this.tasks.disguised); }
+  get suspect() { return this.tasks ? this.tasks.suspect : null; }
   holdLabel() { return this.tasks ? this.tasks.holdLabel() : null; }
   /** D159: the man to tie up / interrogate in reach (an interaction), or null. */
   personTarget() { return this.tasks ? this.tasks.personTarget() : null; }

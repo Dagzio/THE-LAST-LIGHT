@@ -64,11 +64,21 @@
 //   type 'drive'   — [ПОГОНЯ] the car on its road from `from` (the phase's start: a restart puts it there) until `until`
 //                    (its distance along the road) → `done`; its `calls` — [s, dialogue] said as the car passes s. A
 //                    `timer` as any (the ferry: `timerFail` its own reason).
+// D197 (the Alps, level 9 — the villa's reception):
+//   `disguise` (any objective) — [МАСКИРОВКА] the hero in a guard's uniform (run.has.uniform): the guards let him be
+//                    (their meter does not fill: HumanAISystem's `disguise` hook) unless he is suspicious — running,
+//                    sneaking, a takedown, planting / stealing, a shot of his, in a room the uniform does not cover
+//                    (level.restricted); the officers (type `checksPass`) know the faces: up close (TASKS.disguise.check)
+//                    their meter fills anyway (× officer). Full — he fights: the objective's `spotFail`.
+//   type 'pickpocket' — [КАРМАННАЯ КРАЖА] the man tagged `tag` reached from behind (TASKS.pickpocket: within `reach`,
+//                    outside his front `behind`): E held `hold` s while he stays so (he walks on — the hero follows);
+//                    then `gives` / `done`.
+//   type 'reach' with `zone` — done in that rect too (the gallery's strip of a hall).
 // Restart points (D141/D143, user: at the key moments, with exactly what was carried then): every objective's start
 // and the computer started — a death restarts from the last one: the guns, rounds and grenades of that moment, the
 // facts, who is down, what is open. Pure simulation, game clock only; balance numbers in data/tasks.js / the level.
 import { TASKS } from '../data/tasks.js';
-import { INTERACT } from '../data/player.js';
+import { INTERACT, PLAYER } from '../data/player.js';
 import { SeededRandom } from '../core/SeededRandom.js';
 import { Searchlights } from './Searchlights.js';
 import { SnowTracks } from './SnowTracks.js';
@@ -136,6 +146,11 @@ export class MissionTasks {
     this.water = run.level.water ? new Wading(run) : null;
     if (this.water) { const g = (x, y) => this.water.speedAt(x, y); run.ai.groundMult = g; run.controller.groundMult = g; }
     this.tailLost = 0;
+    // D197: the disguise (the guards' meter while he is in the uniform); the pickpocket's hold
+    this.disguised = false;
+    this.suspect = null;         // why he looks suspicious now (a HUD text key) or null
+    this.steal = null;           // { pk, e, t0, progress }
+    run.ai.disguise = (e, p) => this._disguiseK(e, p);
     // D177: the chase (Lyra's car on its road); the words said along it (its objectives' `calls`)
     this.chase = run.level.chase ? new Chase(run) : null;
     this.said = new Set();
@@ -400,6 +415,7 @@ export class MissionTasks {
   personTarget() {
     const run = this.run, o = this.objective, p = run.player;
     if (o && o.type === 'photo' && !run.over && p.alive) return this._photoTarget(o); // D165
+    if (o && o.type === 'pickpocket' && !run.over && p.alive) return this._stealTarget(o); // D197
     if (!o || run.over || !p.alive || (o.type !== 'capture' && o.type !== 'interrogate')) return null;
     const t = run.enemies.find((e) => e.capture && e.tag === o.tag && e.alive && (o.type === 'capture' ? !e.captured : e.captured));
     const d = t ? Math.hypot(t.x - p.x, t.y - p.y) : Infinity;
@@ -420,6 +436,66 @@ export class MissionTasks {
     const P = this._photoPk || (this._photoPk = { def: { id: 'photo', kind: 'photo', x: 0, y: 0, label: 'hud.photo' }, taken: false, openedAt: -1 });
     P.def.x = p.x; P.def.y = p.y; P.o = o;
     return P;
+  }
+
+  /**
+   * D197: the pickpocket's man in reach from behind (his back to the hero, not fighting) — "E · STEAL", or null. While E
+   * is held the target stays his even a step past the reach (he walks on: the hero keeps after him).
+   */
+  _stealTarget(o) {
+    const run = this.run, p = run.player, C = TASKS.pickpocket;
+    const t = run.enemies.find((e) => e.alive && e.tag === o.tag);
+    if (!t || t.ai.mode === 'combat' || t.ai.aware) { this.steal = null; return null; }
+    const holding = !!this.steal && this.steal.e === t, d = Math.hypot(t.x - p.x, t.y - p.y);
+    const a = Math.atan2(p.y - t.y, p.x - t.x) - t.faceAngle, back = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+    if (d > C.reach * (holding ? 1.35 : 1) + p.radius || back < C.behind * (holding ? 0.85 : 1)) { this.steal = null; return null; }
+    const P = this._stealPk || (this._stealPk = { def: { id: 'steal', kind: 'person', x: 0, y: 0, label: 'hud.steal' }, taken: false, openedAt: -1 });
+    P.def.x = t.x; P.def.y = t.y; P.e = t; P.o = o;
+    return P;
+  }
+
+  /** D197: E held at his back — the key comes out of his pocket over `hold` s; let go / out of reach: it starts over. */
+  _stealHold(pk, input, dt, time) {
+    const run = this.run, o = pk.o;
+    if (!input.isDown('interact')) { this.steal = null; this.searching = null; return; }
+    input.consumePressed('interact');
+    if (!this.steal || this.steal.e !== pk.e) this.steal = { pk, e: pk.e, t0: time, progress: 0 };
+    const s = this.steal;
+    this.searching = s; // (the HUD's per cent)
+    s.progress = Math.min(1, s.progress + dt / TASKS.pickpocket.hold);
+    if (s.progress < 1) return;
+    this.steal = null; this.searching = null;
+    this.searchNote = { x: pk.e.x, y: pk.e.y, found: true, text: 'hud.stolen', until: time + TASKS.search.resultFor };
+    run.events.emit('pickpocket', o.id);
+    if (o.gives) run.give(o.gives, time);
+    if (o.done) run.has[o.done] = true;
+  }
+
+  /**
+   * D197: the disguise now — in the uniform on an objective that asks for it; why he looks suspicious (a HUD key) or
+   * null: a takedown, planting a bug / stealing, a room not his (level.restricted), his own shot just now, sneaking,
+   * running.
+   */
+  _disguiseUpdate(o, time) {
+    const run = this.run, p = run.player, C = TASKS.disguise;
+    this.disguised = !!(o && o.disguise && run.has.uniform && p.alive);
+    p.disguise = this.disguised; // (the renderer: the guard's uniform on him)
+    if (!this.disguised) { this.suspect = null; return; }
+    const sp = Math.hypot(p.vx || 0, p.vy || 0), zone = run.levelWorld.zoneAt(p.x, p.y), w = run.weapon;
+    const busy = !!this.searching && !!this.searching.pk && (this.searching.pk.def.kind === 'plant' || this.searching.pk.def.id === 'steal');
+    this.suspect = p.takedown ? 'hud.suspTakedown'
+      : busy ? 'hud.suspHands'
+        : (run.level.restricted || []).includes(zone) ? 'hud.suspRoom'
+          : w && time - (w.lastShotAt ?? -Infinity) < C.shotFor ? 'hud.suspShot'
+            : p.stance === 'crouch' ? 'hud.suspSneak'
+              : sp > (PLAYER.moveSpeed || 95) * C.run ? 'hud.suspRun' : null;
+  }
+
+  /** D197: how much of his meter a guard fills seeing the hero now (HumanAISystem): 1 — as ever. */
+  _disguiseK(e, p) {
+    if (!this.disguised || this.suspect) return 1;
+    if (e.type.checksPass) return Math.hypot(e.x - p.x, e.y - p.y) <= TASKS.disguise.check ? TASKS.disguise.officer : 0;
+    return 0;
   }
 
   /** D165: a target of a photo now → { x, y } or null (gone). */
@@ -479,6 +555,7 @@ export class MissionTasks {
     const run = this.run, p = run.player, pk = run.interactTarget;
     const o = this.objective;
     if (!p.alive || p.takedown || !pk || run.over) { this.searching = null; return; }
+    if (pk.def.kind === 'person' && pk.o && pk.o.type === 'pickpocket') { this._stealHold(pk, input, dt, time); return; } // D197
     if (pk.def.kind === 'person') { // D159: tie him up / interrogate him
       this.searching = null;
       if (!input.consumePressed('interact') || pk.o !== o) return;
@@ -676,12 +753,13 @@ export class MissionTasks {
     if (time >= this.fuseAt) this._breach(o, time); // D165
     if (!this.blackoutDone && time >= this.blackoutAt + (o.duration || TASKS.blackout.duration)) this._afterBlackout(o, time); // D165
     this._alarmUpdate(time); // D146
+    this._disguiseUpdate(o, time); // D197
     if (run.over) return; // (D165: a mandatory-stealth objective failed)
     if (o.spotFail && this._fighting()) { run._setDefeat(o.spotFail); return; } // D185: seen on the alarm
     if (this.lights) this.lights.update(dt, time); // D148
     if (this.pending.length) this._pendingUpdate(time); // D150
     // D145: 'reach' — done once the hero is in its room (the parking crossed: on the service stairs)
-    if (o.type === 'reach' && o.room && [].concat(o.room).includes(run.levelWorld.zoneAt(p.x, p.y))) { run.has[o.done] = true; return; } // (D169: or any of a list — the hall's grid of rooms)
+    if (o.type === 'reach' && ((o.room && [].concat(o.room).includes(run.levelWorld.zoneAt(p.x, p.y))) || (o.zone && inRect(o.zone, p.x, p.y)))) { run.has[o.done] = true; return; } // (D169: or any of a list — the hall's grid of rooms; D197: or its rect)
     // D148: the other sub-tasks of Marseille
     if (o.type === 'call') { if (o.gives) run.give(o.gives, time); if (o.done) run.has[o.done] = true; return; } // (its words played at its start)
     if (o.type === 'clear') { if (!this._tagged(o.tag).length && !this.pending.length && o.done) run.has[o.done] = true; return; }
