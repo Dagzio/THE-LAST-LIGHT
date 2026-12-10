@@ -266,6 +266,11 @@ export const MANSION = {
 
   props: [
     ...fillRails(gateAndPiers(fixMansion(MANSION_PROPS)), RAIL_WALLS), // (D173: the gate's leaves, the piers' lanterns; D200: the layout's fixes, the rails' holes filled)
+    // D200 (the audit B, MA-02: 15 spruces in the 1294 × 845 wood east of the garage — L05-2 is a dense wood): 26 more,
+    // 75 apart at least, off the drive (x 1960–2120) and the walls (3D, one instanced mesh a kind — trainingTree.js)
+    ...[[1182, 947], [1906, 357], [1751, 763], [1877, 910], [1327, 917], [1936, 440], [1835, 485], [1891, 1022], [1361, 796], [1535, 476], [1874, 578], [1947, 557], [1551, 855],
+      [1614, 699], [1207, 723], [1571, 402], [1227, 650], [1688, 486], [1713, 364], [1766, 875], [1889, 828], [1750, 1054], [1180, 422], [1236, 349], [1850, 677], [1630, 1019]]
+      .map(([x, y], k) => ({ type: k % 2 ? 'em_forest_spruce_2' : 'em_forest_spruce_1', x, y })),
   ],
 
   decals: [{ t: 'scuff', x: 1075, y: 1760, w: 120 }, { t: 'dirt', x: 496, y: 230, w: 160 }, { t: 'scuff', x: 670, y: 300, w: 140 }],
