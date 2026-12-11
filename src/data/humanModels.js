@@ -130,6 +130,16 @@ export const GUN_MODELS = {
   pistol: { file: `${DIR}pistol.min.glb`, rotY: 0.0059, grip: [-0.2992, 0.4963, 0.0017], tip: [0.5002, 0.6218, 0.0017], length: 7.5, hand: [-0.9, -1.4], size: 0.67 },
   smg: { file: `${DIR}smg.min.glb`, rotY: Math.PI - 0.0018, grip: [-0.26, 0.34, 0.0138], tip: [0.46, 0.55, 0.0138], length: 15, hand: [-5.0, 0.2], size: 0.78 },
   rifle: { file: `${DIR}rifle.min.glb`, rotY: 0.8881, grip: [-0.2395, 0.2103, -0.004], tip: [0.6341, 0.2806, -0.004], length: 23, hand: [-2.1, -1.6], size: 0.79 },
+  // D207 (the user's NEW/weapons sheets — side / top / front → tools/build-gun-models.py: the visual hull of the three
+  // pictures, painted with them): built in game units at their real length (need.txt), the barrel +X — grip / tip on the
+  // bore line, `hand` the palm under it (the pistol grip's top / the stock's wrist). The bolt-action rifle is every
+  // sniper rifle's (the M24; the DMR and the AM-50 until their own; the enemy marksman's).
+  sniper: { file: `${DIR}guns/sniperBolt.glb`, rotY: 0, grip: [9.32, 2.21, 0], tip: [34.5, 2.21, 0], length: 25.18, hand: [0, -0.29], size: 1 },
+  shotgunPump: { file: `${DIR}guns/shotgunPump.glb`, rotY: 0, grip: [9.9, 5.43, 0], tip: [30, 5.43, 0], length: 20.1, hand: [0, -2.17], size: 1 },
+  shotgunDouble: { file: `${DIR}guns/shotgunDouble.glb`, rotY: 0, grip: [5.99, 2.81, 0], tip: [31.5, 2.81, 0], length: 25.52, hand: [0, -0.95], size: 1 },
+  shotgunAuto: { file: `${DIR}guns/shotgunAuto.glb`, rotY: 0, grip: [10.88, 9.03, 0], tip: [29.4, 9.03, 0], length: 18.52, hand: [0, -3.96], size: 1 },
+  rifleAk: { file: `${DIR}guns/rifleAk.glb`, rotY: 0, grip: [8.74, 8.75, 0], tip: [28.2, 8.75, 0], length: 19.46, hand: [0, -1.77], size: 1 },
+  rifleCarbine: { file: `${DIR}guns/rifleCarbine.glb`, rotY: 0, grip: [8.57, 6.25, 0], tip: [25.2, 6.25, 0], length: 16.63, hand: [0, -2.96], size: 1 },
 };
 
 /**
@@ -137,6 +147,5 @@ export const GUN_MODELS = {
  * pistol picked up — an M4A1 in his hands): it went by a list of the first ids, so every D167 variant (SPARROW, VIPER,
  * VORTEX…) fell to the rifle.
  */
-export const gunModelOf = (weaponId) => { const W = WEAPONS[weaponId], g = W && (W.model || W.gun); return GUN_MODELS[g] || DERIVED_GUNS[g] ? g : 'rifle'; };
-/** D173: guns built on another's mesh (render3d/humans.js sniperGunGeometry): the sniper rifles — the rifle + a scope. */
-export const DERIVED_GUNS = { sniper: 'rifle' };
+// (D207: the sniper rifles have their own model now — no longer the rifle with a scope built on it)
+export const gunModelOf = (weaponId) => { const W = WEAPONS[weaponId], g = W && (W.model || W.gun); return GUN_MODELS[g] ? g : 'rifle'; };

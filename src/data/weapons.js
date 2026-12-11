@@ -52,14 +52,14 @@ export const WEAPONS = {
   // D165 (user-approved roster, LEVELS_EE_D163.md: level 5's garage): the pump shotgun — 7 pellets in a 10° cone, short
   // (260): close up all of them hit (≈ 63 — a man down), further fewer; its own shells (the shotgunners drop them)
   shotgun: {
-    id: 'shotgun', nameKey: 'weapon.shotgun', title: 'REMINGTON 870', cls: 'shotgun', gun: 'rifle', ammo: 'shells',
+    id: 'shotgun', nameKey: 'weapon.shotgun', title: 'REMINGTON 870', cls: 'shotgun', gun: 'rifle', model: 'shotgunPump', ammo: 'shells',
     damage: 9, fireInterval: 0.85, magazineSize: 6, reloadDuration: 2.4, range: 260,
     projectileSpeed: 950, spreadAngle: 10, pelletsPerShot: 7, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
     noise: 700, reserve: 12, reserveMax: 30,
   },
   // D167 (user: guns drop from the enemies as in shooters — about 20 different ones, each its own): the variants of the
-  // five classes (`cls`), each with its own numbers round its class's gun; the 3D model is the class's (`gun`), the
-  // icon its own (data/icons.js — the class's until the user's art comes), the sounds its `base`'s. `title` — a maker's
+  // five classes (`cls`), each with its own numbers round its class's gun; the 3D model is the class's (`gun`; D207: its
+  // own `model` once the user's sheet came — data/humanModels.js GUN_MODELS), the icon its own (data/icons.js — the class's until the user's art comes), the sounds its `base`'s. `title` — a maker's
   // name, the same in every language (the classes' first guns keep their translated names).
   pistol_heavy: {
     id: 'pistol_heavy', title: 'BULLDOG .44', cls: 'pistol', base: 'pistol', gun: 'pistol', ammo: 'pistol',
@@ -98,7 +98,7 @@ export const WEAPONS = {
     noise: 550, reserve: 80, reserveMax: 120,
   },
   rifle_ak: {
-    id: 'rifle_ak', title: 'STEPPE AKR-74', cls: 'rifle', base: 'rifle', gun: 'rifle', ammo: 'rifle',
+    id: 'rifle_ak', title: 'STEPPE AKR-74', cls: 'rifle', base: 'rifle', gun: 'rifle', model: 'rifleAk', ammo: 'rifle',
     damage: 23, fireInterval: 0.13, magazineSize: 30, reloadDuration: 2.2, range: 600,
     projectileSpeed: 1100, spreadAngle: 4, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
     noise: 640, reserve: 60, reserveMax: 120,
@@ -110,7 +110,7 @@ export const WEAPONS = {
     noise: 680, reserve: 40, reserveMax: 80,
   },
   rifle_carbine: {
-    id: 'rifle_carbine', title: 'FOX C-8', cls: 'rifle', base: 'rifle', gun: 'rifle', ammo: 'rifle',
+    id: 'rifle_carbine', title: 'FOX C-8', cls: 'rifle', base: 'rifle', gun: 'rifle', model: 'rifleCarbine', ammo: 'rifle',
     damage: 17, fireInterval: 0.1, magazineSize: 30, reloadDuration: 1.8, range: 560,
     projectileSpeed: 1100, spreadAngle: 3, pelletsPerShot: 1, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
     noise: 600, reserve: 60, reserveMax: 120,
@@ -122,13 +122,13 @@ export const WEAPONS = {
     noise: 700, reserve: 60, reserveMax: 180,
   },
   shotgun_auto: {
-    id: 'shotgun_auto', title: 'BRUTE AS-12', cls: 'shotgun', base: 'shotgun', gun: 'rifle', ammo: 'shells',
+    id: 'shotgun_auto', title: 'BRUTE AS-12', cls: 'shotgun', base: 'shotgun', gun: 'rifle', model: 'shotgunAuto', ammo: 'shells',
     damage: 8, fireInterval: 0.35, magazineSize: 8, reloadDuration: 2.8, range: 240,
     projectileSpeed: 950, spreadAngle: 12, pelletsPerShot: 6, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
     noise: 720, reserve: 16, reserveMax: 32,
   },
   shotgun_double: {
-    id: 'shotgun_double', title: 'COACHMAN DB-2', cls: 'shotgun', base: 'shotgun', gun: 'rifle', ammo: 'shells',
+    id: 'shotgun_double', title: 'COACHMAN DB-2', cls: 'shotgun', base: 'shotgun', gun: 'rifle', model: 'shotgunDouble', ammo: 'shells',
     damage: 9, fireInterval: 0.25, magazineSize: 2, reloadDuration: 2.0, range: 220,
     projectileSpeed: 950, spreadAngle: 13, pelletsPerShot: 9, critChance: 0, critMultiplier: 1.5, penetrationCount: 0,
     noise: 740, reserve: 12, reserveMax: 24,
@@ -163,7 +163,7 @@ export const WEAPONS = {
   },
   // D165: the garage's shotgunners (level 5) — 6 pellets, close
   enemy_shotgun: {
-    id: 'enemy_shotgun', gun: 'rifle', hostile: true, drops: 'shells',
+    id: 'enemy_shotgun', gun: 'rifle', model: 'shotgunPump', hostile: true, drops: 'shells',
     damage: 2.6, fireInterval: 1.15, burst: 1, magazineSize: 6, reloadDuration: 2.6, range: 260,
     projectileSpeed: 700, spreadAngle: 12, pelletsPerShot: 6, critChance: 0, critMultiplier: 1, penetrationCount: 0,
   },

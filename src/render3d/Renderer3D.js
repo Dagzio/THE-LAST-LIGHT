@@ -11,7 +11,7 @@ import { LevelFx } from './LevelFx.js';
 import { Rain } from './Rain.js';
 import { preloadPropModels, bakeImpostors } from './propModels3d.js';
 import { preloadTreeCrown } from './trainingTree.js';
-import { HumanTemplate, bakeGunGeometry, sniperGunGeometry } from './humans.js';
+import { HumanTemplate, bakeGunGeometry } from './humans.js';
 import { parseSkinnedGLB, loadGLB, blobTexture } from './glb.js';
 import { HUMAN_MODELS, HUMAN_ANIM, GUN_MODELS, gunModelOf, enemyModelOf } from '../data/humanModels.js';
 import { HUMAN_TYPES } from '../data/humans.js';
@@ -250,10 +250,9 @@ export class Renderer3D {
     for (const [id, m] of guns) {
       if (!m) continue;
       this.gunGeos[id] = { geometry: bakeGunGeometry(m.geometry, GUN_MODELS[id]), material: new THREE.MeshLambertMaterial({ map: m.texture }), length: GUN_MODELS[id].length };
-      if (id === 'rifle') { // D173: the sniper rifles — the rifle with a scope and a longer barrel
-        try { this.gunGeos.sniper = { ...this.gunGeos.rifle, geometry: sniperGunGeometry(this.gunGeos.rifle.geometry, m.texture) }; } catch (e) { console.error('sniper gun failed', e); }
-      }
     }
+    // (D207: a gun model that failed to load — its weapons hold the rifle, as gunModelOf's own fallback)
+    for (const id of Object.keys(GUN_MODELS)) if (!this.gunGeos[id] && this.gunGeos.rifle) this.gunGeos[id] = this.gunGeos.rifle;
     if (grenade) {
       const g = grenade.geometry;
       g.computeBoundingBox();
@@ -1416,7 +1415,8 @@ export class Renderer3D {
       // D148: a type with its own model (Marseille's cleaners) — else the level's enemy model (the training ground's)
       const own = L.model && L.model !== 'enemy' && this.templates && this.templates[L.model] ? L.model : null;
       const key = own || enemyModelOf(this.map);
-      v = this._newView(this.templates && this.templates[key] ? key : 'enemy', L.tint ?? 0xffffff, gunModelOf(e.gun ? e.gun.stats.id : 'enemy_rifle'), L.scale || 1, Math.abs(e.id), L.armor > 0 ? CHAR_LOOK.armored : null);
+      // (D207: the gun he carries — the one he fires with the sound of and drops, D204 — in his hands)
+      v = this._newView(this.templates && this.templates[key] ? key : 'enemy', L.tint ?? 0xffffff, gunModelOf(e.carryGun || (e.gun ? e.gun.stats.id : 'enemy_rifle')), L.scale || 1, Math.abs(e.id), L.armor > 0 ? CHAR_LOOK.armored : null);
       if (!v) return null;
       if (L.unarmed && e.id >= 0) v.setGun(null); // D148: the dispatcher carries nothing (D161: and his arms are his own)
       if (e.civilian) { v.noShadow = true; this._castShadow(v); } // D176
