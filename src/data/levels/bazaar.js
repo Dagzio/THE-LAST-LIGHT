@@ -177,6 +177,7 @@ export const BAZAAR = {
   areaLighting: { cistern: { hemi: 0.62, key: 0, exposure: 1.1, sky: 0x8a9cb4, ground: 0x2a2620, sun: 0x9aaac4, background: 0x010203 } }, // (D176 audit: no sun under the ground; D200, the audit BZ-12: darker — the water near black between its lamps)
   water: { rects: [[0, 2410, 2258, 3950], [2258, 2410, 2700, 2905], [2258, 3383, 2700, 3950]], dry: [...DECKS, ...GRATES, ...LANDINGS] },
   stairs: STAIRS,
+  scenes: { inside: ['cistern'] }, // D203 (user: "under the ground its own zone — the street above gone")
   blocks: [
     HALL([369, 479, 1143, 651]), HALL([603, 1035, 1989, 1131]), HALL([2007, 345, 2493, 551]),
     SLAB([2565, 9, 2611, 161], 95.5), SLAB([2769, 9, 2791, 161], 95.5),

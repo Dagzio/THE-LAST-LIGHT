@@ -33,11 +33,18 @@ const V_IDS = Object.keys(V_FLOOR);
 
 // the lift: the lab's (its lobby's west wall) ↔ the villa's staff lift (the lobby — the floor's west end); up only once
 // the power has failed (the fire)
+function VDOOR(x, y, rot) { return { x, y, elev: 0, view: 'al_entry_door_closed', w: 40, rot, frame: 0x2a2624 }; }
 const STAIRS = [
   { id: 'l_lift', area: 'lab', needs: 'fire', lift: true, door: { x: 75.75, y: 2010, elev: 0, view: 'al_elevator_open_amber', rot: 3 }, out: [150, 2010, 0], to: 'v_lift', leads: ['villa', 'ledge'] },
   { id: 'v_lift', area: 'villa', lift: true, door: { x: 116.75, y: 944, elev: 0, view: 'al_elevator_open_blue', rot: 3 }, out: [200, 944, 0], to: 'l_lift', leads: ['lab'] },
+  // D203 (user: "a building its own zone — its door shut, E at it; the roof a zone of its own"): the burning villa and
+  // its east terrace (the ledge, the helipad) joined by doors — the pool's terrace door, the private lift's lobby door
+  { id: 'v_pool', walk: true, area: 'villa', door: VDOOR(1774.25, 230, 1), out: [1734, 230, PI], to: 't_pool', leads: ['ledge'], label: 'hud.goOut' },
+  { id: 't_pool', walk: true, area: 'ledge', door: VDOOR(1795.75, 230, 3), out: [1840, 250, 0], to: 'v_pool', leads: ['villa', 'lab'], label: 'hud.goIn' },
+  { id: 'v_plift', walk: true, area: 'villa', door: VDOOR(1888, 380.75, 0), out: [1888, 426, PI / 2], to: 't_plift', leads: ['ledge'], label: 'hud.goOut' },
+  { id: 't_plift', walk: true, area: 'ledge', door: VDOOR(1888, 359.25, 2), out: [1888, 316, -PI / 2], to: 'v_plift', leads: ['villa', 'lab'], label: 'hud.goIn' },
 ];
-const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, lift: true, x: s.door.x, y: s.door.y, elev: s.door.elev, view: s.door.view, rot: s.door.rot || 0, label: 'hud.lift' });
+const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, lift: !!s.lift, x: s.door.x, y: s.door.y, elev: s.door.elev, view: s.door.view, rot: s.door.rot || 0, w: s.door.w, frame: s.door.frame, label: s.label || 'hud.lift' });
 
 const ROCK = (rect, h = 160, solid = false, top = 'av_snow') => ({ rect, h, wall: 'av_rockface', roof: 'flat', top, lip: false, solid }); // (D200: solid — core/LevelWorld.js; underground — bare rock on top)
 /**
@@ -147,6 +154,7 @@ export const LAB = {
     ledge: { hemi: 0.72, key: 0.42, exposure: 1.1, sky: 0x96a6c2, ground: 0x4e525e, sun: 0xb8c6e2, background: 0x03050a },
   },
   stairs: STAIRS,
+  scenes: { inside: ['lab', 'villa'], shells: [{ rect: [106, 101, 1785, 1147], rise: 130, ridge: 'x', tiles: 'snow_roof', gable: 'av_soot' }, { rect: [1785, 370, 1923, 1147], rise: 40, ridge: 'y', tiles: 'snow_roof', gable: 'av_soot' }] }, // D203
   // [ОХРАННЫЕ СИСТЕМЫ] the beams, the plates, the turrets (their eyes: the searchlights below) — off with the power
   security: { lasers: LAB_LASERS, plates: LAB_PLATES, turrets: LAB_TURRETS, off: 'fire', fail: 'lockdown' },
   // the fire upstairs: its flames (the props), the smoke (the auction hall, suite 2, the lounge's west), from the scene on
@@ -175,14 +183,14 @@ export const LAB = {
     { id: 'v_bridge', rect: LAB_TERRACE, floor: 'av_grating', light: 'dark', wallLights: false, area: 'ledge' },
     { id: 'v_pad', rect: LAB_HELIPAD, floor: 'av_helipad', light: 'dark', wallLights: false, area: 'ledge' },
   ],
-  walls: [...LAB_WALLS.map(W), ...LAB_VILLA_WALLS.map(W), W([808, 1147, 968, 1147, 'edge', []])], // (D200, the audit LB-02: the burning villa's main doorway shut — out only by the terrace)
+  walls: [...LAB_WALLS.map(W), ...LAB_VILLA_WALLS.map(W).map((w) => (w.x0 === 1785 && w.x1 === 1785 && w.y0 === 101 ? { ...w, gaps: w.gaps.filter(([a]) => a !== 174) } : w)), W([808, 1147, 968, 1147, 'edge', []]), W([1854, 370, 1923, 370, 'av_soot', []])], // (D200, the audit LB-02: the burning villa's main doorway shut — out only by the terrace; D203: its terrace doors — level.stairs)
   doors: [
     // the airlock's west door and the cell's: glass, by their readers
     { id: 'airlock', x: 1261, y: 2110, axis: 'y', width: 130, kind: 'glass', lock: 'airlockOpen', zones: ['l_main', 'l_air'] },
     { id: 'cell', x: 1807, y: 2117, axis: 'y', width: 116, kind: 'glass', lock: 'cellOpen', zones: ['l_air', 'l_cell'] },
   ],
   openings: [
-    ...LAB_OPENINGS.filter((o) => !(o.zones.includes('l_air'))), ...VILLA_OPENINGS.filter((o) => o.zones.every((z) => z.startsWith('v_'))),
+    ...LAB_OPENINGS.filter((o) => !(o.zones.includes('l_air'))), ...VILLA_OPENINGS.filter((o) => o.zones.every((z) => z.startsWith('v_')) && !o.zones.includes('v_east_n')), // (D203: the terrace — by its doors)
     { x: 1923, y: 286, zones: ['v_east_n', 'v_bridge'] }, { x: 2060, y: 286, zones: ['v_bridge', 'v_pad'] },
   ],
 

@@ -263,11 +263,17 @@ export const VILLA_ROOM_IDS = Object.keys(VILLA_FLOORS);
 
 // the lifts (level.stairs: E at the door — through it, the screen dark): the staff lift's in the garage's alcove ↔ the
 // villa's lobby; the private lift (the exit: level 10 below)
+// D203 (user: "a building its own zone — its door shut: E at it, the street gone"): the garage and the staff's rooms
+// over it are their own area ('service'), the road and the slopes round them another — joined by a door in the garage's
+// east wall (its vehicle entrance shut: a roller door); the villa itself is its own (its lifts)
+const SDOOR = (x, y, rot) => ({ x, y, elev: 0, view: 'av_booth_door_closed', rot, frame: 0x3a3e44 });
 const STAIRS = [
-  { id: 'm_lift', area: 'mount', needs: 'uniform', lift: true, door: { x: 1930, y: 2010.75, elev: 0, view: 'av_blue_lift_open_blue_on' }, out: [1930, 2120, PI / 2], to: 'v_lift', leads: ['villa'] },
-  { id: 'v_lift', area: 'villa', lift: true, door: { x: 116.75, y: 944, elev: 0, view: 'av_blue_lift_open_blue_on', rot: 3 }, out: [200, 944, 0], to: 'm_lift', leads: ['mount'] },
+  { id: 's_ramp', walk: true, area: 'service', door: SDOOR(2014.25, 2400, 1), out: [1972, 2400, PI], to: 'r_ramp', leads: ['mount'], label: 'hud.goOut' },
+  { id: 'r_ramp', walk: true, area: 'mount', door: SDOOR(2035.75, 2400, 3), out: [2078, 2400, 0], to: 's_ramp', leads: ['service', 'villa'], label: 'hud.goIn' },
+  { id: 'm_lift', area: 'service', needs: 'uniform', lift: true, door: { x: 1930, y: 2010.75, elev: 0, view: 'av_blue_lift_open_blue_on' }, out: [1930, 2120, PI / 2], to: 'v_lift', leads: ['villa'] },
+  { id: 'v_lift', area: 'villa', lift: true, door: { x: 116.75, y: 944, elev: 0, view: 'av_blue_lift_open_blue_on', rot: 3 }, out: [200, 944, 0], to: 'm_lift', leads: ['service', 'mount'] },
 ];
-const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, lift: !!s.lift, x: s.door.x, y: s.door.y, elev: s.door.elev, view: s.door.view, rot: s.door.rot || 0, label: 'hud.lift' });
+const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, lift: !!s.lift, x: s.door.x, y: s.door.y, elev: s.door.elev, view: s.door.view, rot: s.door.rot || 0, frame: s.door.frame, label: s.label || 'hud.lift' });
 
 // the masses: the rocks (snow on their tops), the villa's building over the parking, the terrace in front of the villa's
 // floor (its planters: props), the pool's water, the bar's plinth; the dark valley round the mountain
@@ -330,6 +336,10 @@ export const VILLA = {
       ...ROAD.slice(1).flatMap(([x1, y1], i) => { const [x0, y0] = ROAD[i], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 40); return Array.from({ length: n }, (_, k) => { const x = x0 + ((x1 - x0) * k) / n, y = y0 + ((y1 - y0) * k) / n, h = VILLA_ROAD_HALF; return [x - h, y - h, x + h, y + h]; }); })],
   },
   stairs: STAIRS,
+  scenes: { // D203
+    inside: ['villa', 'service'],
+    shells: [{ rect: [878, 2000, 2025, 2744], rise: 46, ridge: 'x', tiles: 'snow_roof', gable: 'av_concrete' }, { rect: [106, 101, 1923, 1147], rise: 130, ridge: 'x', tiles: 'snow_roof', gable: 'av_facade' }],
+  },
   restricted: VILLA_RESTRICTED,
   blocks: [
     ...ROCKS.map((r) => ROCK(r, ROCK_H, true)), // (D200: 44 high — at 70 their flat white tops and sheer sides read as walls)
@@ -346,12 +356,12 @@ export const VILLA = {
   ],
 
   zones: [
-    ...OUTDOOR.flatMap((g) => g.zones), ...GARAGE.zones,
-    ...LOCKER_ROOMS.map((id) => ({ id, rect: VILLA_ROOMS[id], floor: 'av_garage', light: id === 'm_lift' ? 'dim' : 'cool', wallLights: false, ...MT })),
+    ...OUTDOOR.flatMap((g) => g.zones), ...GARAGE.zones.map((z) => ({ ...z, area: 'service' })), // (D203: the service block's scene)
+    ...LOCKER_ROOMS.map((id) => ({ id, rect: VILLA_ROOMS[id], floor: 'av_garage', light: id === 'm_lift' ? 'dim' : 'cool', wallLights: false, area: 'service' })),
     ...VILLA_ROOM_IDS.map((id) => ({ id, rect: VILLA_ROOMS[id], floor: VILLA_FLOORS[id], light: VILLA_LIGHT[id] || 'warm', wallLights: false, area: 'villa' })),
   ],
   walls: [
-    ...VILLA_WALLS.map(W),
+    ...VILLA_WALLS.map(W).map((w) => (w.x0 === w.x1 && (w.x0 === 2025 || w.x0 === 878) && w.y0 === 2000 && w.y1 === 2744 ? { ...w, gaps: [] } : w)), // (D203: its door — level.stairs; the west doorway was behind the lockers' row)
     // D200 (the audit VI-01: the villa's rooms were reached on foot from the road — north over y 1400, through the
     // building's mass and its open main door): the mountain's top edge, the building's west end, the façade on to the
     // map's edge, the main door's doorway shut (its closed glazed door stands in it)
@@ -364,13 +374,14 @@ export const VILLA = {
     // the slopes ↔ the snow below; the garage's service door from the slope; the locker strip ↔ the garage hall
     { x: 878, y: 1760, zones: [SLOPES.at(870, 1760), PLAZA.at(890, 1760)] }, { x: 878, y: 1560, zones: [SLOPES.at(870, 1560), PLAZA.at(890, 1560)] },
     { x: 878, y: 1940, zones: [SLOPES.at(870, 1940), PLAZA.at(890, 1940)] },
-    { x: 2140, y: 2000, zones: [PLAZA.at(2140, 1990), RAMP.at(2140, 2010)] }, { x: 2025, y: 2560, zones: [RAMP.at(2040, 2560), GARAGE.at(2010, 2560)] },
+    { x: 2140, y: 2000, zones: [PLAZA.at(2140, 1990), RAMP.at(2140, 2010)] }, /* (D203: the garage's way in — its door, level.stairs) */
     { x: 2025, y: 2830, zones: [RAMP.at(2040, 2830), BELOW.at(2010, 2830)] }, { x: 878, y: 2830, zones: [SLOPES.at(870, 2830), BELOW.at(890, 2830)] },
-    { x: 878, y: 2165, zones: [SLOPES.at(870, 2165), 'm_lw'] },
+
     { x: 1049, y: 2272, zones: ['m_lw', GARAGE.at(1049, 2290)] }, { x: 1650, y: 2272, zones: ['m_le', GARAGE.at(1650, 2290)] },
   ],
 
   props: [...PROPS, ...LOCKER_DRESS, ...GARAGE_DRESS, ...rockDress(),
+    { type: 'roller_shut', x: 2013.5, y: 2560, w: 240, rot: 1 }, // D203: the garage's vehicle entrance shut (its door beside it — level.stairs)
     // D200 (the audit VI-10: the plaza's and the ramp's pools lay on bare paving): street lights over them
     ...[1200, 1500, 1800, 2100].map((x) => ({ type: 'street_light', x, y: 1586, rot: 0 })), { type: 'street_light', x: 960, y: 1655, rot: 0 },
     ...[2380, 2700].map((y) => ({ type: 'street_light', x: 2200, y, rot: 1 })),

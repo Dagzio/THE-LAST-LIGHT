@@ -135,6 +135,19 @@ const GREEN = [
   ...[1250, 1640, 2000, 2420].map((y) => ({ type: 'ee_sapling', x: 3482, y })), ...[1420, 1840, 2300].map((y) => ({ type: 'ee_shrub', x: 3478, y })),
 ];
 
+/**
+ * D203 (user: "a building its own zone — its door shut: E at it, the street gone; on every level"): the hall (its
+ * walkway, its stairs, the glass office) is its own area, the yard and the fields another; between them the hall's gate
+ * is shut — a roller door, a wicket door in it to go through (the alarm's men from the hall too: core/LevelWorld.js walk)
+ */
+const HALL_AREA = new Set([...HALL_ROOMS, 'office', 'walk_n', 'walk', 'stair_n', 'stair_s']);
+const GDOOR = (y, rot) => ({ x: 1899, y, elev: 0, view: 'ee_door_open', rot, frame: 0x34383c });
+const STAIRS = [
+  { id: 'h_gate', walk: true, area: 'hall', door: GDOOR(1109.25, 2), out: [1899, 1058, -PI / 2], to: 'y_gate', leads: ['yard'], label: 'hud.goOut' },
+  { id: 'y_gate', walk: true, area: 'yard', door: GDOOR(1133.75, 0), out: [1899, 1186, PI / 2], to: 'h_gate', leads: ['hall'], label: 'hud.goIn' },
+];
+const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, x: s.door.x, y: s.door.y, elev: 0, view: s.door.view, rot: s.door.rot, frame: s.door.frame, label: s.label });
+
 export const FACTORY = {
   id: 'factory',
   nameKey: 'level.factory.name',
@@ -156,6 +169,8 @@ export const FACTORY = {
   sounds: ['snowSteps', 'bombTick'], // D199: steps in the snow, the planted charges' tick
   ambience: { snow: true },
   indoor: { zones: [...HALL_ROOMS, 'office', 'booth', 'walk_n', 'walk', 'stair_n', 'stair_s'] },
+  stairs: STAIRS, // D203
+  scenes: { inside: ['hall'], shells: [{ rect: [832, 80, 2652, 1120], rise: 130, ridge: 'x', tiles: 'snow_roof', gable: 'factory_brick' }] },
   outside: 'snow',
   // (a winter night: the snow is white — the light kept low and cold, the lamps' pools warm)
   lighting: { hemi: 0.66, key: 0.7, exposure: 0.92, /* D203 (user: the night levels a little lighter) */ sky: 0x8ea4cc, ground: 0x1c2029, sun: 0xb8c8e6, background: 0x04060a },
@@ -178,7 +193,7 @@ export const FACTORY = {
     ...TRACK.flatMap((y) => [-28, 28].map((o) => ({ rect: [-900, y + o - 1.4, 4400, y + o + 1.4], h: 1.6, wall: 'painted_steel', roof: 'flat', top: 'chequer', lip: false }))),
   ],
 
-  zones: [
+  zones: ([
     // D173: the glass office — its own room (before the hall's cells it lies in: found first), its floor theirs
     { id: 'office', rect: [2183, 90, 2415, 310], floor: 'factory', light: 'warm', wallLights: false, noFloor: true },
     // --- the hall (its grid of rooms), the walkway along its west wall (raised) and its two stairs
@@ -195,12 +210,12 @@ export const FACTORY = {
     { id: 'field_w', rect: [0, 2690, 2600, 3020], floor: 'snow', light: 'dark', wallLights: false },
     { id: 'gate', rect: [2600, 2690, 2780, 3020], floor: 'snow', light: 'dark', wallLights: false },
     { id: 'field_e', rect: [2780, 2690, 3500, 3020], floor: 'snow', light: 'dark', wallLights: false },
-  ],
+  ]).map((z) => ({ ...z, area: HALL_AREA.has(z.id) ? 'hall' : 'yard' })), // (D203: the hall's scene, the yard's)
 
   walls: [
     // the hall: its brick walls (the gate to the yard), the yard's north wall on along the other shops
     W(832, 80, 2652, 80, 'factory_brick'), W(832, 80, 832, 1120, 'factory_brick'), W(2652, 80, 2652, 1120, 'factory_brick'),
-    W(0, 1120, 3500, 1120, 'factory_brick', [[1833, 1965]]),
+    W(0, 1120, 3500, 1120, 'factory_brick'), // (D203: the hall's gate shut — its wicket door: level.stairs)
     // the walkway's railing (up on it) and its stairs'
     W(902, 200, 902, 1000, 'rail', [], { elev: 70 }),
     W(902, 130, 902, 200, 'rail'), W(902, 1000, 902, 1070, 'rail'),
@@ -216,7 +231,7 @@ export const FACTORY = {
     ...HALL.openings, ...YARD.openings,
     { x: 872, y: 200, zones: ['stair_n', 'walk_n'] }, { x: 872, y: 500, zones: ['walk_n', 'walk'] }, { x: 872, y: 1000, zones: ['walk', 'stair_s'] },
     { x: 902, y: 110, zones: ['stair_n', HALL.id(0, 0)] }, { x: 902, y: 1090, zones: ['stair_s', HALL.id(0, 2)] },
-    { x: 1899, y: 1120, zones: [HALL.id(2, 2), YARD.id(3, 0)] }, // the hall's gate
+    // (D203: the hall's gate — its wicket door: level.stairs)
     { x: 2215, y: 320, zones: ['office', HALL.id(3, 0)], sides: [-1, 1] }, // (D173: the glass office's door — the office north of it)
     ...[[0, 250], [1, 750], [2, 1250], [3, 1750], [4, 2250], [5, 2750]].map(([i, x]) => ({ x, y: 2520, zones: [YARD.id(i, 3), 'yard_s'] })),
     { x: 3400, y: 2520, zones: [YARD.id(6, 3), 'yard_se'] }, { x: 3010, y: 2622, zones: ['yard_s', 'booth'] },
@@ -253,7 +268,7 @@ export const FACTORY = {
     { type: 'ee_steam_pipe', x: 1500, y: 1136.6, rot: FACE_S }, { type: 'ee_steam_pipe', x: 2540, y: 1136.6, rot: FACE_S },
     { type: 'ee_runoff', x: 1000, y: 1130.1, rot: FACE_S }, { type: 'ee_runoff', x: 2700, y: 1130.1, rot: FACE_S },
     // the hall's gate leaves standing open into the yard
-    { type: 'ee_gate_open', x: 1846, y: 1156, rot: FACE_S, yaw: 1.15 }, { type: 'ee_gate_open', x: 1952, y: 1156, rot: FACE_S, yaw: -1.15 },
+    { type: 'roller_shut', x: 1899, y: 1131.5, w: 132 }, // (D203: the gate shut, its wicket door in it — level.stairs)
     // the fence, its breach (rubble), the checkpoint's barrier and beacon
     ...fencePanels(),
     ...[[155, 817, 11], [147, 840, 31], [158, 858, 67], [168, 855, 142], [178, 863, 111], [195, 858, 31], [204, 849, 114], [218, 833, 59], [221, 822, 224], [235, 840, 158], [229, 852, 112]]
@@ -377,6 +392,7 @@ export const FACTORY = {
   ],
 
   pickups: [
+    ...STAIRS.map(doorSpot), // D203
     // the charges: the two boxcars of servers (their open sides) and the crates on the forklift
     { id: 'charge0', kind: 'plant', task: 'charges', x: 2468, y: 384, h: 60, ch: 0, dormant: true },
     { id: 'charge1', kind: 'plant', task: 'charges', x: 2468, y: 828, h: 60, ch: 0, dormant: true },
