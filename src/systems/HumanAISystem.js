@@ -779,6 +779,14 @@ export class HumanAISystem {
     while (ai.routeIdx < ai.route.length) {
       const w = ai.route[ai.routeIdx];
       if (Math.hypot(w.x - e.x, w.y - e.y) > T.arriveDist + (ai.routeIdx === ai.route.length - 1 ? 6 : 0)) { out.x = w.x; out.y = w.y; this._detour(e, out); return true; }
+      // D203: in front of a building's door with its far side next — through it (it swings open; out of its twin)
+      const th = w.through;
+      if (th && ai.route[ai.routeIdx + 1] === th.pair) {
+        e.x = e.prevX = th.out[0]; e.y = e.prevY = th.out[1]; e.vx = 0; e.vy = 0; e.faceAngle = th.out[2];
+        if (this.onDoor) this.onDoor(th.door, th.twin);
+        ai.routeIdx += 2;
+        continue;
+      }
       ai.routeIdx++;
     }
     return false;

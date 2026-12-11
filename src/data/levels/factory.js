@@ -158,7 +158,7 @@ export const FACTORY = {
   indoor: { zones: [...HALL_ROOMS, 'office', 'booth', 'walk_n', 'walk', 'stair_n', 'stair_s'] },
   outside: 'snow',
   // (a winter night: the snow is white — the light kept low and cold, the lamps' pools warm)
-  lighting: { hemi: 0.55, key: 0.62, exposure: 0.82, sky: 0x8ea4cc, ground: 0x1c2029, sun: 0xb8c8e6, background: 0x04060a },
+  lighting: { hemi: 0.66, key: 0.7, exposure: 0.92, /* D203 (user: the night levels a little lighter) */ sky: 0x8ea4cc, ground: 0x1c2029, sun: 0xb8c8e6, background: 0x04060a },
   // the deep snow: the yard and the field but the trodden roads (no prints there — the patrols' ways)
   snow: { deep: [[0, 1130, 3500, 3020]], paths: PATHS },
   // the plant round the level (render only): its other shops west and east of the hall, behind it; the tracks' beds on

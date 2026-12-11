@@ -194,6 +194,7 @@ const COLORS = {
   iznik: 0x2b6aa6, iznikTeal: 0x2f8f8a, // D200: the bazaar gate's tile band
   paleStone: 0xb3aea4, ice: 0xbcd8e8, iceDeep: 0x7ea6be, ironDark: 0x23262b, pavers: 0x8d887d, // D200: the mansion's fountain (stone, ice) and greenhouse (iron, pavers)
   machine: 0x4a6c5e, machineDark: 0x2c3e38, signalGreen: 0x3fbf5a, // D200: the plant's machine-green paint, its darker frames; a stack light's green
+  casing: 0x4a2c1a, skirting: 0x3a2618, // D203: the doorways' wooden casings, the rooms' skirting boards (a building's inside)
 };
 // D148: unlit plain colours (lamp shades, light strips, alarm lamps) — one vertex-coloured unlit mesh
 const UNLIT = { lampShade: 0xffd9a0, alarm: 0xff3a2a, lightstrip: 0xffdcaa };
@@ -363,7 +364,7 @@ function textureArray(files, aniso) {
 function arrayMaterial(tex) {
   const m = new THREE.MeshLambertMaterial({ map: noMap });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.layerMap = { value: tex };
+    sh.uniforms.layerMap = tex.isTexture ? { value: tex } : tex; // (D203: or a holder filled once the scenes are built)
     sh.vertexShader = 'attribute float layer;\nflat varying float vLayer;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvLayer = layer;');
     sh.fragmentShader = 'uniform sampler2DArray layerMap;\nflat varying float vLayer;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= texture(layerMap, vec3(vMapUv, vLayer));');
   };
@@ -558,8 +559,12 @@ export function drawPieces(level, w, h) {
   return out;
 }
 
-/** Builds the 3D office of a level. @returns {{group, doors, update(run, time), dispose()}} */
-export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
+/**
+ * Builds the 3D office of a level (one picture). D203: `keepAtlases` — the atlases to keep loaded (the whole level's, when
+ * it is built as scenes); `shared` — its scenes' common texture arrays (one per kind, built after them). Without `shared`
+ * its own arrays. @returns {{group, doors, update(run, time), dispose()}}
+ */
+function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, shared = null } = {}) {
   const mats = officeMaterials(aniso);
   const group = new THREE.Group();
   const buckets = new Map(); // material key → geometry list
@@ -567,7 +572,7 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
   const H = level.wallHeight, T = level.wallThickness, h = T / 2;
   // D148: floors / walls go into the level's two texture arrays (layer per texture file); the mirrored training-ground
   // textures keep their own materials (an array has one wrap mode)
-  const arrays = { floorArr: [], wallArr: [] };
+  const arrays = shared ? shared.files : { floorArr: [], wallArr: [] };
   const putTex = (arr, file, key, g) => {
     if (texWrap(file) !== THREE.RepeatWrapping) { put(key, g); return; }
     const l = arrays[arr];
@@ -608,8 +613,10 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
   for (const z of level.zones) if (z.steps) pit = Math.min(pit, z.steps.from, z.steps.to);
   const outY = Math.min(outKey ? -0.6 : -2, pit < 0 ? pit - 4 : 0);
   for (const B of level.blocks || []) buildBlock(B, putTex, outY); // D157: the houses round the level
-  const outRect = floorRect(-pad, -pad, level.width + pad, level.height + pad, outKey ? FLOORS[outKey][1] : 100, outY);
-  if (outKey) putTex('floorArr', FLOORS[outKey][0], `floor_${outKey}`, outRect); else put('outside', outRect);
+  if (!level.noGround) { // (D203: a scene inside a building — nothing round its walls: the street is gone)
+    const outRect = floorRect(-pad, -pad, level.width + pad, level.height + pad, outKey ? FLOORS[outKey][1] : 100, outY);
+    if (outKey) putTex('floorArr', FLOORS[outKey][0], `floor_${outKey}`, outRect); else put('outside', outRect);
+  }
 
   // walls
   const spriteWalls = []; // D88: render-only sprites along the fence lines
@@ -664,18 +671,19 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
       }
       const [, tile] = WALLS[w.style] || WALLS.int;
       const WH = WALL_H[w.style] || H; // D148: a parapet / bulwark is low
-      const sx = horiz ? len : T, sz = horiz ? T : len;
+      const TT = w.thick || T, sx = horiz ? len : TT, sz = horiz ? TT : len; // (D203: `thick` — a thin one, a steel plate)
       const g = new THREE.BoxGeometry(sx, WH, sz);
       // world uv on the sides
       const uv = g.attributes.uv;
       const dims = [[sz, WH], [sz, WH], [sx, sz], [sx, sz], [sx, WH], [sx, WH]];
       for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * dims[f][0] / tile, uv.getY(i) * dims[f][1] / tile); }
-      g.translate(horiz ? (a + b) / 2 : w.x0, WH / 2, horiz ? w.y0 : (a + b) / 2);
+      const EL = w.elev || 0; // (D203: a low wall up on a platform — the watch platform's steel bulwark)
+      g.translate(horiz ? (a + b) / 2 : w.x0, EL + WH / 2, horiz ? w.y0 : (a + b) / 2);
       const style = WALLS[w.style] ? w.style : 'int';
       putTex('wallArr', WALLS[style][0], `wall_${style}`, g.toNonIndexed());
       // D191 (user: "remodel level 7's walls"): a dressed stone wall is not a flat box — its plinth stands out at its
       // foot (the picture's own bottom courses on it), a coping overhangs its top
-      if (MOULDED.has(w.style)) {
+      if (MOULDED.has(w.style) && !level.sceneInside) { // (D203: inside a building — a plain wall, its skirting below: the plinth and the coping are its street face's)
         const out = 3, ph = MOULDED_PLINTH * WH, cw = (horiz ? T : T) + 2 * out + 2;
         const pg = new THREE.BoxGeometry(horiz ? len : T + 2 * out, ph, horiz ? T + 2 * out : len), puv = pg.attributes.uv;
         const pd = [[horiz ? T : len, ph], [horiz ? T : len, ph], [1, 1], [1, 1], [horiz ? len : T, ph], [horiz ? len : T, ph]];
@@ -689,9 +697,13 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
         putTex('floorArr', CAP_SLABS, 'floor_rs_cap', capRect(horiz, a - 1, b + 1, horiz ? w.y0 : w.x0, cw / 2, WH + (horiz ? 4.16 : 4.08)));
         continue;
       }
+      // (D203, user: "remodel the walls — their corners, their joints: not real, not neat": inside a building one plain
+      // pale top — no slabs' seams meeting crooked at every joint)
+      if (w.style.startsWith('rs_') && level.sceneInside) { put('wallTopStone', floorRect(horiz ? a : w.x0 - h, horiz ? w.y0 - h : a, horiz ? b : w.x0 + h, horiz ? w.y0 + h : b, 100, WH + 0.2)); continue; }
       if (w.style.startsWith('rs_')) { putTex('floorArr', CAP_SLABS, 'floor_rs_cap', capRect(horiz, a, b, horiz ? w.y0 : w.x0, h, WH + 0.2)); continue; }
       // (D148: a low wall's cap is its own stone, not the dark floor-plan cap of the tall walls)
-      put(STONE_CAPS.has(w.style) ? 'wallTopStone' : w.style === 'yard' || WALL_H[w.style] ? 'wallTopLight' : 'wallTop', floorRect(horiz ? a : w.x0 - h, horiz ? w.y0 - h : a, horiz ? b : w.x0 + h, horiz ? w.y0 + h : b, 100, WH + 0.2));
+      if (w.thick) { const th = w.thick / 2; put('metalDark', floorRect(horiz ? a : w.x0 - th, horiz ? w.y0 - th : a, horiz ? b : w.x0 + th, horiz ? w.y0 + th : b, 100, EL + WH + 0.2)); continue; } // (D203: a steel plate's dark top edge)
+      put(STONE_CAPS.has(w.style) ? 'wallTopStone' : w.style === 'yard' || WALL_H[w.style] ? 'wallTopLight' : 'wallTop', floorRect(horiz ? a : w.x0 - h, horiz ? w.y0 - h : a, horiz ? b : w.x0 + h, horiz ? w.y0 + h : b, 100, EL + WH + 0.2));
     }
     // D156 (user: the doors fitted to their frames, as real): a level with doors' height (`doorHeight`) — the wall goes
     // on over each doorway of a full-height wall (a lintel from the door's head up), the frame stands under it
@@ -705,8 +717,15 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
         for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * dims[f][0] / tile, uv.getY(i) * dims[f][1] / tile); }
         g.translate(horiz ? (g0 + g1) / 2 : w.x0, DH + lh / 2, horiz ? w.y0 : (g0 + g1) / 2);
         putTex('wallArr', WALLS[style][0], `wall_${style}`, g.toNonIndexed());
-        if (style.startsWith('rs_')) putTex('floorArr', CAP_SLABS, 'floor_rs_cap', capRect(horiz, g0, g1, horiz ? w.y0 : w.x0, h, H + 0.2));
-        else put('wallTop', floorRect(horiz ? g0 : w.x0 - h, horiz ? w.y0 - h : g0, horiz ? g1 : w.x0 + h, horiz ? w.y0 + h : g1, 100, H + 0.2));
+        if (style.startsWith('rs_') && !level.sceneInside) putTex('floorArr', CAP_SLABS, 'floor_rs_cap', capRect(horiz, g0, g1, horiz ? w.y0 : w.x0, h, H + 0.2));
+        else put(style.startsWith('rs_') ? 'wallTopStone' : 'wallTop', floorRect(horiz ? g0 : w.x0 - h, horiz ? w.y0 - h : g0, horiz ? g1 : w.x0 + h, horiz ? w.y0 + h : g1, 100, H + 0.2));
+        // D203 (user: "the doorways — their frames and all the rest"): `doorCasing` — a wooden casing round each doorway
+        // (no wider than a door's): its jambs and head standing out of both faces of the wall
+        if (level.doorCasing && len <= (level.doorCasing.max || 110)) {
+          const J = 6, D = T + 4, mid = (g0 + g1) / 2;
+          for (const e of [g0 - 0.5, g1 + 0.5]) { /* (half on the wall's end, half in the opening) */ const jb = new THREE.BoxGeometry(horiz ? J : D, DH, horiz ? D : J); jb.translate(horiz ? e : w.x0, DH / 2, horiz ? w.y0 : e); put('casing', jb.toNonIndexed()); }
+          const hd = new THREE.BoxGeometry(horiz ? len + 4 : D + 1, 6, horiz ? D + 1 : len + 4); hd.translate(horiz ? mid : w.x0, DH - 2, horiz ? w.y0 : mid); put('casing', hd.toNonIndexed());
+        }
       }
     }
   }
@@ -714,14 +733,14 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
   // D79: baseboards, soft shadow strips along the walls, night windows on the outer walls
   const [bx0, by0, bx1, by1] = buildingRect(level);
   for (const w of level.walls) {
-    if (w.style === 'glass' || SPRITE_WALLS[w.style] || HIDDEN_WALLS.has(w.style)) continue;
+    if (w.style === 'glass' || SPRITE_WALLS[w.style] || HIDDEN_WALLS.has(w.style) || w.elev) continue; // (D203: none under a raised wall)
     const horiz = w.y0 === w.y1;
     const outer = !level.outdoor && level.nightWindows !== false && !WALL_H[w.style] && (horiz ? (w.y0 === by0 || w.y0 === by1) : (w.x0 === bx0 || w.x0 === bx1)); // D88: no night windows outdoors (D148: nor on a parapet)
     for (const [a, b] of drawPieces(level, w, h)) {
       const len = b - a, mid = (a + b) / 2;
       const bb = new THREE.BoxGeometry(horiz ? len : T + 2.4, 4, horiz ? T + 2.4 : len);
       bb.translate(horiz ? mid : w.x0, 2, horiz ? w.y0 : mid);
-      if (!level.outdoor && !WALL_H[w.style] && w.style !== 'brick') put('baseboard', bb.toNonIndexed()); // (D148: not on a parapet / brick)
+      if ((!level.outdoor || level.sceneInside) && !WALL_H[w.style] && w.style !== 'brick') put(level.sceneInside ? 'skirting' : 'baseboard', bb.toNonIndexed()); // (D148: not on a parapet / brick; D203: a building's rooms — wooden)
       for (const side of [-1, 1]) {
         const g = new THREE.PlaneGeometry(len, 30);
         g.rotateX(-Math.PI / 2);                    // v = 1 (the dark edge) on −z
@@ -883,12 +902,12 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
   const meshes = [];
   for (const [k, list] of buckets) {
     locationMat(mats, k, aniso); // D145: a story location's floor / wall — made now (its level only)
-    const layered = k === 'floorArr' || k === 'wallArr', arr = layered ? textureArray(arrays[k], aniso) : null; // D148
-    const mat = layered ? arrayMaterial(arr) : mats[k];
+    const layered = k === 'floorArr' || k === 'wallArr', arr = layered && !shared ? textureArray(arrays[k], aniso) : null; // D148
+    const mat = layered ? (shared ? shared.mats[k] || (shared.mats[k] = arrayMaterial(shared.holders[k])) : arrayMaterial(arr)) : mats[k]; // (D203: the scenes' one material per kind)
     if (!mat) { console.warn('office material missing', k); continue; }
     const mesh = new THREE.Mesh(merge(list), mat);
     mesh.name = k;
-    if (layered) { mesh.userData.ownMaterial = true; mesh.userData.ownTexture = arr; }
+    if (layered && !shared) { mesh.userData.ownMaterial = true; mesh.userData.ownTexture = arr; }
     const flat = k.startsWith('floor') || k === 'outside' || k === 'lightPool' || k === 'rug' || k === 'stain';
     // D81: walls take no shadows — at the grazing angles of their sides the shadow map drew moving stripes (acne)
     mesh.receiveShadow = shadows && k !== 'lightPool' && k !== 'screen' && !k.startsWith('wall');
@@ -934,7 +953,7 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
   const atlasList = [...new Set(['office', 'training', ...allProps.map((p) => (PROP_MODELS[p.type] || {}).atlas).filter(Boolean)])];
   // D148: another story level's atlas (and its material) is let go — only the game's own level does it (a preview
   // never: it is built beside the level running)
-  if (shadows) for (const k of releaseViewAtlases(atlasList)) { const key = `propViews_${k}`; if (mats[key]) { mats[key].dispose(); delete mats[key]; } }
+  if (shadows) for (const k of releaseViewAtlases(keepAtlases || atlasList)) { const key = `propViews_${k}`; if (mats[key]) { mats[key].dispose(); delete mats[key]; } }
   // D177 (the chase's long road: everything drawn every frame — 200 thousand triangles): a big level's props in squares
   // of the map (CHUNK), one mesh per atlas per square — the camera (and the shadow's) cull those out of view
   const CHUNK = 2400, chunks = new Map();
@@ -1108,6 +1127,109 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
       lockMesh.geometry.dispose();
       for (const c of [...group.children]) group.remove(c);
     },
+  };
+}
+
+/**
+ * D203 (user: "a building is its own zone — through its door, the street simply gone; a roof on it, never seen through;
+ * the same for a roof, the underground — no zones merged into one"): a level with `scenes` ({ inside: [area ids],
+ * shells: [{ rect, rise, ridge, tiles, gable }] }) is drawn as one picture per area of its zones (zone.area; none — the
+ * street, ''), only the hero's shown (`show`). An inside area is its rooms alone (nothing round its walls); from the
+ * street a building is its outer walls under its roof (`shells`) — its rooms never seen. Presentation only.
+ */
+export function buildOfficeScene(level, opts = {}) {
+  if (!level.scenes) return buildOneScene(level, opts);
+  const areas = sceneAreas(level);
+  const atl = (t) => (PROP_MODELS[t] || {}).atlas;
+  const keep = [...new Set(['office', 'training', ...level.props.map((p) => atl(p.type)), ...Object.values({ ...SPRITE_WALLS, ...(level.spriteWalls || {}) }).map(atl)].filter(Boolean))];
+  const shared = { files: { floorArr: [], wallArr: [] }, mats: {}, holders: { floorArr: { value: null }, wallArr: { value: null } }, tex: [] };
+  const group = new THREE.Group(), parts = new Map();
+  for (const a of areas) {
+    const one = buildOneScene(sceneLevel(level, a), { ...opts, keepAtlases: keep, shared });
+    one.group.visible = false;
+    group.add(one.group);
+    parts.set(a, one);
+  }
+  for (const k of ['floorArr', 'wallArr']) if (shared.files[k].length) { const t = textureArray(shared.files[k], opts.aniso || 4); shared.holders[k].value = t; shared.tex.push(t); }
+  const all = [...parts.values()];
+  let shown;
+  const out = {
+    group,
+    scenes: parts,
+    meshes: all.flatMap((o) => o.meshes),
+    targets: all.flatMap((o) => o.targets),
+    flagged: all.flatMap((o) => o.flagged),
+    /** The hero's area: its picture alone (an unknown area — the picture stays). */
+    show(a) { if (a === shown || !parts.has(a)) return; for (const [k, o] of parts) o.group.visible = k === a; shown = a; },
+    update(run) { for (const o of all) o.update(run); },
+    dispose() {
+      for (const o of all) o.dispose();
+      for (const m of Object.values(shared.mats)) m.dispose();
+      for (const t of shared.tex) { liveArrays.delete(t); t.dispose(); }
+      for (const c of [...group.children]) group.remove(c);
+    },
+  };
+  const z0 = level.playerSpawn ? sceneAreaAt(level, level.playerSpawn.x, level.playerSpawn.y) : undefined;
+  out.show(z0 === undefined ? areas[0] : z0);
+  return out;
+}
+
+/** D203: the areas of a level's scenes ('' — the zones with none). */
+export function sceneAreas(level) { return [...new Set(level.zones.map((z) => z.area || ''))]; }
+
+/** D203: the area at a ground point ('' — a zone with none), undefined — in no zone (a wall's body, the city round). */
+export function sceneAreaAt(level, x, y) {
+  for (const z of level.zones) { const r = z.rect; if (x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]) return z.area || ''; }
+  return undefined;
+}
+
+/** D203: is an area of the level's scenes in the open (not listed `inside`)? */
+export function sceneOutdoor(level, a) { return !(level.scenes && (level.scenes.inside || []).includes(a)); }
+
+/**
+ * D203: one area's part of the level — its rooms, the walls along them (an outer wall in both scenes), the things on
+ * its ground; what stands in no zone (the city's blocks round it) — the open air's. In the open: the buildings' roofs
+ * over their outer walls (`shells`); inside: no ground round it.
+ */
+function sceneLevel(level, area) {
+  const out = sceneOutdoor(level, area), h = level.wallThickness / 2, H = level.wallHeight;
+  const here = (a) => (a === undefined ? out : a === area);
+  const pt = (x, y) => here(sceneAreaAt(level, x, y));
+  const rc = (r) => pt((r[0] + r[2]) / 2, (r[1] + r[3]) / 2);
+  const wallHere = (w) => {
+    const horiz = w.y0 === w.y1, lo = horiz ? Math.min(w.x0, w.x1) : Math.min(w.y0, w.y1), hi = horiz ? Math.max(w.x0, w.x1) : Math.max(w.y0, w.y1);
+    const n = Math.max(1, Math.ceil((hi - lo) / 40));
+    let any = false;
+    for (let i = 0; i < n; i++) { // (along its body — not its ends: there the next wall's rooms begin)
+      const s = lo + ((hi - lo) * (i + 0.5)) / n;
+      for (const side of [-1, 1]) {
+        const a = horiz ? sceneAreaAt(level, s, w.y0 + side * (h + 4)) : sceneAreaAt(level, w.x0 + side * (h + 4), s);
+        if (a === undefined) continue;
+        if (a === area) return true;
+        any = true;
+      }
+    }
+    return !any && out;
+  };
+  const zoneArea = (id) => { const z = level.zones.find((q) => q.id === id); return z ? z.area || '' : undefined; };
+  const shells = out ? ((level.scenes && level.scenes.shells) || []).map((S) => {
+    const e = h + (S.over ?? 8), [x0, y0, x1, y1] = S.rect, eave = (S.h ?? H) + 6;
+    return { rect: [x0 - e, y0 - e, x1 + e, y1 + e], eave, height: eave + (S.rise ?? 60), ridge: S.ridge || (x1 - x0 >= y1 - y0 ? 'x' : 'y'), tiles: S.tiles, gable: S.gable };
+  }) : [];
+  return {
+    ...level,
+    zones: level.zones.filter((z) => (z.area || '') === area),
+    walls: level.walls.filter(wallHere),
+    props: level.props.filter((p) => pt(p.x, p.y)),
+    doors: level.doors.filter((d) => (d.zones ? d.zones.some((id) => zoneArea(id) === area) : pt(d.x, d.y))),
+    lights: (level.lights || []).filter((l) => pt(l.x, l.y)),
+    decals: (level.decals || []).filter((d) => pt(d.x, d.y)),
+    paint: (level.paint || []).filter((m) => pt(m.x, m.y)),
+    overlays: (level.overlays || []).filter((o) => rc(o.rect)),
+    blocks: (level.blocks || []).filter((b) => rc(b.rect)),
+    roofs: out ? [...(level.roofs || []), ...shells] : [],
+    noGround: !out,
+    sceneInside: !out,
   };
 }
 

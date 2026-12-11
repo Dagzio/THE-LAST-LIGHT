@@ -99,6 +99,18 @@ function gridZones(prefix, rect, nx, ny, blocks, clear = 26) {
 }
 const YARD = gridZones('y', [300, 1330, 2110, 2474], 6, 4, YARD_BOXES.map(footprint));
 
+const OFFICE_ROOMS = ['office_ctrl', 'office_shop'];
+const DOOR = (x, y, rot) => ({ x, y, elev: 0, view: 'mt_door_entry', rot, frame: 0x3a3632 });
+const STAIRS = [
+  { id: 'o_west', walk: true, area: 'office', door: DOOR(2120.75, 2132, 3), out: [2162, 2132, 0], to: 'y_west', leads: ['port'], label: 'hud.goOut' },
+  { id: 'y_west', walk: true, area: 'port', door: DOOR(2099.25, 2132, 1), out: [2058, 2132, PI], to: 'o_west', leads: ['office'], label: 'hud.goIn' },
+  { id: 'o_back', walk: true, area: 'office', door: DOOR(2272, 2070.75, 0), out: [2272, 2112, PI / 2], to: 'q_back', leads: ['port'], label: 'hud.goOut' },
+  { id: 'q_back', walk: true, area: 'port', door: DOOR(2272, 2049.25, 2), out: [2272, 2008, -PI / 2], to: 'o_back', leads: ['office'], label: 'hud.goIn' },
+  { id: 'o_front', walk: true, area: 'office', door: DOOR(2265, 2359.25, 2), out: [2265, 2316, -PI / 2], to: 'f_front', leads: ['port'], label: 'hud.goOut' },
+  { id: 'f_front', walk: true, area: 'port', door: DOOR(2265, 2380.75, 0), out: [2265, 2422, PI / 2], to: 'o_front', leads: ['office'], label: 'hud.goIn' },
+];
+const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, x: s.door.x, y: s.door.y, elev: 0, view: s.door.view, rot: s.door.rot, frame: s.door.frame, label: s.label });
+
 export const TERMINAL = {
   id: 'terminal',
   nameKey: 'level.terminal.name',
@@ -120,7 +132,11 @@ export const TERMINAL = {
   // D151 (the user's sounds; STORY_DESIGN_D133: the dawn rain): the rain (muffled in the office), his boat started
   sounds: ['rainLoop', 'boat'],
   ambience: { rain: true },
-  indoor: { zones: ['office_ctrl', 'office_shop'] },
+  indoor: { zones: OFFICE_ROOMS },
+  // D203 (user: "a building its own zone — its door shut, E at it, the street gone"): the dispatcher's office is its own
+  // picture; its three doors are gone through (the dispatcher too, running for his boat: core/LevelWorld.js `walk`)
+  stairs: STAIRS,
+  scenes: { inside: ['office'], shells: [{ rect: [2110, 2060, 2420, 2370], rise: 56, ridge: 'y', tiles: 'tiles', gable: 'brick' }] },
   // D158 (user: model and fill the empty space): the harbour round the map — water past its edges, a row of
   // warehouses south of the road and west of the lot (render3d/OfficeScene.js buildBlock: never walked)
   outside: 'water',
@@ -148,9 +164,9 @@ export const TERMINAL = {
   spriteWalls: { fence: 'port_fence', rail: 'port_rail' }, // (the port's own chain-link and guardrail)
   // D199 (user: the light by the time of the story — night darker, dusk / sunset a little darker and warm, rain darker; indoors the lamps keep theirs, the rest darker): the rain before dawn
   // D200 (the audit, TE-01: a neutral midday overcast, no dawn): the low sun under the rain clouds from the east, warm
-  lighting: { hemi: 0.66, key: 0.6, exposure: 1.12, sky: 0x8c94b0, ground: 0x2a2622, sun: 0xffb27a, background: 0x1a1418, sunDir: [560, 180, -120] }, // (the wet quay is darker itself — the light a touch up from the audit's)
+  lighting: { hemi: 1.05, key: 0.78, exposure: 1.36, /* D203 (user: the dark levels a little lighter — the sniper, the paths seen) */ sky: 0x8c94b0, ground: 0x2a2622, sun: 0xffb27a, background: 0x1a1418, sunDir: [560, 180, -120] }, // (the wet quay is darker itself — the light a touch up from the audit's)
 
-  zones: [
+  zones: ([
     // --- the water and the ship (its deck raised over the water, the bridge house a block)
     { id: 'water_n', rect: [0, 0, 3300, 90], floor: 'water', light: 'dark', wallLights: false },
     { id: 'water_w', rect: [0, 90, 1010, 507], floor: 'water', light: 'dark', wallLights: false },
@@ -174,7 +190,7 @@ export const TERMINAL = {
     { id: 'pier_n', rect: [1440, 600, 1580, 840], floor: 'quay', light: 'dark', wallLights: false },
     { id: 'pier_gw', rect: [1440, 507, 2196, 600], floor: 'quay', light: 'dark', wallLights: false },
     { id: 'pier_ge', rect: [2256, 507, 3213, 600], floor: 'quay', light: 'dark', wallLights: false },
-    { id: 'tower', rect: [1440, 840, 1580, 960], floor: 'grating', light: 'dark', wallLights: false, elev: 70, side: 'open', /* (D200, the audit TE-10: on legs — mt_platform_legs) */ zoom: 1.65, zoomTouch: 1.85, look: [700, 440, 248], lookK: 0.35, lookKTouch: 0.2 }, // (D173, user: the camera not so far out — everyone seen well: closer, framed a third of the way, the sniper rifle's lean shows the far end) // (D168: [x, y, height] — his body up on the crane's walkway, not the water under it; pulled back: he and the hero both on the screen)
+    { id: 'tower', rect: [1440, 840, 1580, 960], floor: 'grating', light: 'dark', wallLights: false, elev: 70, side: 'open', /* (D200, the audit TE-10: on legs — mt_platform_legs) */ zoom: 1.65, zoomTouch: 1.85, look: [1180, 800, 248], lookK: 0.35, lookKTouch: 0.2 }, // (D173, user: the camera not so far out — everyone seen well: closer, framed a third of the way, the sniper rifle's lean shows the far end) // (D168: [x, y, height] — his body up on the crane's walkway, not the water under it; pulled back: he and the hero both on the screen)
     { id: 'tower_steps', rect: [1440, 960, 1580, 1080], floor: 'grating', light: 'dark', wallLights: false, steps: { axis: 'y', from: 70, to: 0, n: 6 } },
     { id: 'pier_s', rect: [1440, 1080, 1580, 1330], floor: 'quay', light: 'dark', wallLights: false },
     { id: 'pier_e', rect: [1580, 600, 3213, 1330], floor: 'quay', light: 'dark', wallLights: false },
@@ -188,7 +204,7 @@ export const TERMINAL = {
     { id: 'quay_e', rect: [2420, 2060, 2540, 2370], floor: 'quay', light: 'dark', wallLights: false },
     { id: 'office_front', rect: [2110, 2370, 2540, 2474], floor: 'quay', light: 'dark', wallLights: false },
     { id: 'road', rect: [0, 2474, 3300, 2720], floor: 'road', light: 'dark', wallLights: false }, // (D162: right across the map)
-  ],
+  ]).map((z) => ({ ...z, area: OFFICE_ROOMS.includes(z.id) ? 'office' : 'port' })), // (D203: the office's scene, the port's)
 
   walls: [
     // the quay's edges (the water) and the jetty's
@@ -201,7 +217,10 @@ export const TERMINAL = {
     W(1010, 90, 2540, 90, 'rail', [], { elev: 40 }), W(1010, 90, 1010, 480, 'rail', [], { elev: 40 }), W(1010, 480, 2540, 480, 'rail', [[2196, 2256]], { elev: 40 }),
     W(2540, 90, 2540, 480, 'edge'),
     // the watch platform's railing (up on it) and its stair's
-    W(1440, 840, 1580, 840, 'rail', [], { elev: 70 }), W(1440, 840, 1440, 960, 'rail', [], { elev: 70 }), W(1580, 840, 1580, 960, 'rail', [], { elev: 70 }),
+    // D203 (user: "where the sniper rifle is fired — solid railings to hide behind: the sniper must not shoot the platform
+    // while the hero is in cover"): a steel bulwark round it (low cover: crouched behind it, he is not seen — the sniper's
+    // aim falls back; up to shoot, he is)
+    W(1440, 840, 1580, 840, 'bulwark', [], { elev: 70, thick: 4 }), W(1440, 840, 1440, 960, 'bulwark', [], { elev: 70, thick: 4 }), W(1580, 840, 1580, 960, 'bulwark', [], { elev: 70, thick: 4 }),
     W(1440, 960, 1440, 1080, 'rail'), W(1580, 960, 1580, 1080, 'rail'),
     // the fences: between the pier and the yard / the quay (only the vehicle gate), round the yard (its gates to the
     // road) and the office's front
@@ -209,16 +228,14 @@ export const TERMINAL = {
     W(300, 1330, 300, 2474, 'fence'), W(300, 2474, 2110, 2474, 'fence', [[330, 430], [1885, 1965]]), W(2110, 2474, 2540, 2474, 'fence'),
     // the dispatcher's office (brick): the control room (doors to the yard and to the quay), the workshop behind its
     // wall (a doorway), the front door to the road side
-    W(2110, 2060, 2420, 2060, 'brick', [[2240, 2304]]), W(2110, 2060, 2110, 2370, 'brick', [[2100, 2164]]), W(2420, 2060, 2420, 2370, 'brick'),
-    W(2110, 2370, 2420, 2370, 'brick', [[2233, 2297]]), W(2110, 2200, 2420, 2200, 'brick', [[2128, 2192]]),
+    W(2110, 2060, 2420, 2060, 'brick'), W(2110, 2060, 2110, 2370, 'brick'), W(2420, 2060, 2420, 2370, 'brick'), // (D203: its doors — level.stairs)
+    W(2110, 2370, 2420, 2370, 'brick'), W(2110, 2200, 2420, 2200, 'brick', [[2128, 2192]]),
   ],
 
   doors: [
     { id: 'gangway_gate', x: 2226, y: 600, axis: 'x', width: 60, kind: 'bar', lock: 'gangway' }, // (lowered: open; D173: at its foot, no leaf — the raised gangway is the bar; the mesh gate at its top read as stuck in the hull)
     { id: 'pier_gate', x: 1030, y: 1330, axis: 'x', width: 80, kind: 'gate', lock: 'pierGate', zones: ['pier_w', 'y2_0'] },
-    { id: 'ctrl_door', x: 2110, y: 2132, axis: 'y', width: 64, kind: 'metal', zones: ['y5_2', 'office_ctrl'] },
-    { id: 'ctrl_back', x: 2272, y: 2060, axis: 'x', width: 64, kind: 'metal', zones: ['quay_n', 'office_ctrl'] },
-    { id: 'shop_door', x: 2265, y: 2370, axis: 'x', width: 64, kind: 'metal', zones: ['office_shop', 'office_front'] },
+    // (D203: the office's three doors — doors to go through: level.stairs)
   ],
   openings: [
     ...YARD.openings,
@@ -289,7 +306,7 @@ export const TERMINAL = {
     { type: 'mt_bookcase', x: 2134, y: 2075.7, rot: FACE_S }, { type: 'mt_binders', x: 2134, y: 2075, elev: 48.6 },
     { type: 'mt_storage_box', x: 2160, y: 2077 }, { type: 'mt_storage_box', x: 2160, y: 2077, elev: 9.6 },
     { type: 'mt_window_upper', x: 2196, y: 2070.8, rot: FACE_S }, { type: 'mt_strip_light', x: 2196, y: 2072.9, rot: FACE_S, elev: 22 },
-    { type: 'mt_door_utility', x: 2242, y: 2082, rot: FACE_E, yaw: -0.9 },
+    // (D203: the office's back door — a door to go through now: level.stairs)
     // D151: the printer under the window, the cork board of shifts and notes, the port's plan over his desk, the clock
     { type: 'mt_printer', x: 2196, y: 2076.5, rot: FACE_S }, { type: 'mt_noticeboard', x: 2322, y: 2070.8, rot: FACE_S },
     { type: 'mt_port_plan', x: 2372, y: 2070.8, rot: FACE_S }, { type: 'mt_wall_clock', x: 2229, y: 2070.8, rot: FACE_S },
@@ -314,7 +331,7 @@ export const TERMINAL = {
     { type: 'mt_caged_lantern', x: 2265, y: 2385, rot: FACE_S }, { type: 'mt_hose', x: 2396, y: 2384.3, rot: FACE_S },
     { type: 'mt_downpipe', x: 2116, y: 2382.1, rot: FACE_S }, { type: 'mt_downpipe', x: 2414, y: 2382.1, rot: FACE_S },
     { type: 'mt_brick_runoff', x: 2205, y: 2380.8, rot: FACE_S }, { type: 'mt_brick_runoff', x: 2320, y: 2380.8, rot: FACE_S },
-    { type: 'mt_door_entry', x: 2310, y: 2392, rot: FACE_E, yaw: 0.6 }, { type: 'mt_drain', x: 2265, y: 2392 },
+    { type: 'mt_drain', x: 2265, y: 2392 }, // (D203: its front door — level.stairs)
     { type: 'mt_gooseneck', x: 2409.3, y: 2120, rot: FACE_W }, { type: 'mt_window_dark', x: 2120.7, y: 2280, rot: FACE_E },
     // the strip beside the office and its front: bollards, fenders, the ladder down to the water, a lantern
     { type: 'mt_bollard', x: 2525, y: 2110 }, { type: 'mt_bollard', x: 2525, y: 2300 }, { type: 'mt_bollard', x: 2525, y: 2450 },
@@ -331,9 +348,14 @@ export const TERMINAL = {
 
     // ===================== the pier (L03-2) =====================
     // the gantry crane at the water (its cab over the water: the sniper), its rails, its lifting gear
-    { type: 'mt_crane', x: 760, y: 560 }, { type: 'mt_crane_cab', x: 625, y: 440, elev: 228, rot: FACE_S }, // (D151: the sniper on its walkway; D168: the cab on its own platform west of it — he stands in the open)
-    { type: 'mt_spreader', x: 820, y: 360, elev: 150 }, { type: 'mt_hoist', x: 820, y: 360, elev: 200 },
-    ...[690, 830].flatMap((x) => [560, 650, 740, 830, 920, 1010, 1100, 1190, 1280].map((y) => ({ type: 'mt_rails', x, y }))), // (D181: under both of the crane's legs)
+    // D203 (user: "on the terminal the sniper is not seen" — from the watch platform, the camera on the hero, the crane
+    // stood wholly off the screen's left edge): the crane moved east over the container stack, its sniper on its east
+    // walkway's south end — in the view from the platform
+    { type: 'mt_crane', x: 1110, y: 660 }, { type: 'mt_crane_cab', x: 975, y: 660, elev: 228, rot: FACE_S },
+    // D203 (user: "the sniper is not seen"): the walkway's work lamps either side of him — his figure against their light
+    { type: 'mt_caged_lantern', x: 1193, y: 766, elev: 228, rot: FACE_S, solid: false }, { type: 'mt_caged_lantern', x: 1193, y: 834, elev: 228, rot: FACE_S, solid: false }, // (D151: the sniper on its walkway; D168: the cab on its own platform west of it — he stands in the open)
+    { type: 'mt_spreader', x: 1170, y: 560, elev: 150 }, { type: 'mt_hoist', x: 1170, y: 560, elev: 200 },
+    ...[1040, 1180].flatMap((x) => [660, 750, 840, 930, 1020, 1110, 1200, 1290].map((y) => ({ type: 'mt_rails', x, y }))), // (D181: under both of the crane's legs)
     ...[1170, 1260].map((y) => ({ type: 'mt_rails', x: 1905, y })), { type: 'mt_safety_post', x: 1860, y: 1210 }, { type: 'mt_safety_post', x: 1950, y: 1210 },
     { type: 'mt_hazard_strip', x: 1905, y: 1315, rot: FACE_S },
     // containers: a stack by the crane, two on the east of the pier
@@ -408,12 +430,13 @@ export const TERMINAL = {
     // (D161, user — the audit: he was shot from under the crane with any gun): only the sniper rifle (the watch
     // platform's; D168: or another of its class) reaches him; out of a grenade's reach. D168 (user: he could not be
     // killed): on the open walkway beside his cab (seen whole), the aim on his drawn body hits him (core/Game.js)
-    { type: 'sniper', x: 700, y: 440, angle: 0.4, elev: 228, tag: 'sniper', wakeOn: 'sniper', onlyBy: ['sniper'] },
+    { type: 'sniper', x: 1180, y: 800, angle: 0.3, elev: 228, tag: 'sniper', wakeOn: 'sniper', onlyBy: ['sniper'] },
     { type: 'cleaner', x: 2000, y: 760, angle: PI / 2, patrol: [[2000, 760, 2, PI / 2], [2400, 1000, 2, PI]] },
     { type: 'assaulter', x: 2480, y: 1250, angle: PI, patrol: [[2480, 1250, 3, PI], [1900, 1250, 2, 0]] },
   ],
 
   pickups: [
+    ...STAIRS.map(doorSpot), // D203
     { id: 'rifle_case', kind: 'crate', item: 'sniper', x: 1510, y: 872, elev: 70 }, // the watch platform's rifle
     // D161 (user, the audit: the rifle's rounds ran short for the cover): its rounds by it — opened only once the rifle
     // is carried (`for`: never lost to a gun not taken yet)

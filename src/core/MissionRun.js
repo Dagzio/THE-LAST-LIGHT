@@ -107,6 +107,7 @@ export class MissionRun {
 
     this.enemies = [];
     this.ai = new HumanAISystem(events, new SeededRandom((runSeed ^ 0x51ed270b) >>> 0), this.projectiles, this.levelWorld);
+    this.ai.onDoor = (a, b) => { this.openDoor(a); this.openDoor(b); }; // D203: someone through a building's door — both its sides swing
     this.ai.alarmOn = () => !!(this.mode && this.mode.alarmOn); // D173: a civilian takes fright at the alarm
     for (const s of level.enemies) this._spawnEnemy(s);
     this.reinforced = false;
@@ -688,7 +689,15 @@ export class MissionRun {
     const lw = this.levelWorld, areaOf = (x, y) => { const id = lw.zoneAt(x, y), z = id && lw._zone(id); return z ? z.area || null : null; };
     const here = areaOf(this.player.x, this.player.y), there = areaOf(t.x, t.y);
     if (!here || !there || here === there) return t;
-    const s = S.find((q) => q.area === here && q.leads && q.leads.includes(there)) || S.find((q) => q.area === here && q.forward);
+    // (D203: of the doors that lead there the one on the shortest way — to it, then from it on to the target: the
+    // mansion's garage door to the drive, not its front door round the house)
+    let s = null, best = Infinity;
+    for (const q of S) {
+      if (q.area !== here || !q.leads || !q.leads.includes(there)) continue;
+      const d = Math.hypot(q.door.x - this.player.x, q.door.y - this.player.y) + Math.hypot(t.x - q.door.x, t.y - q.door.y);
+      if (d < best) { best = d; s = q; }
+    }
+    s = s || S.find((q) => q.area === here && q.forward);
     if (!s) { const w = this.level.areaWays && this.level.areaWays[here]; if (w) { out.x = w[0]; out.y = w[1]; } return w ? out : t; } // (D187: no stairs here — the level's way in)
     out.x = s.door.x; out.y = s.door.y; out.door = s.id; // D150: the way on — its door (lit gold; no ring under it)
     return out;

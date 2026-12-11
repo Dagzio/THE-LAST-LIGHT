@@ -535,6 +535,15 @@ const BUILD = {
     for (const z of [-40, 20]) { b.cyl('white', 3.4, 3.4, 13, -B - 3, 20, z, 8); b.box('black', 0.6, 8, 0.6, -B - 2, 33, z); } // fenders over the side
     for (const z of [30, 55]) for (const s of [-1, 1]) b.box('chrome', 1, 7, 1, s * (secs[Math.round((z + L / 2) / L * N)].bd - 3), 36 + 5 * ((z + L / 2) / L) ** 2, z); // the bow rail's posts
   },
+  // D203 (user: a building's doors shut — the mansion's garage): a roller door rolled down — its slats, its guides either
+  // side, the drum's housing over it (`w` its width; seen from inside: it stands on the wall's inner face)
+  roller_shut(b, p) {
+    const W = p.w || 220, H = 78;
+    for (let k = 0, y = 2; y < H - 3; k++, y += 3.4) b.box(k % 2 ? 'metal' : 'metalDark', W, 3.1, 1.6, 0, y, 0.4);
+    b.box('metalDark', W + 2, 3, 2.4, 0, 0, 0.5);                                   // the bottom bar
+    for (const sx of [-1, 1]) b.box('metalDark', 4, H + 4, 3, sx * (W / 2 + 2), 0, 0.6); // the guides
+    b.box('metalDark', W + 10, 9, 7, 0, H, 2);                                       // the drum's housing
+  },
   // D200 (the audit LB-08: the helipad a plain dark square): its marks — the white circle, the H in it — and the ring of
   // lit edge markers round it
   helipad_marks(b) {

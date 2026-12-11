@@ -13,6 +13,7 @@
 import { MANSION_PROPS, MANSION_SOLIDS } from './mansion.props.js';
 import { PROP_TYPES } from '../props.js';
 import { PROP_MODELS } from '../propModels.js';
+import { doorLeaves } from './placement.js';
 
 const W = (x0, y0, x1, y1, style, gaps = [], extra = {}) => ({ x0, y0, x1, y1, style, gaps, ...extra });
 const DWARF = { sill: 20, sillStyle: 'ashlar' }; // D173: the conservatory's glass on a low stone wall
@@ -98,7 +99,8 @@ const MOVES = [
   ['em_bar_counter', 1684.8, 1479.4, { y: 1431 }], ['em_hall_console', 1772.8, 1474.6, { y: 1425 }], ['em_display_cupboard', 1873.6, 1549.8, { x: 1903 }],
   ['em_cctv_rack', 1316, 1258.6, { x: 1355, y: 1180 }],
   ['em_fireplace_lit', 259.4, 715.5, { x: 259, y: 1094, rot: 2 }], ['em_candelabrum_lit', 283.4, 715.5, { y: 1094 }], ['em_candelabrum_lit', 235.4, 715.5, { y: 1094 }],
-  ['em_timber_door_open', 849.6, 1250.6, null], ['em_timber_door_open', 1952, 1429.8, { x: 1920, y: 1202, rot: 1 }], ['em_entrance_door_open', 1054.4, 1741.8, { x: 1075 }],
+  ['em_timber_door_open', 849.6, 1250.6, null], ['em_timber_door_open', 1952, 1429.8, null], ['em_entrance_door_open', 1054.4, 1741.8, null], // (D203: the house's doors — level.stairs)
+  ['em_timber_door_open', 792, 1314.6, null], ['em_timber_door_open', 1596.8, 1282.6, null], ['em_roller_garage_open', 669, 274, null], ['em_roller_garage_open', 322, 274, null], // (D203: their leaves folded back; the garage's rollers shut)
   ['em_shaded_lamp_on', 425.6, 1621.8, { x: 433, y: 1634 }],
   ['em_pier_lantern_on', 916.8, 1549.4, { elev: 40.5 }], ['em_pier_lantern_on', 1123.2, 1549.4, { elev: 40.5 }],
   ...[[1796.8, 1988.2], [1713.6, 2113], [1897.6, 2135.4]].map(([x, y]) => ['em_pier_lantern_on', x, y, { type: 'em_garden_lamp_on' }]),
@@ -194,6 +196,33 @@ function fillRails(props, walls) {
 /** The terrace's balustrade (its steps down to the garden) and the garden's railing (its gate) — hidden walls, drawn by their bays. */
 const RAIL_WALLS = [W(158, 1838, 1902, 1838, 'balustrade', [[328, 456], [896, 1192], [1736, 1840]]), W(0, 2422, 2170, 2422, 'ironfence', [[960, 1128]])]; // (D200 MA-05: the gap between the gate's piers)
 
+/**
+ * D203 (user: "a building its own zone — its roof on, its door shut: E at the door, the street gone; on every level"):
+ * the house (with the study and the garage under it) is one area, the grounds round it another — each drawn alone. The
+ * ways between them are doors now (level.stairs): the front door, the conservatory's, the kitchen's east door, the
+ * garage's door between its shut roller doors. The rooms' own doorways keep open doors, their leaves folded back
+ * against the walls (they collide and hide who stands behind them).
+ */
+const HOUSE = new Set([...HOUSE_ROOMS, 'vault', 'study', 'garage']);
+const DOOR = (x, y, rot, view = 'em_timber_door_closed', extra = {}) => ({ x, y, elev: 0, view, rot, frame: 0x2e2018, ...extra });
+const STAIRS = [
+  { id: 'h_front', walk: true, area: 'house', door: DOOR(1075, 1719.25, 2, 'em_timber_door_closed', { w: 60, h: 76, double: true }), out: [1075, 1668, -PI / 2], to: 't_front', leads: ['grounds'], label: 'hud.goOut' },
+  { id: 't_front', walk: true, area: 'grounds', door: DOOR(1075, 1740.75, 0, 'em_timber_door_closed', { w: 60, h: 76, double: true }), out: [1075, 1792, PI / 2], to: 'h_front', leads: ['house'], label: 'hud.goIn' },
+  { id: 'h_cons', walk: true, area: 'house', door: DOOR(443, 1719.25, 2, 'em_conservatory_door_closed'), out: [443, 1668, -PI / 2], to: 't_cons', leads: ['grounds'], label: 'hud.goOut' },
+  { id: 't_cons', walk: true, area: 'grounds', door: DOOR(443, 1740.75, 0, 'em_conservatory_door_closed'), out: [443, 1792, PI / 2], to: 'h_cons', leads: ['house'], label: 'hud.goIn' },
+  { id: 'h_kitchen', walk: true, area: 'house', door: DOOR(1909.25, 1202, 1), out: [1858, 1202, PI], to: 's_kitchen', leads: ['grounds'], label: 'hud.goOut' },
+  { id: 's_kitchen', walk: true, area: 'grounds', door: DOOR(1930.75, 1202, 3), out: [1982, 1202, 0], to: 'h_kitchen', leads: ['house'], label: 'hud.goIn' },
+  { id: 'h_garage', walk: true, area: 'house', door: DOOR(490, 281.75, 0), out: [490, 336, PI / 2], to: 'd_garage', leads: ['grounds'], label: 'hud.goOut' },
+  { id: 'd_garage', walk: true, area: 'grounds', door: DOOR(490, 260.25, 2), out: [490, 206, -PI / 2], to: 'h_garage', leads: ['house'], label: 'hud.goIn' },
+];
+const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, x: s.door.x, y: s.door.y, elev: 0, view: s.door.view, rot: s.door.rot, w: s.door.w, h: s.door.h, double: s.door.double, frame: s.door.frame, label: s.label });
+const SHUT = [[784, 1730, 1920, 1730], [152, 1730, 784, 1730], [1920, 1116, 1920, 1730], [122, 271, 876, 271]];
+const shutDoors = (w) => (SHUT.some((q) => q[0] === w.x0 && q[1] === w.y0 && q[2] === w.x1 && q[3] === w.y1) ? { ...w, gaps: [] } : w);
+const GONE_WAYS = new Set(['conservatory|terrace', 'hall_c|terrace', 'kitchen|side_e', 'garage|drive']);
+const LEAVES = [['y', 784, 1282, 1346, 1], ['y', 1576, 1251, 1315, 1]];
+// the garage's two roller doors, shut (seen from inside), a door between them
+const ROLLERS = [{ type: 'roller_shut', x: 310, y: 282, w: 220 }, { type: 'roller_shut', x: 670, y: 282, w: 220 }];
+
 export const MANSION = {
   id: 'mansion',
   nameKey: 'level.mansion.name',
@@ -216,14 +245,19 @@ export const MANSION = {
   ambience: { snow: 'blizzard' },
   blizzard: { sight: 0.8, noise: 0.5 },
   indoor: { zones: [...HOUSE_ROOMS, 'vault', 'study', 'garage'] },
+  stairs: STAIRS, // D203
+  scenes: {
+    inside: ['house'],
+    shells: [{ rect: [152, 1116, 1920, 1730], rise: 110, ridge: 'x', tiles: 'snow_roof', gable: 'ashlar' }, { rect: [122, 271, 876, 1116], rise: 100, ridge: 'y', tiles: 'snow_roof', gable: 'ashlar' }],
+  },
   outside: 'snow',
-  lighting: { hemi: 0.55, key: 0.62, exposure: 0.85, sky: 0x8ea4cc, ground: 0x1c2029, sun: 0xb8c8e6, background: 0x04060a },
+  lighting: { hemi: 0.66, key: 0.7, exposure: 0.94, /* D203 (user: the night levels a little lighter) */ sky: 0x8ea4cc, ground: 0x1c2029, sun: 0xb8c8e6, background: 0x04060a },
   blocks: [
     ...PATHS.map((r) => ({ rect: r, h: 0.3, wall: 'masonry', roof: 'flat', top: 'em_gravel', lip: false })),
     ...TREADS,
   ],
 
-  zones: [
+  zones: ([
     // --- the house
     { id: 'dining', rect: [232, 1116, 784, 1392], floor: 'em_oak', light: 'warm', wallLights: false },
     { id: 'conservatory', rect: [152, 1392, 784, 1730], floor: 'em_flagstone', light: 'dim', wallLights: false },
@@ -248,9 +282,9 @@ export const MANSION = {
     { id: 'terrace', rect: [0, 1730, 2170, 1838], floor: 'em_terrace', light: 'dark', wallLights: false },
     ...GARDEN.zones,
     { id: 'road', rect: [0, 2422, 2170, 2500], floor: 'snow', light: 'dark', wallLights: false },
-  ],
+  ]).map((z) => ({ ...z, area: HOUSE.has(z.id) ? 'house' : 'grounds' })), // (D203: the house's scene, the grounds')
 
-  walls: [
+  walls: ([
     // the house's outer walls (ashlar; the conservatory glass): the back door to the study, the front door, the
     // conservatory's door to the terrace, the kitchen's to the east side
     W(122, 1116, 1920, 1116, 'ashlar', [[812, 876]]), W(232, 1116, 232, 1392, 'ashlar'),
@@ -270,12 +304,12 @@ export const MANSION = {
     W(122, 271, 122, 696, 'garage_wall'), W(876, 271, 876, 696, 'garage_wall'), W(122, 271, 876, 271, 'garage_wall', [[200, 420], [560, 780]]),
     // the terrace's balustrade (its steps down to the garden), the garden's railing and its gate, the driveway's
     ...RAIL_WALLS, W(0, 60, 2170, 60, 'balustrade', [[420, 572]]),
-  ],
+  ]).map(shutDoors), // (D203: the house's doors — level.stairs)
   doors: [
     // the strong room's armoured door — blown by the charge (objective 'vault')
     { id: 'vault_door', x: 1166, y: 1356, axis: 'x', width: 64, kind: 'secure', lock: 'vault', zones: ['hall_c', 'vault'] },
   ],
-  openings: [
+  openings: ([
     ...GARDEN.openings,
     // the house
     { x: 784, y: 1314, zones: ['dining', 'hall_w'] }, { x: 784, y: 1600, zones: ['conservatory', 'hall_w'] },
@@ -293,10 +327,11 @@ export const MANSION = {
     // the terrace's steps and its ends to the garden
     ...[[80, 0], [392, 0], [1044, 2], [1788, 4], [2100, 4]].map(([x, i]) => ({ x, y: 1838, zones: ['terrace', GARDEN.id(i, 0)] })),
     { x: 1044, y: 2422, zones: [GARDEN.id(2, 2), 'road'] },
-  ],
+  ]).filter((o) => !GONE_WAYS.has(o.zones.join('|'))), // (D203: through the doors)
 
   props: [
     ...fillRails(gateAndPiers(rebuildHedges(fixMansion(MANSION_PROPS))), RAIL_WALLS), // (D173: the gate's leaves, the piers' lanterns; D200: the layout's fixes, the rails' holes filled)
+    ...doorLeaves(LEAVES, 'em_timber_door_open'), ...ROLLERS, // D203
     // D200 (the audit B, MA-02: 15 spruces in the 1294 × 845 wood east of the garage — L05-2 is a dense wood): 26 more,
     // 75 apart at least, off the drive (x 1960–2120) and the walls (3D, one instanced mesh a kind — trainingTree.js)
     ...[[1182, 947], [1906, 357], [1751, 763], [1877, 910], [1327, 917], [1936, 440], [1835, 485], [1891, 1022], [1361, 796], [1535, 476], [1874, 578], [1947, 557], [1551, 855],
@@ -330,6 +365,7 @@ export const MANSION = {
   ],
 
   pickups: [
+    ...STAIRS.map(doorSpot), // D203
     { id: 'vault_charge', kind: 'plant', task: 'vault', x: 1166, y: 1382, h: 52, ch: 34, dormant: true },
     // the study's spots (the phone and the ledger among them, by the run's seed): the desk, the wall safe, the globe bar,
     // a bookcase, the drinks table

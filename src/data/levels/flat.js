@@ -216,13 +216,13 @@ export const FLAT = {
   ambience: { rain: true, rainTop: 50, rainAlpha: 0.34, rainDensity: 0.6, siren: 'cleared' }, // (D157: on the houses too; fewer, fainter)
   indoor: { areas: ['A', 'B', 'C'], zones: ['r_hut'], outdoor: ['c_alley', 'c_fire'] },
   // D199 (user: the light by the time of the story — night darker, dusk / sunset a little darker and warm, rain darker; indoors the lamps keep theirs, the rest darker): a rainy night
-  lighting: { hemi: 0.62, key: 0.62, exposure: 1.12, sky: 0xa8b8d8, ground: 0x1c1f26, sun: 0xc4d0ea, background: 0x04060a },
+  lighting: { hemi: 0.7, key: 0.68, exposure: 1.18, /* D203 (user: the night levels a little lighter) */ sky: 0xa8b8d8, ground: 0x1c1f26, sun: 0xc4d0ea, background: 0x04060a },
   // D199 (the audit FL-01: the house lit like an overcast afternoon): inside, a night lit by its lamps — the fill and the
   // key low and warm (the lamps' pools keep theirs: data/lighting.js)
   areaLighting: {
-    A: { hemi: 0.5, key: 0.15, exposure: 1.0, sky: 0xffe2c4, ground: 0x5a4636, sun: 0xffd6a8 },
-    B: { hemi: 0.5, key: 0.15, exposure: 1.0, sky: 0xffe2c4, ground: 0x5a4636, sun: 0xffd6a8 },
-    C: { hemi: 0.52, key: 0.18, exposure: 1.0, sky: 0xffe0c0, ground: 0x4e4034, sun: 0xffd2a0 },
+    A: { hemi: 0.56, key: 0.17, exposure: 1.05, sky: 0xffe2c4, ground: 0x5a4636, sun: 0xffd6a8 },
+    B: { hemi: 0.56, key: 0.17, exposure: 1.05, sky: 0xffe2c4, ground: 0x5a4636, sun: 0xffd6a8 },
+    C: { hemi: 0.58, key: 0.2, exposure: 1.05, sky: 0xffe0c0, ground: 0x4e4034, sun: 0xffd2a0 },
   },
 
   zones: [

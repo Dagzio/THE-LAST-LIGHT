@@ -2,7 +2,7 @@
 //   - the cleaners' gun torches: a soft light wedge on the floor ahead of each (one instanced mesh);
 //   - searchlights (systems/Searchlights.js): the lit circle on the ground and its beam from the helicopter / the tower
 //     top (reddening as it locks on the hero);
-//   - the crane sniper: his red laser to the hero while he aims (brighter as the shot nears), the scope's glint.
+//   - the crane sniper: the scope's glint (brighter and faster as the shot nears — D203, user: no laser on any sniper rifle).
 // Additive, no shadows, no depth writes; 4 draw calls at most, none when the level has none of these.
 import * as THREE from '../../lib/three.module.js';
 import { cpuCanvas } from './render-guard.js';
@@ -88,17 +88,6 @@ export class LevelFx {
     }, 64);
     this.glints = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: star, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }), MAX_LASERS));
     this.glints.renderOrder = 16;
-    // D173 (user: a laser pointer on the sniper rifle): the hero's beam (one of the lasers) and its red dot where it ends
-    const dot = texture((g, n) => {
-      const c = n / 2, gr = g.createRadialGradient(c, c, 0, c, c, c);
-      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,90,70,0.95)'); gr.addColorStop(0.5, 'rgba(255,40,30,0.32)'); gr.addColorStop(1, 'rgba(255,40,30,0)');
-      g.fillStyle = gr; g.fillRect(0, 0, n, n);
-    }, 64);
-    this.dot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: dot, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
-    this.dot.renderOrder = 16; this.dot.visible = false; this.dot.frustumCulled = false;
-    scene.add(this.dot);
-    /** set by the renderer each frame: { on, x0, y0, h0, x1, y1, h1 } (world units; h — up) */
-    this.heroLaser = null;
     // D173 (user: the police cars' flashers): the light bars' strobes (camera-facing glows) and their blue light on the
     // ground round each car (flat discs) — coloured per instance
     const soft = texture((g, n) => {
@@ -332,17 +321,9 @@ export class LevelFx {
           M.compose(P, Q, S); this.cones.setMatrixAt(cones++, M);
         }
       }
-      if (t.sniper && e.active && lasers < MAX_LASERS) {
+      if (t.sniper && e.active && glints < MAX_LASERS) { // (up high: his ground point may be off the screen while he is on it)
         const at = posOf(e), ai = e.ai, eh = (e.elev || 0) + 44;
-        if (ai.aim > 0.02 && run.player.alive) {
-          // from his scope to the hero's chest
-          P.set(at.x + Math.cos(e.faceAngle) * 12, eh, at.y + Math.sin(e.faceAngle) * 12);
-          DIR.set(hero.x, 41 + elevAt(hero.x, hero.y), hero.y).sub(P);
-          const len = DIR.length();
-          DIR.normalize();
-          Q.setFromUnitVectors(X_AXIS, DIR); S.set(len, 1 + ai.aim * 1.6, 1 + ai.aim * 1.6);
-          M.compose(P, Q, S); this.lasers.setMatrixAt(lasers++, M);
-        }
+        // (D203, user: "remove the laser pointer on all the sniper rifles": no beam — the glint warns)
         // the glint: always there once he is awake (where he is), brighter and faster as he aims
         const k = ai.aim > 0 ? 0.6 + 0.4 * Math.abs(Math.sin(time * (6 + ai.aim * 14))) : Math.max(0, Math.sin(time * 2.6 + e.id)) ** 6;
         if (k > 0.02) {
@@ -351,23 +332,11 @@ export class LevelFx {
         }
       }
     }
-    const HL = this.heroLaser;
-    this.dot.visible = false;
-    if (HL && HL.on && lasers < MAX_LASERS) { // D173: the hero's sniper laser
-      P.set(HL.x0, HL.h0, HL.y0); DIR.set(HL.x1 - HL.x0, HL.h1 - HL.h0, HL.y1 - HL.y0);
-      const len = DIR.length();
-      if (len > 2) {
-        DIR.normalize(); Q.setFromUnitVectors(X_AXIS, DIR); S.set(len, 0.9, 0.9);
-        M.compose(P, Q, S); this.lasers.setMatrixAt(lasers++, M);
-        this.dot.position.set(HL.x1, HL.h1, HL.y1); this.dot.quaternion.copy(faceCam);
-        this.dot.scale.setScalar(10 + 2 * Math.sin(time * 9)); this.dot.visible = true;
-      }
-    }
     const L = run.mode && run.mode.searchlights;
     let heli = false;
     if (L) {
       for (const s of L) {
-        if (!s.on || lights >= MAX_LIGHTS) continue;
+        if (!s.on || lights >= MAX_LIGHTS || (s.def.kind !== 'heli' && !onScreen(s.x, s.y))) continue; // (D203: a scene's own)
         const r = s.r, hot = s.hot;
         P.set(s.x, 1.2 + elevAt(s.x, s.y), s.y); Q.identity(); S.set(r * 2.3, 1, r * 2.3);
         M.compose(P, Q, S); this.discs.setMatrixAt(lights, M);
@@ -446,7 +415,6 @@ export class LevelFx {
     if (this.camHeads) this.camHeads.count = 0; // (D199)
     if (this.heli) this.heli.group.visible = false;
     this.heliGun = null;
-    this.dot.visible = false;
     this.strobes.count = this.strobePools.count = 0;
     this.flames.count = this.firePools.count = 0;
     this.smoke.count = 0; // (D198)

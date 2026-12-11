@@ -317,9 +317,9 @@ export const VILLA = {
   indoor: { areas: ['villa'], zones: [...LOCKER_ROOMS, ...GARAGE.zones.map((z) => z.id)] },
   // the mountain at night (cold, the warm lamps along the road and the villa's front); the villa's floor warm
   // D199 (user: the light by the time of the story — night darker, dusk / sunset a little darker and warm, rain darker; indoors the lamps keep theirs, the rest darker): a snowy night
-  lighting: { hemi: 0.62, key: 0.34, exposure: 1.02, sky: 0x8c9cb8, ground: 0x4e525c, sun: 0xb8c6e2, background: 0x03050a, sunDir: [-260, 520, 180] },
+  lighting: { hemi: 0.72, key: 0.42, exposure: 1.1, /* D203 (user: the night levels a little lighter) */ sky: 0x8c9cb8, ground: 0x4e525c, sun: 0xb8c6e2, background: 0x03050a, sunDir: [-260, 520, 180] },
   areaLighting: {
-    villa: { hemi: 0.62, key: 0.14, exposure: 1.0, sky: 0xffe0c0, ground: 0xa88a6c, sun: 0xffdcb4, background: 0x05070c },
+    villa: { hemi: 0.68, key: 0.16, exposure: 1.05, sky: 0xffe0c0, ground: 0xa88a6c, sun: 0xffdcb4, background: 0x05070c },
   },
   road: { path: ROAD, half: VILLA_ROAD_HALF, walk: 0, along: 720, tex: { road: 'alps/road_mountain.webp' }, rails: ROAD_RAILS }, // (D200: smooth, railed on its bends)
   // the deep snow: the slopes and the strip below the garage (the road, the plaza, the ramp, the garage trodden)

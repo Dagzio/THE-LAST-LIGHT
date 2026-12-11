@@ -60,3 +60,23 @@ export function pushOffWalls(props, walls, test, half = 10) {
     return q;
   });
 }
+
+/**
+ * D203 (user: "the doors in their frames — not slabs across the rooms; they collide and hide who stands behind"): a
+ * doorway's open door — its leaves hinged at its jambs, swung into the room on `side` (+1 east / south, −1 west / north)
+ * by `ang` (° from shut, per jamb: 160 — folded back against the wall, 90 — standing open; null — no leaf there).
+ * Each entry: [axis of the wall ('x' — it runs along x), its line, gap from, gap to, side, [ang0, ang1]?, type?].
+ */
+export function doorLeaves(list, type, T2 = 10.5) {
+  const out = [];
+  for (const [axis, line, g0, g1, side, ang = [160, 160], own = type] of list) {
+    const L = (g1 - g0) / 2 - 1.5, ex = axis === 'x', A = ang || [160, 160];
+    for (const [hinge, dir, deg] of [[g0 + 1, 1, A[0]], [g1 - 1, -1, A[1]]]) {
+      if (deg === null) continue;
+      const th = (deg * Math.PI) / 180, along = dir * Math.cos(th), off = side * Math.sin(th), dx = ex ? along : off, dy = ex ? off : along;
+      const hx = ex ? hinge : line + side * T2, hy = ex ? line + side * T2 : hinge;
+      out.push({ type: own, x: hx + (dx * L) / 2, y: hy + (dy * L) / 2, w: L, yaw: Math.atan2(dy, dx) });
+    }
+  }
+  return out;
+}

@@ -434,34 +434,6 @@ export class HUD {
     return Math.atan2(PT.y - HERO_PT.y, PT.x - HERO_PT.x);
   }
 
-  /**
-   * D173: where the arrow towards t points — t itself in the hero's room (or with no way through the rooms), else the
-   * first doorway of the rooms' route to it a little ahead of him (re-planned 4 times a second; presentation only).
-   */
-  _wayPoint(run, t, key) {
-    const c = this.cache.ways || (this.cache.ways = {}), st = c[key] || (c[key] = { at: 0, tx: NaN, ty: NaN, pt: { x: 0, y: 0 }, ok: false, route: [] });
-    const p = run.player, lw = run.levelWorld, now = performance.now();
-    if (!lw || !lw.route) return t;
-    if (now >= st.at || t.x !== st.tx || t.y !== st.ty) {
-      st.at = now + 250; st.tx = t.x; st.ty = t.y; st.ok = false;
-      // D199 (user: "the pointer often shows a wrong way"): the shortest way by its length (not the fewest rooms), through
-      // the doors he can open; then the furthest point of it he sees straight from where he stands (the next doorway at
-      // least — never one beyond it through a wall, as the first point 60 units off could be)
-      const open = (d) => !!(d.def.lock && run.has && run.has[d.def.lock] === true);
-      const way = lw.routeShortest || lw.route;
-      if (lw.zoneAt(p.x, p.y) !== lw.zoneAt(t.x, t.y) && way.call(lw, p.x, p.y, t.x, t.y, st.route, open) && st.route.length > 1) {
-        const R = st.route, w8 = lw.world;
-        let i = 0;
-        while (i < R.length && Math.hypot(R[i].x - p.x, R[i].y - p.y) < 24) i++; // (a doorway he stands in — passed)
-        i = Math.min(i, R.length - 1);
-        let j = i;
-        while (j + 1 < R.length && w8 && w8.clear(p.x, p.y, R[j + 1].x, R[j + 1].y)) j++;
-        st.pt.x = R[j].x; st.pt.y = R[j].y; st.ok = true;
-      }
-    }
-    return st.ok ? st.pt : t;
-  }
-
   /** One off-screen arrow round the hero towards t (null hides it); k scales its ellipse. → its angle, or null. */
   _arrow(run, el, t, key, k) {
     if (!el) return null;
@@ -484,11 +456,11 @@ export class HUD {
           this._blocks = [...document.querySelectorAll('#touchStick, #hudWeapon, #hudActions, #screen-game .touch-controls .neon-btn')]
             .map((q) => q.getBoundingClientRect()).filter((r) => r.width > 1 && r.height > 1);
         }
-        // D173 (user: "where to run — the pointer points into the wall"; the audit: from the plant's hall it pointed north —
-        // the exit far south lay behind the camera and its projection flipped): the way on the map (the camera has no
-        // yaw), and towards the next doorway of the rooms' route when the target is beyond this room
-        const w = this._wayPoint(run, t, key);
-        ang = Math.atan2((w.y - p.y) * WAY_TILT, w.x - p.x);
+        // D173 (the audit: from the plant's hall it pointed north — the exit far south lay behind the camera and its
+        // projection flipped): the way on the map (the camera has no yaw). D203 (user: "the pointer must always point
+        // straight at the target" — the rooms' route made it swing away as he came near): straight at it (on another
+        // floor / in another building — at the door there: run.objectiveTarget)
+        ang = Math.atan2((t.y - p.y) * WAY_TILT, t.x - p.x);
         const s = Math.sin(ang), up = s < 0;
         const rx = Math.min(W * 0.28, 230) * k;
         const ry = Math.max(40, Math.min(H * 0.3, up ? HERO_PT.y - (this._band || 0) - 28 : H - 28 - HERO_PT.y)) * k;

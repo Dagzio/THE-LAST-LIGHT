@@ -19,8 +19,12 @@ export const DOOR = {
 // (a roof's drop, the water — never drawn) stop walkers only
 const WALL_BLOCKS = { glass: BLOCK.MOVE | BLOCK.BULLET, fence: BLOCK.MOVE, rail: BLOCK.MOVE, banister: BLOCK.MOVE, edge: BLOCK.MOVE, parapet: BLOCK.MOVE | BLOCK.LOW, bulwark: BLOCK.MOVE | BLOCK.LOW, balustrade: BLOCK.MOVE | BLOCK.LOW, ironfence: BLOCK.MOVE }; // (D170: the mansion's terrace balustrade — low cover; its garden railing — seen and shot through)
 const DOOR_BLOCKS = { glass: BLOCK.MOVE | BLOCK.BULLET, gate: BLOCK.MOVE, bar: BLOCK.MOVE }; // (D173: bar — a door with no leaf: the terminal's gangway foot)
-/** D173: an open door leaf's collision — circles of radius `r` every `step` units along it (walkers only). */
-const LEAF = { r: 2.6, step: 5 };
+/**
+ * D173: an open door leaf's collision — circles of radius `r` every `step` units along it. D203 (user: "on every level the
+ * doors collide — the hero never walks through them, and the enemies do not see him standing behind one"): it stops
+ * walkers, sight and rounds (a solid leaf).
+ */
+const LEAF = { r: 2.6, step: 5, blocks: BLOCK.ALL, tall: 40 };
 
 export class LevelWorld {
   /** @param {object} level data/levels/*.js */
@@ -50,11 +54,14 @@ export class LevelWorld {
       if (t && (t.leaf || t.row || p.row) && p.solid !== false) { // D173 (user: the flat's doors need collision): an open leaf, turned any way —
         // (D200: `row` — a long thick thing turned any way, a hedge: a row of circles that wide along it, its cover and
         // its height theirs — its collision where it is drawn, not a box that ignores its turn)
-        const row = p.row || t.row, r = row || LEAF.r, step = row ? row * 1.1 : LEAF.step, blocks = row ? propBlocks(t) || BLOCK.MOVE : BLOCK.MOVE; // (p.row: one turned piece of a boxed kind — a parked truck askew)
-        const L = p.w || t.w, c = Math.cos(p.yaw || 0), sn = Math.sin(p.yaw || 0), n = Math.max(2, Math.ceil(L / step)); // a row of small circles along it
+        const row = p.row || t.row, r = row || LEAF.r, step = row ? row * 1.1 : LEAF.step, blocks = row ? propBlocks(t) || BLOCK.MOVE : (t.h || 0) >= LEAF.tall ? LEAF.blocks : BLOCK.MOVE; // (a low one — a fallen beam — only stops walkers) // (p.row: one turned piece of a boxed kind — a parked truck askew)
+        // (D203: along its width as drawn — its quarter turns and its own turn: a leaf / a truck turned `rot` lay across before)
+        const B = (((p.rot | 0) & 3) * Math.PI) / 2 + (p.yaw || 0);
+        const L = p.w || t.w, c = Math.cos(B), sn = Math.sin(B), n = Math.max(2, Math.ceil(L / step)); // a row of small circles along it
         for (let i = 0; i < n; i++) {
           const k = (i + 0.5) / n - 0.5, s = this.world.add(p.x + c * L * k, p.y + sn * L * k, r, 'prop', blocks);
-          if (row) { s.h = (t.h || 0) + (p.elev || 0); if (t.cover) s.cover = t.cover; }
+          s.h = (t.h || 0) + (p.elev || 0); // (its top: a shot / a look from up high passes over a low one)
+          if (row && t.cover) s.cover = t.cover;
         }
         continue;
       }
@@ -113,6 +120,18 @@ export class LevelWorld {
     };
     for (const d of this.doors) if (d.def.zones && d.def.zones.length === 2) add(d.def.zones[0], d.def.zones[1], d.def.x, d.def.y, d);
     for (const o of this.level.openings || []) add(o.zones[0], o.zones[1], o.x, o.y, null, o);
+    // D203: a building's door between two areas (level.stairs `walk` — the hero goes through it by E, the fade): the
+    // people walk through it too — a link from the spot in front of it to its twin's (their route steps through:
+    // HumanAISystem._next, `through`)
+    for (const s of this.level.stairs || []) {
+      const q = s.walk && this.level.stairs.find((o) => o.id === s.to);
+      if (!q || s.id > q.id) continue;
+      const za = this.zoneAt(s.out[0], s.out[1]), zb = this.zoneAt(q.out[0], q.out[1]);
+      if (!za || !zb) continue;
+      const pa = { x: s.out[0], y: s.out[1] }, pb = { x: q.out[0], y: q.out[1] };
+      pa.through = { out: q.out, door: s.id, twin: q.id, pair: pb }; pb.through = { out: s.out, door: q.id, twin: s.id, pair: pa };
+      this.links.push({ a: za, b: zb, pa, pb, door: null, stairs: true });
+    }
   }
 
   /**

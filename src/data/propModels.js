@@ -216,7 +216,7 @@ export const PROP_MODELS = {
   mf_book_stack: { view: 'stacked_books', atlas: 'marseille_l02' },
   mf_lamp: { view: 'cream_shaded_table_lamp', atlas: 'marseille_l02' },
   mf_lamp_small: { view: 'small_table_lamp', atlas: 'marseille_l02' },
-  mf_plant: { view: 'leafy_floor_plant', atlas: 'marseille_l02' },
+  mf_plant: { view: 'leafy_floor_plant', atlas: 'marseille_l02', custom: 'tree', tree: { kind: 'potted', plant: 'fern', pot: 0xb06a44, potH: 9, potR: 6, dark: 0x22461f, tip: 0x5c963f } }, // D203 (user: the potted plants not 2D — real models: render3d/trainingTree.js potted)
   // (D181: the rugs laid as mats over the floor's light pools — under them they came out milky, see-through)
   mf_rug_study: { view: 'study_rug', atlas: 'marseille_l02', flatTop: true },
   mf_rug_red: { view: 'middle_red_rug', atlas: 'marseille_l02', flatTop: true },
@@ -229,7 +229,7 @@ export const PROP_MODELS = {
   mf_sectional: { view: 'beige_sectional', atlas: 'marseille_l02' },
   mf_mailboxes: { view: 'mailbox_bank', atlas: 'marseille_l02', wall: true, at: 36, box: true },
   mf_bicycle: { view: 'lobby_bicycle', atlas: 'marseille_l02' },
-  mf_tree_pot: { view: 'lobby_potted_tree', atlas: 'marseille_l02' },
+  mf_tree_pot: { view: 'lobby_potted_tree', atlas: 'marseille_l02', custom: 'tree', tree: { kind: 'potted', plant: 'ficus', pot: 0x6b6c70, potH: 15, potR: 10, dark: 0x264420, tip: 0x5e8e3e, clumps: 8 } }, // D203 (user: the potted plants not 2D — real models: render3d/trainingTree.js potted)
   mf_basket: { view: 'tall_wicker_basket', atlas: 'marseille_l02' },
   mf_crate: { view: 'wood_storage_crate', atlas: 'marseille_l02' },
   mf_case: { view: 'dark_storage_case', atlas: 'marseille_l02' },
@@ -627,7 +627,7 @@ export const PROP_MODELS = {
   em_panic_vent: { view: 'panic_vent', atlas: 'europe_l05', wall: true, at: 76 },
   em_pier_lantern_on: { view: 'pier_lantern_on', atlas: 'europe_l05', lift: 1.8 },
   em_plate_stack: { view: 'plate_stack', atlas: 'europe_l05' },
-  em_potted_palm: { view: 'potted_palm', atlas: 'europe_l05', sprite: { lean: 1 } },
+  em_potted_palm: { view: 'potted_palm', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'potted', plant: 'palm', pot: 0x8d8a84, band: 0x5e5b56, dark: 0x1f4022, tip: 0x557f3e } }, // D203 (user: the potted plants not 2D — real models: render3d/trainingTree.js potted)
   em_potting_bench: { view: 'potting_bench', atlas: 'europe_l05' },
   em_roller_garage_open: { view: 'roller_garage_open', atlas: 'europe_l05' },
   em_rolling_tool_chest: { view: 'rolling_tool_chest', atlas: 'europe_l05' },
@@ -748,7 +748,7 @@ export const PROP_MODELS = {
   ib_small_fountain_basin: { view: 'small_fountain_basin', atlas: 'istanbul_l06' },
   ib_small_fountain_jet: { view: 'small_fountain_jet', atlas: 'istanbul_l06' },
   ib_small_fountain_water: { view: 'small_fountain_water', atlas: 'istanbul_l06' },
-  ib_small_plant: { view: 'small_plant', atlas: 'istanbul_l06' },
+  ib_small_plant: { view: 'small_plant', atlas: 'istanbul_l06', custom: 'tree', tree: { kind: 'potted', plant: 'ficus', pot: 0x2b6aa6, band: 0xd9d0c0, potH: 8, potR: 6.5, dark: 0x27461f, tip: 0x5c8f3c } }, // D203 (user: the potted plants not 2D — real models: render3d/trainingTree.js potted)
   ib_spare_pipe: { view: 'spare_pipe', atlas: 'istanbul_l06' },
   ib_spice_bin: { view: 'spice_bin', atlas: 'istanbul_l06' },
   ib_spice_counter: { view: 'spice_counter', atlas: 'istanbul_l06' },
@@ -854,7 +854,7 @@ export const PROP_MODELS = {
   rs_perimeter_fence: { view: 'perimeter_fence', atlas: 'istanbul_l07' },
   rs_plate_stack: { view: 'plate_stack', atlas: 'istanbul_l07' },
   rs_pole_floodlight_lit: { view: 'pole_floodlight_lit', atlas: 'istanbul_l07', build: 'lathe', lift: 1.6 },
-  rs_potted_palm: { view: 'potted_palm', atlas: 'istanbul_l07', sprite: { lean: 1 } },
+  rs_potted_palm: { view: 'potted_palm', atlas: 'istanbul_l07', custom: 'tree', tree: { kind: 'potted', plant: 'palm', pot: 0xa65f3c, band: 0x7c4128, dark: 0x234a22, tip: 0x63983f } }, // D203 (user: the potted plants not 2D — real models: render3d/trainingTree.js potted)
   rs_radio_rack_on: { view: 'radio_rack_on', atlas: 'istanbul_l07', box: true },
   rs_rear_window_lit: { view: 'rear_window_lit', atlas: 'istanbul_l07', wall: true, at: 49.5, lift: 1.3 },
   rs_reception_armchair: { view: 'reception_armchair', atlas: 'istanbul_l07', build: 'seat', seat: [0.49, 0.22, 0.15, 0.69, true] },
@@ -873,7 +873,7 @@ export const PROP_MODELS = {
   rs_serving_platter: { view: 'serving_platter', atlas: 'istanbul_l07' },
   rs_sink_counter: { view: 'sink_counter', atlas: 'istanbul_l07' },
   rs_small_flowering_planter: { view: 'small_flowering_planter', atlas: 'istanbul_l07' },
-  rs_small_indoor_plant: { view: 'small_indoor_plant', atlas: 'istanbul_l07', sprite: { lean: 1 } },
+  rs_small_indoor_plant: { view: 'small_indoor_plant', atlas: 'istanbul_l07', custom: 'tree', tree: { kind: 'potted', plant: 'ficus', pot: 0xd9d0c0, band: 0x2b6aa6, potH: 8, potR: 5, dark: 0x27461f, tip: 0x5c8f3c, clumps: 6 } }, // D203 (user: the potted plants not 2D — real models: render3d/trainingTree.js potted)
   rs_stacked_bowls: { view: 'stacked_bowls', atlas: 'istanbul_l07' },
   rs_stacked_crates: { view: 'stacked_crates', atlas: 'istanbul_l07', box: true },
   rs_steel_bollard: { view: 'steel_bollard', atlas: 'istanbul_l07', build: 'lathe' },
@@ -931,7 +931,7 @@ export const PROP_MODELS = {
   av_cctv_wall_bank_on: { view: 'cctv_wall_bank_on', atlas: 'alps_l09', wall: true, at: 51, lift: 1.4 },
   av_changing_bench: { view: 'changing_bench', atlas: 'alps_l09' },
   av_checkpoint_booth: { view: 'checkpoint_booth', atlas: 'alps_l09', box: true },
-  av_compact_potted_plant: { view: 'compact_potted_plant', atlas: 'alps_l09', sprite: { lean: 1 } },
+  av_compact_potted_plant: { view: 'compact_potted_plant', atlas: 'alps_l09', custom: 'tree', tree: { kind: 'potted', plant: 'ficus', pot: 0xe2dfd8, potH: 8, potR: 6.5, dark: 0x274422, tip: 0x5a8a40 } }, // D203 (user: the potted plants not 2D — real models: render3d/trainingTree.js potted)
   av_compact_table_lamp_on: { view: 'compact_table_lamp_on', atlas: 'alps_l09' },
   av_cream_lounge_sofa: { view: 'cream_lounge_sofa', atlas: 'alps_l09', build: 'seat', seat: [0.48, 0.24, 0.1, 0.68, true] },
   av_cup_saucer: { view: 'cup_saucer', atlas: 'alps_l09' },
@@ -952,7 +952,7 @@ export const PROP_MODELS = {
   av_guest_tea_table: { view: 'guest_tea_table', atlas: 'alps_l09', build: 'lathe' },
   av_hand_tools: { view: 'hand_tools', atlas: 'alps_l09' },
   av_hanging_black_uniform: { view: 'hanging_black_uniform', atlas: 'alps_l09' },
-  av_indoor_floor_palm: { view: 'indoor_floor_palm', atlas: 'alps_l09', sprite: { lean: 1 } },
+  av_indoor_floor_palm: { view: 'indoor_floor_palm', atlas: 'alps_l09', custom: 'tree', tree: { kind: 'potted', plant: 'palm', pot: 0x3b3e44, dark: 0x22441f, tip: 0x5b8e3b } }, // D203 (user: the potted plants not 2D — real models: render3d/trainingTree.js potted)
   av_keyboard_and_mouse: { view: 'keyboard_and_mouse', atlas: 'alps_l09' },
   av_linear_fireplace_on: { view: 'linear_fireplace_on', atlas: 'alps_l09', lift: 1.3 },
   av_long_marble_bar_on: { view: 'long_marble_bar_on', atlas: 'alps_l09', lift: 1.15 },
@@ -990,7 +990,7 @@ export const PROP_MODELS = {
   av_single_vanity_mirror: { view: 'single_vanity_mirror', atlas: 'alps_l09', wall: true, at: 42 },
   av_small_snowy_fir: { view: 'small_snowy_fir', atlas: 'alps_l09', custom: 'tree', tree: { kind: 'conifer', tiers: 7, snow: 0.85 } }, // D199 (user: the flat trees — 3D in the level's style, render3d/trainingTree.js)
   av_snowy_flower_planter: { view: 'snowy_flower_planter', atlas: 'alps_l09' },
-  av_square_evergreen_planter: { view: 'square_evergreen_planter', atlas: 'alps_l09', sprite: { lean: 1 } },
+  av_square_evergreen_planter: { view: 'square_evergreen_planter', atlas: 'alps_l09', custom: 'tree', tree: { kind: 'potted', plant: 'ficus', pot: 0x3b3e44, potH: 18, potR: 11, dark: 0x1c3a20, tip: 0x3f6a3c, clumps: 8 } }, // D203 (user: the potted plants not 2D — real models: render3d/trainingTree.js potted)
   av_standing_cocktail_table: { view: 'standing_cocktail_table', atlas: 'alps_l09', build: 'lathe' },
   av_steel_locker_closed: { view: 'steel_locker_closed', atlas: 'alps_l09', box: true },
   av_steel_locker_open: { view: 'steel_locker_open', atlas: 'alps_l09', box: true },
@@ -1091,7 +1091,7 @@ export const PROP_MODELS = {
   al_lab_horizontal_light_on: { view: 'lab_horizontal_light_on', atlas: 'alps_l10', wall: true, at: 74, lift: 1.8 },
   al_lab_island_long: { view: 'lab_island_long', atlas: 'alps_l10' },
   al_lab_island_short: { view: 'lab_island_short', atlas: 'alps_l10' },
-  al_lab_planter: { view: 'lab_planter', atlas: 'alps_l10', sprite: { lean: 1 } },
+  al_lab_planter: { view: 'lab_planter', atlas: 'alps_l10', custom: 'tree', tree: { kind: 'potted', plant: 'fern', pot: 0xe8e6e0, band: 0x9aa4ae, dark: 0x22461f, tip: 0x5f9a42 } }, // D203 (user: the potted plants not 2D — real models: render3d/trainingTree.js potted)
   al_lab_shelf: { view: 'lab_shelf', atlas: 'alps_l10', box: true },
   al_lab_stool: { view: 'lab_stool', atlas: 'alps_l10', build: 'seat', seat: [0.95, 0.05] },
   al_lab_vertical_light_on: { view: 'lab_vertical_light_on', atlas: 'alps_l10', wall: true, at: 45, lift: 1.8 },
@@ -1114,7 +1114,7 @@ export const PROP_MODELS = {
   al_nightstand: { view: 'nightstand', atlas: 'alps_l10' },
   al_notebook: { view: 'notebook', atlas: 'alps_l10' },
   al_office_desk: { view: 'office_desk', atlas: 'alps_l10' },
-  al_office_plant: { view: 'office_plant', atlas: 'alps_l10' },
+  al_office_plant: { view: 'office_plant', atlas: 'alps_l10', custom: 'tree', tree: { kind: 'potted', plant: 'fern', pot: 0xe8e6e0, potH: 5, potR: 3.2, dark: 0x22461f, tip: 0x5f9a42 } }, // D203 (user: the potted plants not 2D — real models: render3d/trainingTree.js potted)
   al_parapet_grille: { view: 'parapet_grille', atlas: 'alps_l10' },
   al_planter_insert: { view: 'planter_insert', atlas: 'alps_l10' },
   al_pool_glass_guard: { view: 'pool_glass_guard', atlas: 'alps_l10' },
@@ -1171,7 +1171,7 @@ export const PROP_MODELS = {
   al_villa_curtain_intact: { view: 'villa_curtain_intact', atlas: 'alps_l10' },
   al_villa_curtain_scorched: { view: 'villa_curtain_scorched', atlas: 'alps_l10', wall: true, at: 41.2 },
   al_villa_glazing_shattered: { view: 'villa_glazing_shattered', atlas: 'alps_l10' },
-  al_villa_planter: { view: 'villa_planter', atlas: 'alps_l10', sprite: { lean: 1 } },
+  al_villa_planter: { view: 'villa_planter', atlas: 'alps_l10', custom: 'tree', tree: { kind: 'potted', plant: 'ficus', pot: 0x9a5a3c, dark: 0x264420, tip: 0x5b8a3e } }, // D203 (user: the potted plants not 2D — real models: render3d/trainingTree.js potted)
   al_villa_sconce_on: { view: 'villa_sconce_on', atlas: 'alps_l10', wall: true, at: 54, lift: 1.6 },
   al_votive_on: { view: 'votive_on', atlas: 'alps_l10' },
   al_wall_scorch: { view: 'wall_scorch', atlas: 'alps_l10', wall: true, at: 30 },

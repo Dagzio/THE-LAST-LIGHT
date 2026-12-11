@@ -174,7 +174,7 @@ export const BAZAAR = {
   outside: 'cobble', // D199: the camera on the hero sees past the map's edges — the ground goes on (no black void)
   // the bazaar at sunset (warm, long light); the cistern under it — near dark (its few lamps)
   lighting: { hemi: 0.7, key: 1.1, exposure: 0.98, sky: 0xffd0a0, ground: 0x46301f, sun: 0xffaa60, background: 0x120b07, sunDir: [-620, 380, 260] }, // (D176 audit: a low sunset sun) // D199 (user: the light by the time of the story — night darker, dusk / sunset a little darker and warm, rain darker; indoors the lamps keep theirs, the rest darker): sunset
-  areaLighting: { cistern: { hemi: 0.55, key: 0, exposure: 1.05, sky: 0x8a9cb4, ground: 0x2a2620, sun: 0x9aaac4, background: 0x010203 } }, // (D176 audit: no sun under the ground; D200, the audit BZ-12: darker — the water near black between its lamps)
+  areaLighting: { cistern: { hemi: 0.62, key: 0, exposure: 1.1, sky: 0x8a9cb4, ground: 0x2a2620, sun: 0x9aaac4, background: 0x010203 } }, // (D176 audit: no sun under the ground; D200, the audit BZ-12: darker — the water near black between its lamps)
   water: { rects: [[0, 2410, 2258, 3950], [2258, 2410, 2700, 2905], [2258, 3383, 2700, 3950]], dry: [...DECKS, ...GRATES, ...LANDINGS] },
   stairs: STAIRS,
   blocks: [

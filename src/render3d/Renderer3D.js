@@ -6,7 +6,7 @@
 import * as THREE from '../../lib/three.module.js';
 import { createRenderGuard, cpuCanvas } from './render-guard.js';
 import { createMaterials } from './materials.js';
-import { buildOfficeScene, officeMaterials, preloadOfficeTextures, setOfficeAnisotropy, zoneElev } from './OfficeScene.js';
+import { buildOfficeScene, officeMaterials, preloadOfficeTextures, setOfficeAnisotropy, zoneElev, sceneAreaAt, sceneOutdoor } from './OfficeScene.js';
 import { LevelFx } from './LevelFx.js';
 import { Rain } from './Rain.js';
 import { preloadPropModels, bakeImpostors } from './propModels3d.js';
@@ -19,7 +19,7 @@ import { GRENADES, GRENADE_RULES } from '../data/grenades.js';
 import { TASKS } from '../data/tasks.js';
 import { photoSpotAt } from '../systems/MissionTasks.js';
 import { CameraRig, distanceFor } from './CameraRig.js';
-import { dodgeOf, AIM_HEIGHT, muzzleOf, barrelOffsetAngle } from '../data/player.js';
+import { dodgeOf, AIM_HEIGHT } from '../data/player.js';
 import { STEALTH } from '../data/stealth.js';
 import { StealthOverlay } from './StealthOverlay.js';
 import { BLOCK } from '../systems/Collision.js';
@@ -266,38 +266,6 @@ export class Renderer3D {
   }
 
   /**
-   * D173 (user: a laser pointer on the sniper rifle): while a sniper rifle is in his hands (not rolling, reloading, in a
-   * takedown) a red beam from its muzzle along the rounds' line to the first wall / tall thing / man on it (the rifle's
-   * range at most), its dot there. Read-only queries of the run (render never changes the game).
-   */
-  _heroLaser(run, p, w, hx, hy) {
-    const L = this.fx.heroLaser || (this.fx.heroLaser = { on: false, x0: 0, y0: 0, h0: 0, x1: 0, y1: 0, h1: 0 });
-    L.on = false;
-    const s = w && w.stats;
-    if (!s || s.cls !== 'sniper' || !p.alive || p.dodging || p.takedown || w.reloading || run.grenadePreview.active) return; // (D175: through the scope too — it shows what stops the round first)
-    const mz = muzzleOf(s.gun), d0 = Math.hypot(p.aimX - p.x, p.aimY - p.y);
-    const aim = p.aimAngle - (p.hasAim ? barrelOffsetAngle(mz, d0) : 0), c = Math.cos(aim), sn = Math.sin(aim);
-    const mx = hx + c * mz.f - sn * mz.s, my = hy + sn * mz.f + c * mz.s;
-    let base = aim;
-    if (p.hasAim) { const dx = p.aimX - mx, dy = p.aimY - my; if (dx * dx + dy * dy > 900 && dx * c + dy * sn > 0) base = Math.atan2(dy, dx); }
-    const R = s.range, ex = mx + Math.cos(base) * R, ey = my + Math.sin(base) * R;
-    const world = run.levelWorld && run.levelWorld.world;
-    let t = world ? Math.min(1, world.segmentHit(mx, my, ex, ey, 0, null, BLOCK.BULLET)) : 1, hEnd = AIM_HEIGHT;
-    const vx = ex - mx, vy = ey - my, l2 = vx * vx + vy * vy;
-    for (const e of run.enemies) {
-      if (!e.alive || e.protect) continue;
-      let k = ((e.x - mx) * vx + (e.y - my) * vy) / l2;
-      if (k <= 0 || k >= t) continue;
-      const cx = mx + vx * k - e.x, cy = my + vy * k - e.y;
-      if (cx * cx + cy * cy <= e.radius * e.radius) { t = k; hEnd = AIM_HEIGHT + (e.elev || 0); }
-    }
-    const g0 = this._elevAt(run, hx, hy);
-    L.x0 = mx; L.y0 = my; L.h0 = g0 + mz.h;
-    L.x1 = mx + vx * t; L.y1 = my + vy * t; L.h1 = hEnd === AIM_HEIGHT ? g0 + AIM_HEIGHT : hEnd;
-    L.on = true;
-  }
-
-  /**
    * D175 (user: the scope from above — a round magnifier ×2.5 of the current picture): the lens — the same scene drawn a
    * second time into the scope's circle by a camera whose view is the circle's part of the main one shrunk by the zoom
    * (setViewOffset: the same perspective, only magnified). The circle is cut by the stencil (the disc marks 2 and fills
@@ -504,6 +472,23 @@ export class Renderer3D {
     x.renderOrder = 20;
     mesh.parent.add(x);
     v.xray = x;
+  }
+
+  /**
+   * D203 (user: "on the terminal the sniper is not seen" — a dark figure up on the crane over the dark water): a red
+   * outline round him — his skinned mesh again, a little larger, its back faces in one unlit colour — shown while he is
+   * awake (Renderer3D._sync).
+   */
+  _outline(v) {
+    const mesh = v.mesh;
+    if (!mesh || !mesh.isSkinnedMesh) return;
+    if (!this.outlineMat) this.outlineMat = new THREE.MeshBasicMaterial({ color: 0xff4a2a, side: THREE.BackSide, transparent: true, opacity: 0.75, depthWrite: false, toneMapped: false });
+    const o = new THREE.SkinnedMesh(mesh.geometry, this.outlineMat);
+    o.bind(mesh.skeleton, mesh.bindMatrix);
+    o.position.copy(mesh.position); o.quaternion.copy(mesh.quaternion); o.scale.copy(mesh.scale).multiplyScalar(1.07);
+    o.frustumCulled = false; o.castShadow = false; o.renderOrder = 4; o.visible = false;
+    mesh.parent.add(o);
+    v.outline = o;
   }
 
   /** The hero casts a real shadow whenever shadows are on; the enemies only on presets with crowdShadows (High). */
@@ -768,27 +753,46 @@ export class Renderer3D {
         // someone comes through; a gold frame round it (the way on lights up)
         const type = def.view || 'mf_door_leaf', m = PROP_MODELS[type], T = PROP_TYPES[type], A = m && VIEW_ATLASES[m.atlas], it = A && A.items[m.view];
         if (it && T) {
-          const w = T.w, h = T.h, [rx, ry, rw, rh] = it.front, geo = new THREE.PlaneGeometry(w, h).toNonIndexed(), uv = geo.attributes.uv;
+          // (D203, user: "the doors — their frames and all the rest, not a door on a bare wall"): `w` / `h` — its own size,
+          // `double` — two leaves meeting in the middle, `frame` — a casing round the doorway (its jambs and head
+          // standing out of the wall, the leaves set in it)
+          const w = def.w || T.w, h = def.h || T.h, two = !!def.double, lw = two ? w / 2 : w, [rx, ry, rw, rh] = it.front;
           const u0 = (rx + 0.5) / A.width, u1 = (rx + rw - 0.5) / A.width, v0 = 1 - (ry + rh - 0.5) / A.height, v1 = 1 - (ry + 0.5) / A.height;
-          for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) > 0.5 ? u1 : u0, uv.getY(i) > 0.5 ? v1 : v0);
-          geo.translate(w / 2, h / 2, 0);
+          const leafGeo = (flip) => {
+            const geo = new THREE.PlaneGeometry(lw, h).toNonIndexed(), uv = geo.attributes.uv;
+            for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) > 0.5) !== flip ? u1 : u0, uv.getY(i) > 0.5 ? v1 : v0);
+            return geo.translate(flip ? -lw / 2 : lw / 2, h / 2, 0);
+          };
           const leafMat = new THREE.MeshLambertMaterial({ map: propViewTexture(4, m.atlas), alphaTest: 0.5, side: THREE.DoubleSide });
           const hinge = new THREE.Group();
           hinge.position.set(-w / 2, 0, 0.5);
-          hinge.add(new THREE.Mesh(geo, leafMat));
+          hinge.add(new THREE.Mesh(leafGeo(false), leafMat));
+          let hinge2 = null;
+          if (two) { hinge2 = new THREE.Group(); hinge2.position.set(w / 2, 0, 0.5); hinge2.add(new THREE.Mesh(leafGeo(true), leafMat)); root.add(hinge2); }
           // the dark doorway behind the leaf (seen as it opens)
           const gap = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0.15), this._doorwayMat || (this._doorwayMat = new THREE.MeshBasicMaterial({ color: 0x07080a })));
+          const fz = def.frame ? 3.4 : 0.9;
+          if (def.frame) {
+            const fm = new THREE.MeshLambertMaterial({ color: typeof def.frame === 'number' ? def.frame : 0x3b2618 }), J = 5, D = 3;
+            for (const sx of [-1, 1]) root.add(new THREE.Mesh(new THREE.BoxGeometry(J, h + J, D).translate(sx * (w / 2 + J / 2), (h + J) / 2, D / 2), fm));
+            root.add(new THREE.Mesh(new THREE.BoxGeometry(w + 2 * J + 4, J + 1, D + 1).translate(0, h + J / 2 + 0.5, (D + 1) / 2), fm)); // (its head a little wider: the cornice)
+            root.add(new THREE.Mesh(new THREE.BoxGeometry(w + 2, 1.2, 6).translate(0, 0.6, 1), fm)); // (the threshold)
+          }
           // the gold frame — one flat ring round the doorway (one draw call)
           const glow = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
           const t = 2.4, ring = new THREE.Shape([new THREE.Vector2(-w / 2 - t, 0), new THREE.Vector2(w / 2 + t, 0), new THREE.Vector2(w / 2 + t, h + t), new THREE.Vector2(-w / 2 - t, h + t)]);
           ring.holes.push(new THREE.Path([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(-w / 2, h), new THREE.Vector2(w / 2, h), new THREE.Vector2(w / 2, 0)]));
-          const frame = new THREE.Mesh(new THREE.ShapeGeometry(ring).translate(0, 0, 0.9), glow);
-          const halo = new THREE.Mesh(new THREE.PlaneGeometry(w + 16, h + 12).translate(0, (h + 12) / 2 - 2, 0.3), new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending }));
-          root.add(gap, hinge, frame, halo);
+          const frame = new THREE.Mesh(new THREE.ShapeGeometry(ring).translate(0, 0, fz), glow);
+          const halo = new THREE.Mesh(new THREE.PlaneGeometry(w + 16, h + 12).translate(0, (h + 12) / 2 - 2, fz - 0.6), new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending }));
+          // (D203: a door turned away from the camera — on a room's south wall, on a side wall — is hardly seen from above:
+          // its threshold glows on the floor in front of it too)
+          const away = ((def.rot | 0) & 3) === 2; // (on a south wall: the wall hides the floor right in front — the glow a step out, where it is seen)
+          const sill = new THREE.Mesh(new THREE.PlaneGeometry(w + 10, away ? 30 : 12).rotateX(-Math.PI / 2).translate(0, 0.7, away ? 52 : 8), new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending }));
+          root.add(gap, hinge, frame, halo, sill);
           root.rotation.y = -(def.rot | 0) * (Math.PI / 2);
           g.add(root);
           gap.visible = false;
-          return { def, root, lid, spin, dot, door: { hinge, glow, halo, gap, w } };
+          return { def, root, lid, spin, dot, door: { hinge, hinge2, glow, halo, gap, sill, w: lw } };
         }
       } else if (def.kind === 'medkit') {
         root.add(new THREE.Mesh(new THREE.BoxGeometry(16, 8, 11).translate(0, 4, 0), white));
@@ -843,13 +847,20 @@ export class Renderer3D {
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
   }
 
+  /** D203: a pickup in the picture shown now (a stairs door: its own area's side of the wall). */
+  _pickupShown(def) {
+    if (!this._scenes) return true;
+    if (def.kind === 'door') { const s = this.map.stairs && this.map.stairs.find((q) => q.id === def.stairs); if (s) return (s.area || '') === this._sceneNow; }
+    return this._shown(def.x, def.y);
+  }
+
   _syncPickups(run, time) {
     for (let i = 0; i < this.pickupViews.length; i++) {
       const v = this.pickupViews[i], st = run.pickups[i];
-      v.root.visible = !st.taken;
+      v.root.visible = !st.taken && this._pickupShown(v.def); // (D203: his scene's — a door: its own side's)
       if (v.dot) { // D141: shown near the hero only, pulsing
         const p = run.player, d = Math.hypot(p.x - v.def.x, p.y - v.def.y);
-        v.root.visible = !st.taken && !run.over && d <= TASKS.search.dotRange;
+        v.root.visible = !st.taken && !run.over && d <= TASKS.search.dotRange && this._pickupShown(v.def);
         if (v.root.visible) { const k = 1 + 0.18 * Math.sin(time * 4 + i) + (d < 70 ? 0.25 : 0); v.dot.scale.setScalar(k); v.dot.position.y = (v.def.h || 48) + Math.sin(time * 2.4 + i) * 1.5; }
       }
       if (v.charge) { // D165: planted — the charge stays, its light flashing
@@ -871,11 +882,12 @@ export class Renderer3D {
         let k = age < 0 ? 0 : age < 0.35 ? age / 0.35 : age < 1.5 ? 1 : age < 1.68 ? 1 - (age - 1.5) / 0.18 : 0;
         k = k * k * (3 - 2 * k);
         if (v.def.lift) v.door.hinge.position.x = -v.door.w / 2 - k * v.door.w * 0.92; // (D197: a lift's doors slide aside)
-        else v.door.hinge.rotation.y = -k * 1.65;
+        else { v.door.hinge.rotation.y = -k * 1.65; if (v.door.hinge2) v.door.hinge2.rotation.y = k * 1.65; } // (D203: a double door — both leaves)
         v.door.gap.visible = k > 0.01; // (the dark doorway only while it stands open)
         const lead = this._leadDoor === v.def.stairs, pulse = 0.5 + 0.5 * Math.sin(time * 4.2);
         v.door.glow.opacity = (lead ? 0.65 : 0.38) + (lead ? 0.35 : 0.18) * pulse;
         v.door.halo.material.opacity = (lead ? 0.16 : 0.07) + (lead ? 0.14 : 0.05) * pulse;
+        v.door.sill.material.opacity = (lead ? 0.32 : 0.14) + (lead ? 0.22 : 0.08) * pulse; // (D203)
       }
     }
     const it = run.interactTarget;
@@ -1036,6 +1048,7 @@ export class Renderer3D {
     // `areaLighting` over the level's light — set when the hero's floor changes (the stairs' fade hides the switch)
     this.baseLight = Lt; this.areaLight = level.areaLighting || null; this._litArea = undefined;
     this.office = buildOfficeScene(level, { aniso: pr.aniso, shadows: true });
+    this._sceneNow = undefined; this._sceneOut = true; // D203: a level of scenes — the hero's area shown (_showScene)
     this.zoneById = new Map(level.zones.map((z) => [z.id, z])); // D148: raised platforms, the camera's zoom by zone
     this.zoom = 1; this.rig.setZoom(1); this._heroAt = null;
     this.scene.add(this.office.group);
@@ -1110,7 +1123,7 @@ export class Renderer3D {
         v = this.actorViews[i] = this._newView(a.model, 0xffffff, null, 1, 1000 + i); // (D161: no gun — their own arms)
         if (!v) continue;
       }
-      v.group.visible = this._onScreen(a.x, a.y);
+      v.group.visible = this._onScreen(a.x, a.y) && this._shown(a.x, a.y);
       if (!v.group.visible) continue;
       ACTOR_ST.busy = !!a.busy;
       v.update(dt, ACTOR_ST);
@@ -1356,9 +1369,29 @@ export class Renderer3D {
    */
   _areaAt(x, y) {
     const L = this.map;
-    if (!L || !L.stairs) return null;
+    if (!L || !(L.stairs || L.scenes)) return null;
     for (const z of L.zones) { const r = z.rect; if (x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]) return z.area || null; }
     return null;
+  }
+
+  /**
+   * D203 (user: "inside, the guards in the street vanished, only their sight cones went on moving"): is a ground point in
+   * the picture shown now — a level of scenes: in the hero's area (in no zone — the open air's); a level of floors: on
+   * his floor (D149). Everything drawn of the people, their cones, the effects and the pickups asks it.
+   */
+  _shown(x, y) {
+    if (this._scenes) { const a = sceneAreaAt(this.map, x, y); return a === undefined ? this._sceneOut : a === this._sceneNow; }
+    if (!this._floor) return true;
+    const a = this._areaAt(x, y);
+    return !a || a === this._floor;
+  }
+
+  /** D203: the hero's area's picture alone (its rooms / the open air with the buildings' roofs); the road and the rain only outside. */
+  _showScene(a) {
+    this._sceneNow = a; this._sceneOut = sceneOutdoor(this.map, a);
+    if (this.office && this.office.show) this.office.show(a);
+    if (this.chaseRoad) this.chaseRoad.group.visible = this._sceneOut;
+    if (this.rain && this.rain.mesh) this.rain.mesh.visible = this._sceneOut;
   }
 
   _enemyView(e) {
@@ -1372,6 +1405,7 @@ export class Renderer3D {
       if (!v) return null;
       if (L.unarmed && e.id >= 0) v.setGun(null); // D148: the dispatcher carries nothing (D161: and his arms are his own)
       if (e.civilian) { v.noShadow = true; this._castShadow(v); } // D176
+      if (L.sniper && e.id >= 0) this._outline(v); // D203 (user: "the sniper is not seen")
       if (e.id >= 0) this.views.set(e.id, v);
     }
     return v;
@@ -1449,22 +1483,23 @@ export class Renderer3D {
     if (h.xray) h.xray.visible = p.alive && !(this.map && this.map.noXray); // D86; D90: off where the level says so
     h.flash.visible = p.alive && time - w.lastShotAt >= 0 && time - w.lastShotAt < SHOT_FLASH;
     if (h.flash.visible) h.flash.rotation.x = (w.lastShotAt * 97.3) % (Math.PI * 2);
-    this._heroLaser(run, p, w, hx, hy);
 
     // ---- enemies
     let bars = 0, alerts = 0, combats = 0, pools = 0, blobs = 0, mags = 0, shields = 0, tieds = 0;
     const seen = this._seen || (this._seen = new Set());
     seen.clear();
-    const floor = this._areaAt(run.player.x, run.player.y); // D149
+    this._scenes = !!(this.map && this.map.scenes && this.office && this.office.scenes); // D203
+    if (this._scenes) { const a = sceneAreaAt(this.map, run.player.x, run.player.y); if (a !== undefined && a !== this._sceneNow) this._showScene(a); }
+    this._floor = this._scenes ? null : this._areaAt(run.player.x, run.player.y); // D149
     for (const e of run.enemies) {
       seen.add(e.id);
       const v = this._enemyView(e);
       if (!v) continue;
       const ex = this._lx(e), ey = this._ly(e);
-      let vis = this._onScreen(ex, ey);
-      if (vis && floor) { const a = this._areaAt(ex, ey); vis = !a || a === floor; }
+      let vis = this._onScreen(ex, ey) && this._shown(ex, ey); // (D149: his floor's; D203: his scene's)
       if (vis && e.vehicle && this.chaseVis && !this.chaseVis.views.has(e.id)) vis = false; // D200 (the audit CH-03: a gunner hung in the air while his SUV's picture still loaded)
       v.group.visible = vis;
+      if (v.outline) v.outline.visible = e.alive && !!e.active; // D203: the sniper's outline while he is awake
       if (!e.alive && pools < MAX_POOLS && vis) {
         const age = time - e.deathAt, s = Math.min(1, Math.max(0, (age - 0.8) / 2.5)) * 34;
         if (s > 0.5) { P.set(ex + Math.cos(e.faceAngle) * 16, 0.5, ey + Math.sin(e.faceAngle) * 16); S.set(s, s, 1); M.compose(P, FLAT_X, S); this.pools.setMatrixAt(pools++, M); }
@@ -1561,7 +1596,7 @@ export class Renderer3D {
     // D148: the cleaners' torches, the searchlights, the crane sniper's laser
     const fxAt = this._fxAt || (this._fxAt = { x: 0, y: 0 });
     if (this.chaseVis && run.chase) this.chaseVis.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, { x: this._lx(run.chase), y: this._ly(run.chase) }, FACE_CAM, this.alpha); // D177 (D186: the in-between for the traffic's turn)
-    this.fx.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, (x, y) => this._onScreen(x, y, 120), (x, y) => this._elevAt(run, x, y), FACE_CAM, { x: hx, y: hy }, this.rig, this.camera); // (D151: the helicopter in the view's corner)
+    this.fx.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, (x, y) => this._onScreen(x, y, 120) && this._shown(x, y), /* (D203: his scene's) */ (x, y) => this._elevAt(run, x, y), FACE_CAM, { x: hx, y: hy }, this.rig, this.camera); // (D151: the helicopter in the view's corner)
     if (this.rain) this.rain.sync(time, this.rig.x, this.rig.y, this.camera.projectionMatrix.elements[5] * this.renderer.domElement.height * 0.5); // D151 (D165: the flakes' px scale)
     if (this.areaLight) { const ar = this._areaAt(p.x, p.y); if (ar !== this._litArea) { this._litArea = ar; this._applyLight({ ...this.baseLight, ...(this.areaLight[ar] || {}) }); } } // D176
     // D165: the blackout scene — the level's light goes out (the picture's exposure), the HUD stays as it is
@@ -1577,7 +1612,7 @@ export class Renderer3D {
     if (this.stealthOverlay) {
       // D87: the cones follow the drawn (interpolated) enemy, not the last simulation step
       const at = this._coneAt || (this._coneAt = { x: 0, y: 0 });
-      this.stealthOverlay.sync(run, time, (x, y) => this._onScreen(x, y, 60), (e) => { at.x = this._lx(e); at.y = this._ly(e); return at; });
+      this.stealthOverlay.sync(run, time, (x, y) => this._onScreen(x, y, 60) && this._shown(x, y), (e) => { at.x = this._lx(e); at.y = this._ly(e); return at; });
     }
 
     // ---- reticle (live cursor with this frame's camera)

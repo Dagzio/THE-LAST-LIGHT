@@ -351,6 +351,74 @@ function grassGeometry(H, R, o, rnd) {
   return g;
 }
 
+/**
+ * D203 (user: "the potted plants must not be 2D — real models"): a plant in its pot — a tapered pot (its rim rolled out,
+ * `pot` its colour, `band` a ring round it), its soil, and on it `plant`: 'palm' — a trunk of rings, arching fronds of
+ * leaflets either side of their stems; 'ficus' — a thin stem, a leafy crown of jittered balls (bushGeometry's way);
+ * 'fern' — low arching fronds from the soil. H tall (with its pot), R wide (its leaves).
+ */
+function pottedGeometry(H, R, o, rnd) {
+  const pos = [], col = [], potC = new THREE.Color(o.pot ?? 0x9a5a3c), rimC = potC.clone().multiplyScalar(1.15), soilC = new THREE.Color(0x2e2118);
+  const band = o.band != null ? new THREE.Color(o.band) : null;
+  const ph = o.potH ?? Math.min(H * 0.34, 22), pr = o.potR ?? Math.min(R * 0.55, 11);
+  // the pot: a lathe of rings (foot → body → rim), 12 sides
+  const N = 12, prof = [[pr * 0.68, 0], [pr * 0.74, ph * 0.08], [pr * 0.9, ph * 0.72], [pr * 0.96, ph * 0.86], [pr * 1.08, ph * 0.9], [pr * 1.08, ph], [pr * 0.92, ph]];
+  for (let k = 0; k + 1 < prof.length; k++) {
+    const [r0, y0] = prof[k], [r1, y1] = prof[k + 1], c = k >= 3 ? rimC : band && k === 1 ? band : potC;
+    for (let i = 0; i < N; i++) {
+      const a0 = (i / N) * Math.PI * 2, a1 = ((i + 1) / N) * Math.PI * 2, sh = 0.8 + 0.25 * Math.cos(a0 + 0.6);
+      const A = [Math.cos(a0) * r0, y0, Math.sin(a0) * r0], B = [Math.cos(a1) * r0, y0, Math.sin(a1) * r0], C = [Math.cos(a1) * r1, y1, Math.sin(a1) * r1], D = [Math.cos(a0) * r1, y1, Math.sin(a0) * r1];
+      pos.push(...A, ...D, ...B, ...B, ...D, ...C);
+      for (let q = 0; q < 6; q++) col.push(c.r * sh, c.g * sh, c.b * sh);
+    }
+  }
+  const sy = ph * 0.93, sr = pr * 0.9; // the soil inside the rim
+  for (let i = 0; i < N; i++) {
+    const a0 = (i / N) * Math.PI * 2, a1 = ((i + 1) / N) * Math.PI * 2;
+    pos.push(0, sy, 0, Math.cos(a1) * sr, sy, Math.sin(a1) * sr, Math.cos(a0) * sr, sy, Math.sin(a0) * sr);
+    for (let q = 0; q < 3; q++) col.push(soilC.r, soilC.g, soilC.b);
+  }
+  const dark = new THREE.Color(o.dark ?? 0x24461f), tip = new THREE.Color(o.tip ?? 0x5a8f3a), trunkC = new THREE.Color(o.bark ?? 0x6a5136);
+  const tube = tubeAdder(pos, col), leafTri = (A, B, C, c) => { pos.push(...A, ...B, ...C, ...B, ...A, ...C); for (let q = 0; q < 6; q++) col.push(c.r, c.g, c.b); };
+  const frond = (base, a, L, rise, droop, leaflets, w) => { // a stem arching out and down, leaflets either side
+    const pts = [];
+    for (let k = 0; k <= 8; k++) { const t = k / 8, d = L * t; pts.push([base[0] + Math.cos(a) * d, base[1] + rise * Math.sin(Math.PI * 0.55 * t) * 1.15 - droop * t * t, base[2] + Math.sin(a) * d]); }
+    const sc = dark.clone().lerp(tip, 0.3);
+    for (let k = 0; k < 8; k++) tube(pts[k], pts[k + 1], 0.45, 0.3, sc);
+    const cx = -Math.sin(a), cz = Math.cos(a);
+    for (let k = 1; k < 8; k++) {
+      const t = k / 8, P = pts[k], Q = pts[k + 1], lw = w * Math.sin(Math.PI * (0.15 + 0.85 * t)) * (leaflets ? 1 : 0.6);
+      const c = dark.clone().lerp(tip, 0.35 + 0.5 * t + 0.15 * (rnd() + 0.5) - 0.07);
+      for (const sd of [-1, 1]) {
+        const T = [P[0] + cx * sd * lw + (Q[0] - P[0]) * 0.6, P[1] - lw * 0.35, P[2] + cz * sd * lw + (Q[2] - P[2]) * 0.6];
+        leafTri(P, Q, T, c);
+      }
+    }
+  };
+  const kind = o.plant || 'palm';
+  if (kind === 'palm') {
+    const th = H - ph - (o.crown ?? H * 0.22), top = [0, ph + th, 0];
+    for (let k = 0; k < 6; k++) tube([0, ph + (th * k) / 6, 0], [0, ph + (th * (k + 1)) / 6, 0], 1.6 - k * 0.12, 1.5 - k * 0.12, trunkC.clone().multiplyScalar(k % 2 ? 0.8 : 1.05));
+    const n = o.fronds || 9;
+    for (let k = 0; k < n; k++) frond(top, (k / n) * Math.PI * 2 + rnd() * 0.5, R * (0.85 + 0.25 * (rnd() + 0.5)), H * 0.16, H * 0.42, true, R * 0.22);
+  } else if (kind === 'fern') {
+    const n = o.fronds || 12;
+    for (let k = 0; k < n; k++) frond([0, ph, 0], (k / n) * Math.PI * 2 + rnd() * 0.4, R * (0.8 + 0.3 * (rnd() + 0.5)), (H - ph) * 1.1, (H - ph) * 0.95, true, R * 0.16);
+  } else { // ficus: a stem, a leafy crown
+    const cy = ph + (H - ph) * 0.62, cr = R * 0.75;
+    tube([0, ph, 0], [0, cy, 0], 1.3, 0.9, trunkC);
+    const bush = bushGeometry(H - cy + cr * 0.5, cr, { dark: o.dark ?? 0x2a4a22, tip: o.tip ?? 0x5e8e3e, clumps: o.clumps || 7 }, rnd);
+    const bp = bush.attributes.position, bc = bush.attributes.color, base = cy - cr * 0.5;
+    for (let i = 0; i < bp.count; i++) { pos.push(bp.getX(i), bp.getY(i) + base, bp.getZ(i)); col.push(bc.getX(i), bc.getY(i), bc.getZ(i)); }
+    bush.dispose();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
 let kindMat = null;
 /** The kinds' material: vertex colours, lit (shadows cast by the caller's flag). */
 function kindMaterial() { return kindMat || (kindMat = new THREE.MeshLambertMaterial({ vertexColors: true })); }
@@ -374,7 +442,7 @@ function buildKindTrees(props, shadows) {
     const H = t.h, R = Math.max(t.w, t.d) / 2;
     let seed = 7; for (const ch of type) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
     const rnd = treeRandom({ x: seed % 997, y: seed % 571 });
-    const build = { cypress: cypressGeometry, bare: bareGeometry, bush: bushGeometry, shrub: shrubGeometry, grass: grassGeometry }[o.kind] || coniferGeometry; // (D200: bush, shrub, grass)
+    const build = { cypress: cypressGeometry, bare: bareGeometry, bush: bushGeometry, shrub: shrubGeometry, grass: grassGeometry, potted: pottedGeometry }[o.kind] || coniferGeometry; // (D200: bush, shrub, grass; D203: a plant in its pot)
     const geo = build(H, R, o, rnd);
     const mesh = new THREE.InstancedMesh(geo, kindMaterial(), list.length);
     list.forEach((p, i) => {
