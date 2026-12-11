@@ -11,6 +11,7 @@ import { initAudioLifecycle } from './platform/AudioLifecycle.js';
 import { initOrientationGuard } from './platform/OrientationGuard.js';
 import { Music } from './platform/Music.js';
 import { Sfx } from './platform/Sfx.js';
+import { wireDoorSounds } from './platform/DoorAudio.js';
 import { Game } from './core/Game.js';
 import { UIManager } from './ui/UIManager.js';
 import { HUD } from './ui/HUD.js';
@@ -152,8 +153,8 @@ function wireCombatSounds(events, game) {
 }
 
 /**
- * D151 (the user's sounds, data/sounds.js LEVEL_SFX): loaded with the first level that names them; a stairs door
- * creaks open; the dispatcher's boat starts as he casts off (cut short once he is caught); the level's ambience —
+ * D151 (the user's sounds, data/sounds.js LEVEL_SFX): loaded with the first level that names them (D206: the doors —
+ * platform/DoorAudio.js); the dispatcher's boat starts as he casts off (cut short once he is caught); the level's ambience —
  * Marseille's rain (muffled under a roof), the police helicopter while its lamp is on, sirens far off once the street
  * is the police's. Loops only while the level runs (a pause / the end / a dialogue's game-wait keep them: not a pause).
  */
@@ -161,7 +162,7 @@ function wireLevelSounds(events, game) {
   const asked = new Set();
   let level = null, boat = null, engine = null, tick = null;
   const loops = {};
-  events.on('doorOpen', () => Sfx.play('door', 0.96 + Math.random() * 0.08, { voices: 2 }));
+  wireDoorSounds(game); // (D206: every level's doors and lifts — the user's files, timed to their animations)
   events.on('casting', () => { if (boat) boat.stop(0.2); boat = Sfx.play('boat', 1, { cut: true }); });
   // D156: how open the air round him is — 1 in it, falling smoothly to 0 `near` units under a roof (openAir distance)
   let air = null;

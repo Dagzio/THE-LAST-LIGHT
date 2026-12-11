@@ -94,6 +94,29 @@ export const SFX_FILES = {
   whooshLow: { file: 'sfx/whoosh-low.mp3', gain: 1 },
   whoosh: { file: 'sfx/whoosh.mp3', trim: 0.08, gain: 1 },
   whooshFinding: { file: 'sfx/whoosh-finding.mp3', trim: 0.22, gain: 1 },
+  // D206 (user files, NEW/audio): a door opened / shut, a lift's doors opening — every level (DOOR_SOUNDS below)
+  doorOpen: { file: 'sfx/door-open.mp3', gain: 1 },
+  doorClose: { file: 'sfx/door-close.mp3', gain: 1 },
+  liftOpen: { file: 'sfx/elevator-open.mp3', gain: 1 },
+};
+
+/**
+ * D206 (user: "the new door sounds — fitted to the game's animations"): each cue is a slice of its file — `at` s into
+ * it, `dur` s long (faded out over its last `fade` s) — started so that its loud moment falls on the frame it belongs
+ * to (measured on the files): the handle's click (door open, 0.12 s in) as the leaf starts to swing / slide, the slam
+ * (door close, 0.94 s in: `hit` s after `at`) as the leaf meets its frame, the lift's clunk (0.10 s in) as its doors
+ * part. The lift has no closing file: its doors' slide out of the opening one (past the clunk), quieter. Heard up to
+ * `range` units from the hero, fading by (1 − d / range)^k; one cue of a kind a frame (a door and its twin across a
+ * wall — the nearer). `kinds` — the automatic doors heard (core/LevelWorld.js doors; the training ground's yard gates
+ * and the barrier stay silent: no door to them).
+ */
+export const DOOR_SOUNDS = {
+  open: { sfx: 'doorOpen', at: 0.07, dur: 0.55, hit: 0.05 },
+  close: { sfx: 'doorClose', at: 0.8, dur: 0.82, hit: 0.14 },
+  liftOpen: { sfx: 'liftOpen', at: 0.05, dur: 0.5, hit: 0.05, fade: 0.16 },
+  liftClose: { sfx: 'liftOpen', at: 0.62, dur: 0.3, hit: 0, fade: 0.12, gain: 0.7 },
+  range: 560, k: 1.4, voices: 3,
+  kinds: ['wood', 'metal', 'secure', 'glass'],
 };
 
 /**
@@ -223,7 +246,7 @@ export const ENEMY_KILL_SFX = ['kill1', 'kill2', 'kill3'];
  * files): loaded with the first level that names them (level.sounds), not at start (weight, ~1.8 MB of WAV loops).
  */
 export const LEVEL_SFX = {
-  door: { file: 'sfx/door.wav', gain: 1 },          // a stairs door opens (core/MissionRun.js 'doorOpen')
+  // (D206: the stairs door's creak — the user's door sounds now, SFX_FILES doorOpen / doorClose, every level)
   heliLoop: { file: 'sfx/heli-loop.wav', gain: 1 },  // the police helicopter while its lamp is on (the flat's roofs)
   sirenLoop: { file: 'sfx/siren-loop.wav', gain: 1 }, // sirens far off once the street is the police's
   rainLoop: { file: 'sfx/rain-loop.wav', gain: 1 },  // Marseille's rain (STORY_DESIGN_D133: night rain, the downpour)

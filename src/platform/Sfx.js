@@ -55,7 +55,8 @@ export const Sfx = (() => {
     /**
      * @param {number} [rate] playbackRate (pitch variation for repeated sounds, GDD §18)
      * @param {{gain?:number, offset?:number, voices?:number, key?:string}} [opts] gain × the file's own gain; offset — seconds
-     *   into the sound (after the file's trimmed silence); voices — max copies of this sound at once (of its `key` group)
+     *   into the sound (after the file's trimmed silence); voices — max copies of this sound at once (of its `key` group);
+     *   dur — only this long a slice, faded out over its last `fade` s (0.08 by default); cut — returns a handle to stop it
      */
     play(name, rate = 1, opts = null) {
       const a = ctx();
@@ -70,6 +71,7 @@ export const Sfx = (() => {
       const max = opts && opts.voices > 0 ? opts.voices : 0;
       const cut = !!(opts && opts.cut);
       const dur = opts && opts.dur > 0 ? opts.dur : 0; // D90: only this long a slice (faded out at its end)
+      const fadeOut = opts && opts.fade > 0 ? opts.fade : 0.08; // (D206: that fade's length — a lift's slide cut short)
       wake();
       try {
         const s = a.createBufferSource(); // a new node per sound
@@ -84,7 +86,7 @@ export const Sfx = (() => {
           if (max) limit(a, (opts && opts.key) || name, s, g, max); // (D196: `key` — a voice group of its own: the enemies' steps never cut the hero's)
         } else s.connect(a.destination);
         if (dur) {
-          const t = a.currentTime, len = dur / (rate || 1), fade = Math.min(0.08, len * 0.4);
+          const t = a.currentTime, len = dur / (rate || 1), fade = Math.min(fadeOut, len * 0.4);
           g.gain.setValueAtTime(gain, t + len - fade);
           g.gain.linearRampToValueAtTime(0, t + len);
           s.start(0, offset, dur + 0.01);

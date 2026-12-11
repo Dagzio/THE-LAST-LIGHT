@@ -14,7 +14,6 @@ License: CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/ - attributio
 
 D151 (2026-11-30) - the user's level sounds (NEW/audio, Freesound HQ previews, CC0), mono / resampled / levelled by
 tools/build-level-sounds.py:
-door.wav         dleverett 710510        https://freesound.org/people/dleverett/sounds/710510/
 heli-loop.wav    qubodup 187681          https://freesound.org/people/qubodup/sounds/187681/
 siren-loop.wav   TuneSeeker 802079       https://freesound.org/people/TuneSeeker/sounds/802079/
 boat.wav         kyles 637203            https://freesound.org/people/kyles/sounds/637203/
@@ -27,3 +26,7 @@ shotgun-shot.mp3     (shotgun/)  - the shotguns' shot
 sniper-shot.mp3      (sniper/)   - the sniper rifles' shot
 pistol-shot.mp3, rifle-shot.mp3 (enemies/) - the enemies' pistol / rifle shots
 water-steps.mp3      (player/)   - steps in ankle-deep water (the cistern), cut into 18 steps in data/sounds.js
+
+D206 (2026-12-11) - the user's files (NEW/audio), used as given (levels in the files; they replace D151's door.wav):
+door-open.mp3, door-close.mp3 (sfx/) - a door opened / shut (every level; sliced and timed in data/sounds.js DOOR_SOUNDS)
+elevator-open.mp3    (sfx/)      - a lift's doors opening (its slide also plays as they close)

@@ -12,8 +12,8 @@ export const SPEAKERS = {
   dispatcher: { nameKey: 'dlg.name.dispatcher', portrait: 'assets/ui/dialogue/dispatcher.webp', side: 'left' },
   // D170: Corvin (the user's NEW/dialogue/Corvin.png)
   corvin: { nameKey: 'dlg.name.corvin', portrait: 'assets/ui/dialogue/corvin.webp', side: 'left' },
-  // D177: Elliot on the trophy phone — TODO his own portrait (the user's); now a caller's silhouette
-  elliot: { nameKey: 'dlg.name.elliot', portrait: 'assets/ui/dialogue/elliot_phone.webp', side: 'left' },
+  // D177: Elliot on the trophy phone; D206: his own portrait (the user's NEW/dialogue/Elliot.png — on the phone)
+  elliot: { nameKey: 'dlg.name.elliot', portrait: 'assets/ui/dialogue/elliot.webp', side: 'left' },
   // D198: Mirek (the user's NEW/dialogue/Mirek.png)
   mirek: { nameKey: 'dlg.name.mirek', portrait: 'assets/ui/dialogue/mirek.webp', side: 'left' },
 };

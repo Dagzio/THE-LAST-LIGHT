@@ -37,6 +37,7 @@ export const HUMAN_MODELS = {
   // D176: Istanbul (the user's NEW/enemies/istanbul-*.glb — Tripo's Mixamo rig, textures 4096 → 1024): the courier's
   // man and his rifleman (level 6); the station's agent and its tactical agent (level 7)
   courierMan: { file: `${DIR}istanbul_courier_man.glb`, height: 56, lazy: true },
+  sokol: { file: `${DIR}istanbul_sokol.glb`, height: 56, lazy: true }, // D206: Sokol, the courier (NEW/enemies/Sokol courier.glb)
   rifleman: { file: `${DIR}istanbul_rifleman.glb`, height: 56, lazy: true },
   stationAgent: { file: `${DIR}istanbul_station_agent.glb`, height: 56, lazy: true },
   tacticalAgent: { file: `${DIR}istanbul_tactical_agent.glb`, height: 56, lazy: true },

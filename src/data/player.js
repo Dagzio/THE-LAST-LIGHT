@@ -143,6 +143,11 @@ export const INTERACT = {
 /** D150: through a stairs door (core/MissionRun.js useStairs) — s of the fade to black, the black, the fade back; the walk's pace. */
 export const TRANSIT = { out: 0.42, hold: 0.12, in: 0.55, walk: 0.55 };
 /**
+ * D150 / D152: a stairs door's leaf (a lift's doors) once opened (run.doorOpen) — swings open in `open` s, stands open
+ * till `hold` s, shuts in `shut` s (render3d/Renderer3D.js draws it, D206: platform/DoorAudio.js times its sounds by it).
+ */
+export const DOOR_SWING = { open: 0.35, hold: 1.5, shut: 0.18 };
+/**
  * D152 (user: the hero leaving through a door in a fight — they come after him, one, sometimes two, with a pause; never
  * more than two through at once — the next waits till one of them is down): the enemies of his floor who know of him
  * (combat / alert / search), nearest the door first, at most `max`; the first `first` s after his arrival, the next

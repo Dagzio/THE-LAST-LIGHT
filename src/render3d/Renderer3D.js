@@ -19,7 +19,7 @@ import { GRENADES, GRENADE_RULES } from '../data/grenades.js';
 import { TASKS } from '../data/tasks.js';
 import { photoSpotAt } from '../systems/MissionTasks.js';
 import { CameraRig, distanceFor } from './CameraRig.js';
-import { dodgeOf, AIM_HEIGHT } from '../data/player.js';
+import { dodgeOf, AIM_HEIGHT, DOOR_SWING } from '../data/player.js';
 import { STEALTH } from '../data/stealth.js';
 import { StealthOverlay } from './StealthOverlay.js';
 import { BLOCK } from '../systems/Collision.js';
@@ -889,7 +889,8 @@ export class Renderer3D {
       if (v.spin) { v.spin.rotation.y = time * 2.2; v.spin.position.y = (v.def.kind === 'drive' ? 30 : 28) + Math.sin(time * 3) * 2; }
       if (v.door) { // D150: swings open (0.35 s), stays, closes behind (D152, user: faster — 1.5 s open, shut in 0.18 s); the gold — brighter on the way the marker leads
         const t0 = run.doorOpen ? run.doorOpen.get(v.def.stairs) : undefined, age = t0 === undefined ? Infinity : time - t0;
-        let k = age < 0 ? 0 : age < 0.35 ? age / 0.35 : age < 1.5 ? 1 : age < 1.68 ? 1 - (age - 1.5) / 0.18 : 0;
+        const W = DOOR_SWING; // (D206: shared with its sounds — platform/DoorAudio.js)
+        let k = age < 0 ? 0 : age < W.open ? age / W.open : age < W.hold ? 1 : age < W.hold + W.shut ? 1 - (age - W.hold) / W.shut : 0;
         k = k * k * (3 - 2 * k);
         if (v.def.lift) v.door.hinge.position.x = -v.door.w / 2 - k * v.door.w * 0.92; // (D197: a lift's doors slide aside)
         else { v.door.hinge.rotation.y = -k * 1.65; if (v.door.hinge2) v.door.hinge2.rotation.y = k * 1.65; } // (D203: a double door — both leaves)

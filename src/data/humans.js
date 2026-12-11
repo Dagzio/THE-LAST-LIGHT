@@ -119,9 +119,8 @@ export const HUMAN_TYPES = {
   // D176 (Istanbul, level 6 — STORY_DESIGN_D133.md §6): the courier's people, each the user's own model. The courier's man
   // — a pistol (the bazaar's lookouts; in the cistern with a torch on his gun: the spawn's `torch`); the rifleman — a rifle,
   // a torch, the ambush's backbone. Sokol (the courier) — walks his way through the bazaar (MissionTasks 'tail'): his
-  // own eyes are the tail's, never the guards' (no alarm of his own); TODO his own model (now the courier's man's, cooler
-  // tint). The passers-by of the bazaar — civilians (D173: they never see, they take fright and hide); TODO Istanbul's
-  // own civilian models (now Marseille's dispatcher / crew and Mirek, tinted)
+  // own eyes are the tail's, never the guards' (no alarm of his own); D206: his own model (the user's). The passers-by
+  // of the bazaar — civilians (D173: they never see, they take fright and hide; D199: Istanbul's own, data/humanModels.js)
   courierMan: {
     id: 'courierMan', nameKey: 'enemy.courierMan', model: 'courierMan', weapon: 'enemy_pistol',
     hp: 55, armor: 0, radius: 15, scale: 1,
@@ -137,9 +136,9 @@ export const HUMAN_TYPES = {
     reaction: 0.6, keepRange: 270, tint: 0xffffff, flashlight: true,
   },
   courier: {
-    id: 'courier', nameKey: 'enemy.courier', model: 'courierMan', weapon: 'enemy_pistol', unarmed: true,
+    id: 'courier', nameKey: 'enemy.courier', model: 'sokol', weapon: 'enemy_pistol', unarmed: true, // (D206: his own model)
     hp: 50, armor: 0, radius: 15, scale: 1, speed: { patrol: 34, combat: 70 }, view: { range: 0, fov: 0, near: 0 },
-    reaction: 1, keepRange: 0, tint: 0xb9c6dc,
+    reaction: 1, keepRange: 0, tint: 0xffffff,
   },
   passerA: {
     id: 'passerA', nameKey: 'enemy.passer', model: 'passerIstA', weapon: 'enemy_pistol', unarmed: true, // (D199: Istanbul's own)

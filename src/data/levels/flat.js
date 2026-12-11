@@ -209,8 +209,9 @@ export const FLAT = {
   loadout: { weapons: ['pistol', 'smg'], grenades: { frag: 1 } }, // (Kane keeps the SMG of the Ardent job)
   enemyTypes: ['cleaner', 'assaulter', 'shield', 'moro'],
   // D151 (the user's sounds; STORY_DESIGN_D133: night, the downpour): the rain (muffled in the house; the alley, the fire
-  // escape, the roofs open — the stair hut roofed), sirens once the shooting is over, the helicopter, the doors
-  sounds: ['door', 'heliLoop', 'sirenLoop', 'rainLoop'],
+  // escape, the roofs open — the stair hut roofed), sirens once the shooting is over, the helicopter (D206: the doors —
+  // every level's now, data/sounds.js DOOR_SOUNDS)
+  sounds: ['heliLoop', 'sirenLoop', 'rainLoop'],
   // (D156: the rain drawn only over the open air, its streaks no higher than the walls, heard rising as he nears the open
   // air; D157: the houses round fill the old void — their roofs and the street below take the rain too)
   ambience: { rain: true, rainTop: 50, rainAlpha: 0.34, rainDensity: 0.6, siren: 'cleared' }, // (D157: on the houses too; fewer, fainter)
