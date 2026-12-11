@@ -167,49 +167,90 @@ export class LevelFx {
 
   /**
    * D199 (user: "the cameras on the walls have no models — only their cone"): every security camera of the level
-   * (run.mode.cameras) gets its head drawn where none of the level's camera props stands by it — a body on a bracket out
-   * of the wall at its height, turned with its sweep (the cone's own facing), its lens forward, a red light blinking
-   * while it watches. One instanced mesh (+ the lights as glints).
+   * (run.mode.cameras) gets its head drawn, turned with its sweep (the cone's own facing), its lens forward, a red light
+   * blinking while it watches. D204 (user: "the cameras on their poles turn side to side with their cone, every model
+   * whole — no gaps"): what holds it stays put — its pole (its own, or the level's camera pole there), or a bracket
+   * out of the wall behind it (found once: the first wall within 40 back from it); the head swivels on the bracket's
+   * end. Three instanced meshes (heads, brackets / plates, poles) + the lights as glints.
    */
   _cameraHeads(run, time, faceCam, onScreen, counts) {
     const cams = run.mode && run.mode.cameras;
-    if (!cams || !cams.length) { if (this.camHeads) this.camHeads.count = 0; return; }
+    if (!cams || !cams.length) { if (this.camHeads) this.camHeads.count = this.camMounts.count = this.camPoles.count = 0; return; }
     if (!this.camHeads) {
       const parts = [], col = (g, c) => { const cl = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = cl.r; a[i * 3 + 1] = cl.g; a[i * 3 + 2] = cl.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-      const body = new THREE.BoxGeometry(13, 5.5, 6.5); body.translate(3, 0, 0); parts.push(col(body.toNonIndexed(), 0xd4d8dc));   // the housing (+x: its view)
-      const hood = new THREE.BoxGeometry(14, 1.2, 8); hood.translate(4, 3.3, 0); parts.push(col(hood.toNonIndexed(), 0xb8bcc2));   // its sun hood
-      const lens = new THREE.CylinderGeometry(2.2, 2.4, 2, 10); lens.rotateZ(Math.PI / 2); lens.translate(10.4, -0.3, 0); parts.push(col(lens.toNonIndexed(), 0x15181c));
-      const arm = new THREE.BoxGeometry(9, 1.8, 1.8); arm.translate(-6.5, 1.5, 0); parts.push(col(arm.toNonIndexed(), 0x3a3e44)); // the bracket back to the wall
-      const plate = new THREE.BoxGeometry(1.2, 7, 6); plate.translate(-11, 1.5, 0); parts.push(col(plate.toNonIndexed(), 0x3a3e44));
+      const body = new THREE.BoxGeometry(13, 5.5, 6.5); body.translate(8, 0, 0); parts.push(col(body.toNonIndexed(), 0xd4d8dc));   // the housing (+x: its view; its swivel at 0)
+      const hood = new THREE.BoxGeometry(14, 1.2, 8); hood.translate(9, 3.3, 0); parts.push(col(hood.toNonIndexed(), 0xb8bcc2));   // its sun hood
+      const lens = new THREE.CylinderGeometry(2.2, 2.4, 2, 10); lens.rotateZ(Math.PI / 2); lens.translate(15.4, -0.3, 0); parts.push(col(lens.toNonIndexed(), 0x15181c));
+      const knuckle = new THREE.BoxGeometry(3.4, 4, 3.4); knuckle.translate(0.6, 1.2, 0); parts.push(col(knuckle.toNonIndexed(), 0x3a3e44)); // the swivel
       let n = 0; for (const g of parts) n += g.attributes.position.count;
       const P3 = new Float32Array(n * 3), N3 = new Float32Array(n * 3), C3 = new Float32Array(n * 3);
       let o = 0; for (const g of parts) { P3.set(g.attributes.position.array, o * 3); N3.set(g.attributes.normal.array, o * 3); C3.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; g.dispose(); }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(P3, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N3, 3)); geo.setAttribute('color', new THREE.BufferAttribute(C3, 3));
-      this.camHeads = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), 24);
-      this.camHeads.frustumCulled = false; this.camHeads.castShadow = false; this.camHeads.count = 0;
-      this.scene.add(this.camHeads);
-      // the level's own camera props (their pictures stand there already)
-      this.camProps = (run.level.props || []).filter((p) => /camera/.test(p.type)).map((p) => [p.x, p.y]);
-      this.camLevel = run.level;
+      const mk = (g, mat, max) => { const im = new THREE.InstancedMesh(g, mat, max); im.frustumCulled = false; im.castShadow = false; im.count = 0; this.scene.add(im); return im; };
+      const steel = new THREE.MeshLambertMaterial({ color: 0x3a3e44 });
+      this.camHeads = mk(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), 24);
+      this.camMounts = mk(new THREE.BoxGeometry(1, 1, 1), steel, 72);                         // brackets, wall plates, pole feet
+      this.camPoles = mk(new THREE.CylinderGeometry(2.1, 2.6, 1, 10).translate(0, 0.5, 0), steel, 24); // poles (height by their scale)
     }
-    if (this.camLevel !== run.level) { this.camProps = (run.level.props || []).filter((p) => /camera/.test(p.type)).map((p) => [p.x, p.y]); this.camLevel = run.level; }
-    let n = 0;
+    if (this.camLevel !== run.level) { this.camLevel = run.level; this.camMount = new Map(); }
+    let n = 0, m = 0, np = 0;
+    const box = (x, y, z, sx, sy, sz, yaw) => { if (m >= 72) return; P.set(x, y, z); Q.setFromAxisAngle(UP, -yaw); S.set(sx, sy, sz); M.compose(P, Q, S); this.camMounts.setMatrixAt(m++, M); };
     for (const c of cams) {
       if (c.def.turret || n >= 24 || !onScreen(c.x, c.y)) continue;
-      if (this.camProps.some(([x, y]) => Math.hypot(x - c.x, y - c.y) < 16)) continue;
+      let mt = this.camMount.get(c);
+      if (!mt) { mt = this._camMountOf(run.level, c); this.camMount.set(c, mt); }
+      const h = (c.elev || 80) - 4, [vx, vy] = mt.pivot;
+      if (mt.pole) {
+        const [px, py] = mt.pole;
+        P.set(px, 0, py); Q.identity(); S.set(1, h + 1, 1); M.compose(P, Q, S); this.camPoles.setMatrixAt(np++, M);
+        box(px, 0.6, py, 9, 1.2, 9, 0);                                                   // its foot
+        box(px, h + 2.4, py, 6.4, 2.2, 6.4, 0);                                           // its cap
+      }
+      const fx = mt.pole || mt.wall, L = Math.hypot(vx - fx[0], vy - fx[1]), ya = Math.atan2(vy - fx[1], vx - fx[0]);
+      if (L > 0.5) box((vx + fx[0]) / 2, h + 1.4, (vy + fx[1]) / 2, L + 1.6, 1.8, 1.8, ya); // the bracket to the swivel
+      if (mt.wall) box(mt.wall[0], h + 1.4, mt.wall[1], 1.4, 7, 6, ya);                    // its plate on the wall
       const a = c.faceAngle;
-      P.set(c.x + Math.cos(a) * 9, (c.elev || 80) - 4, c.y + Math.sin(a) * 9);
+      P.set(vx, h, vy);
       Q.setFromEuler(EUL.set(0, -a, -0.38, 'YXZ')); S.set(1, 1, 1); // (its nose down over its cone)
       M.compose(P, Q, S); this.camHeads.setMatrixAt(n++, M);
       const on = c.alive && Math.sin(time * 5 + c.x) > 0.2; // the red light while it watches
       if (on && counts.glints < MAX_LASERS) {
-        P.set(c.x + Math.cos(a) * 3, (c.elev || 80) - 0.5, c.y + Math.sin(a) * 3);
+        P.set(vx + Math.cos(a) * 8, h + 3.5, vy + Math.sin(a) * 8);
         S.setScalar(7); M.compose(P, faceCam, S); this.glints.setMatrixAt(counts.glints++, M);
       }
     }
-    this.camHeads.count = n;
-    if (n) this.camHeads.instanceMatrix.needsUpdate = true;
+    this.camHeads.count = n; this.camMounts.count = m; this.camPoles.count = np;
+    for (const im of [this.camHeads, this.camMounts, this.camPoles]) im.instanceMatrix.needsUpdate = true;
+  }
+
+  /**
+   * D204: what holds a camera — the level's camera pole within 24 of it (its pole there), else the first wall within 40
+   * behind it (its bracket from that wall's face), else a pole of its own a little behind it. → { pole | wall, pivot }:
+   * ground points; the head swivels at `pivot` (the camera's own spot).
+   */
+  _camMountOf(level, c) {
+    const f = c.def.face ?? c.faceAngle, dx = Math.cos(f), dy = Math.sin(f);
+    const pole = (level.props || []).find((p) => /camera_pole|cctv_mast/.test(p.type) && Math.hypot(p.x - c.x, p.y - c.y) < 24);
+    if (pole) return { pole: [pole.x, pole.y], pivot: [pole.x + dx * 5, pole.y + dy * 5] };
+    const h = (level.wallThickness || 20) / 2;
+    let best = 40;
+    for (const w of level.walls || []) {
+      if (w.style === 'edge' || w.style === 'glass') continue;
+      const horiz = w.y0 === w.y1, x0 = (horiz ? Math.min(w.x0, w.x1) : w.x0) - h, x1 = (horiz ? Math.max(w.x0, w.x1) : w.x0) + h;
+      const y0 = (horiz ? w.y0 : Math.min(w.y0, w.y1)) - h, y1 = (horiz ? w.y0 : Math.max(w.y0, w.y1)) + h;
+      // the ray back from the camera (−facing) against the wall's box: where it enters it
+      let t0 = 0, t1 = best;
+      for (const [o, d, lo, hi] of [[c.x, -dx, x0, x1], [c.y, -dy, y0, y1]]) {
+        if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) { t0 = Infinity; break; } continue; }
+        let a = (lo - o) / d, b = (hi - o) / d;
+        if (a > b) [a, b] = [b, a];
+        t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+      }
+      if (t0 <= t1 && t0 < best) best = t0;
+    }
+    if (best < 40) { const wx = c.x - dx * best, wy = c.y - dy * best, L = Math.max(4, best); return { wall: [wx, wy], pivot: [wx + dx * L, wy + dy * L] }; }
+    return { pole: [c.x - dx * 5, c.y - dy * 5], pivot: [c.x, c.y] };
   }
 
   /** D173: the fires' flames and their light (game clock: a pause holds them). */
@@ -412,7 +453,7 @@ export class LevelFx {
 
   hide() {
     this.cones.count = this.lasers.count = this.glints.count = this.discs.count = this.beams.count = 0;
-    if (this.camHeads) this.camHeads.count = 0; // (D199)
+    if (this.camHeads) this.camHeads.count = this.camMounts.count = this.camPoles.count = 0; // (D199; D204)
     if (this.heli) this.heli.group.visible = false;
     this.heliGun = null;
     this.strobes.count = this.strobePools.count = 0;

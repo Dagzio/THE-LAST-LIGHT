@@ -461,11 +461,12 @@ export const CHASE = {
       { at: S_SHORE + 200, type: 'suvGunner', vehicle: 'suv', count: 2, gap: 70, side: 1 },
       { at: S_SHORE + 1400, type: 'biker', vehicle: 'bike', count: 2, gap: 30, side: -1 },
       { at: S_SHORE + 2500, type: 'suvGunner', vehicle: 'suv', gap: 90, side: -1 },
-      { at: S_BRIDGE + 300, type: 'biker', vehicle: 'bike', count: 3, gap: 50, side: 1 },
+      // (D204, user: "a quarter fewer at the end — so many shots, yet the car never blows up": 11 riders from the bridge on → 8)
+      { at: S_BRIDGE + 300, type: 'biker', vehicle: 'bike', count: 2, gap: 50, side: 1 },
       { at: S_BRIDGE + 1500, type: 'suvGunner', vehicle: 'suv', count: 2, gap: 80, side: -1 },
       { at: S_BRIDGE + 2700, type: 'biker', vehicle: 'bike', count: 2, gap: 20, side: 1 },
-      { at: S_FAR + 100, type: 'suvGunner', vehicle: 'suv', count: 2, gap: 60, side: 1 },
-      { at: S_FAR + 1200, type: 'biker', vehicle: 'bike', count: 2, gap: 30, side: -1 },
+      { at: S_FAR + 100, type: 'suvGunner', vehicle: 'suv', gap: 60, side: 1 },
+      { at: S_FAR + 1200, type: 'biker', vehicle: 'bike', gap: 30, side: -1 },
     ],
   },
   blocks,
@@ -477,6 +478,7 @@ export const CHASE = {
   decals: [],
   lights,
   enemies: men,
+  noBodies: true, // D204 (user: no "body found" in the chase)
   pickups: [],
   objectives: [
     // (`keys` — the PC's driving keys shown with the first one: the HUD's chips)

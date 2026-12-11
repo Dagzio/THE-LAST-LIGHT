@@ -13,7 +13,7 @@ import { AutoAim } from '../systems/AutoAim.js';
 import { SeededRandom } from './SeededRandom.js';
 import { LevelWorld, DOOR } from './LevelWorld.js';
 import { Particles } from '../render/Particles.js';
-import { WEAPONS, getWeapon, slotOf, weaponDrop } from '../data/weapons.js';
+import { WEAPONS, getWeapon, slotOf, weaponDrop, carriedGun } from '../data/weapons.js';
 import { StealthDirector } from '../systems/StealthDirector.js';
 import { STEALTH } from '../data/stealth.js'; // D199: a body taken away after a search
 import { SurvivalDirector } from '../systems/SurvivalDirector.js';
@@ -108,6 +108,7 @@ export class MissionRun {
     this.enemies = [];
     this.ai = new HumanAISystem(events, new SeededRandom((runSeed ^ 0x51ed270b) >>> 0), this.projectiles, this.levelWorld);
     this.ai.onDoor = (a, b) => { this.openDoor(a); this.openDoor(b); }; // D203: someone through a building's door — both its sides swing
+    if (level.noBodies) this.ai.noBodies = true; // D204: no bodies looked for (the chase)
     this.ai.alarmOn = () => !!(this.mode && this.mode.alarmOn); // D173: a civilian takes fright at the alarm
     for (const s of level.enemies) this._spawnEnemy(s);
     this.reinforced = false;
@@ -175,6 +176,7 @@ export class MissionRun {
     const type = typeOverride || HUMAN_TYPES[s.type];
     if (!type) return null;
     const e = new Human(type, weaponOverride || WEAPONS[type.weapon], s);
+    if (e.gun) e.carryGun = carriedGun(e.gun.stats.id, (this.runSeed | 0) + (this._spawned = (this._spawned || 0) + 1) * 7919); // D204: his own gun (its sound, his drop)
     this.world.pushOut(e);
     this.enemies.push(e);
     if (hunting) this.ai.alert(e, this.player.x, this.player.y, this.lastTime);
@@ -754,7 +756,7 @@ export class MissionRun {
     // D88: the rounds he leaves (by the class of his gun), rolled once with the run's seeded RNG
     // D167 (user: the guns drop as in shooters): his gun (one of its pool, rolled once with the run's seeded RNG) with
     // part of a magazine and a few rounds (data/weapons.js weaponDrop)
-    if (!e.noDrop && e.gun) e.drop = weaponDrop(e.gun.stats.id, this.rng);
+    if (!e.noDrop && e.gun) e.drop = weaponDrop(e.gun.stats.id, this.rng, e.carryGun); // (D204: the gun he fired)
     this.particles.burst(e.x, e.y, 10, 120, 0.4, 2.6, '#7a1414');
   }
 

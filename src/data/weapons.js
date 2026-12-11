@@ -211,11 +211,23 @@ export function ammoRoll(ammo, rng) {
   return ok.length ? ok[Math.floor(rng.next() * ok.length) % ok.length] : R[0];
 }
 
-/** D167: what an enemy with this gun drops → { id, ammo (in the magazine), reserve } or null. */
-export function weaponDrop(enemyWeaponId, rng) {
+/**
+ * D204 (user: "the guns' sounds kept — each sound fixed to its gun: the enemy's pistol sounded one way, the same pistol
+ * taken from him another"): the gun an enemy carries is known from his spawn (`key` — his spawn's stable number): he
+ * fires with its sound and drops it.
+ */
+export function carriedGun(enemyWeaponId, key) {
   const pool = DROP_POOLS[enemyWeaponId];
   if (!pool || !pool.length) return null;
-  const id = pool[Math.floor(rng.next() * pool.length) % pool.length], W = WEAPONS[id];
+  let h = (key | 0) ^ 0x9e3779b9; h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h ^= h >>> 16;
+  return pool[(h >>> 0) % pool.length];
+}
+
+/** D167: what an enemy with this gun drops → { id, ammo (in the magazine), reserve } or null (D204: `carried` — his own gun). */
+export function weaponDrop(enemyWeaponId, rng, carried = null) {
+  const pool = DROP_POOLS[enemyWeaponId];
+  if (!pool || !pool.length) return null;
+  const roll = pool[Math.floor(rng.next() * pool.length) % pool.length], id = carried && pool.includes(carried) ? carried : roll, W = WEAPONS[id];
   const ammo = Math.max(1, Math.round(W.magazineSize * (0.4 + 0.6 * rng.next())));
   return { id, ammo, reserve: ammoRoll(W.ammo, rng) };
 }

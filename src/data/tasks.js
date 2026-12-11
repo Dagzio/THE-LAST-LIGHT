@@ -121,7 +121,10 @@ export const TASKS = {
     // D189 (user: "seat him in the passenger's seat, leaning out of the window"): the hero in the front passenger's
     // window — his place in the car's frame (units: forward of its middle, to its right), his feet's height, his lean
     // out of it (rad, about the car's length); his shots come from there
-    seat: { fwd: 4, side: 25, lift: 1, lean: 0.36 },
+    // D204 (user: "fix the hero's look in the car" — he stood beside it, all of him outside): his hips in the seat by the
+    // window (`hipSide` to the right, `hip` up), his body leant out from them (`hipUp` — the hips' height in his model) —
+    // his shoulders, head and arms out of the window, his legs inside under the roof; `side` — where he aims and is hit
+    seat: { fwd: 4, side: 29, hipSide: 18, hip: 23, hipUp: 30, lean: 0.78 },
     // D189 (user: "free driving — a realistic car: the speed building up, slides, a light drift") / D190 (user: "it
     // drives on by itself with a dynamic speed — a real car's pick-up, gear changes, slowing; re-check its physics:
     // give it the numbers of a real car, a feel of its weight"): the car is a body on the plane with a real sedan's

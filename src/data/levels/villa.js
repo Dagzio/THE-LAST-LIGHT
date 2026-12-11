@@ -180,6 +180,21 @@ const ROCK_TOPS = [...ROCKS.map((r) => [r, ROCK_H]), [[-600, 1400, 0, 2906], 140
  * D200 (user: the villa's verges — "things like walls"): the slopes' rocks dressed as outcrops — firs on their tops,
  * snowy boulders at their feet (off the road, off each other), so their straight sides read as rock, not walls.
  */
+/**
+ * D204 (user: "take the rocks, the firs and the rest off the roofs of the annexes and buildings"): the slopes' outcrops
+ * are flat-topped boxes — read as buildings, the firs and shrubs up on them as trees on roofs: nothing stands on their
+ * tops any more (the map's mountain masses round it keep their forest), nor the boulders round them (seen from above
+ * they lay on their tops)
+ */
+function offTheTops(props) {
+  const inR = (x, y, [x0, y0, x1, y1], m = 0) => x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m;
+  return props.map((p) => (/^av_cctv_(mast|camera)$/.test(p.type) ? { ...p, drawn: false } : p)).filter((p) => { // (D204: the camera's mast and head — drawn by render3d/LevelFx.js, the head turning)
+    if (p.elev > 0 && ROCKS.some((r) => inR(p.x, p.y, r))) return false;
+    if (p.elev > 0 && inR(p.x, p.y, [106, 101, 1923, 1147], 90)) return false; // (the mountain's firs at the villa's walls stood over its roof)
+    if (p.type === 'alps_boulder') return false; // (the boulders round the outcrops — seen from above they lay on their tops)
+    return true;
+  });
+}
 function rockDress() {
   const out = [];
   let seed = 97;
@@ -380,12 +395,12 @@ export const VILLA = {
     { x: 1049, y: 2272, zones: ['m_lw', GARAGE.at(1049, 2290)] }, { x: 1650, y: 2272, zones: ['m_le', GARAGE.at(1650, 2290)] },
   ],
 
-  props: [...PROPS, ...LOCKER_DRESS, ...GARAGE_DRESS, ...rockDress(),
+  props: offTheTops([...PROPS, ...LOCKER_DRESS, ...GARAGE_DRESS, ...rockDress(),
     { type: 'roller_shut', x: 2013.5, y: 2560, w: 240, rot: 1 }, // D203: the garage's vehicle entrance shut (its door beside it — level.stairs)
     // D200 (the audit VI-10: the plaza's and the ramp's pools lay on bare paving): street lights over them
     ...[1200, 1500, 1800, 2100].map((x) => ({ type: 'street_light', x, y: 1586, rot: 0 })), { type: 'street_light', x: 960, y: 1655, rot: 0 },
     ...[2380, 2700].map((y) => ({ type: 'street_light', x: 2200, y, rot: 1 })),
-  ],
+  ]),
   // D200 (the audit VI-05): the parking's bays — white lines between the cars, nose to the villa
   decals: [...[1325, 1475, 1625, 1775, 1925, 2075].map((x) => ({ t: 'marking', x, y: 1668, w: 155, d: 4, r: PI / 2 })),
     ...[997, 1087, 1683, 1773].map((x) => ({ t: 'marking', x, y: 2612, w: 170, d: 4, r: PI / 2 }))], // (and the garage's two bays)

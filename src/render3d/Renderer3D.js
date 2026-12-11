@@ -1466,7 +1466,7 @@ export class Renderer3D {
     const hk = Math.min(1, (this.frameDt || 0) * 12);
     this.hugX = (this.hugX || 0) + ((hugOn ? -p.cover.nx * hug : 0) - (this.hugX || 0)) * hk;
     this.hugY = (this.hugY || 0) + ((hugOn ? -p.cover.ny * hug : 0) - (this.hugY || 0)) * hk;
-    h.group.position.set(hx + this.hugX, this._elevAt(run, hx, hy) + (run.chase ? TASKS.chase.seat.lift + (run.chase.air || 0) + (run.chase.walkLift || 0) : 0), hy + this.hugY); // (D148: up on a platform / a stair; D189: in the car's window)
+    h.group.position.set(hx + this.hugX, this._elevAt(run, hx, hy), hy + this.hugY); // (D148: up on a platform / a stair; D189 / D204: in the car — below)
     h.group.rotation.y = -(this.bodyYaw - h.aimYaw);
     // D189 (user: "in the passenger's seat, leaning out of the window"): he sits in the window's sill, his body leant
     // out of the car — about its length, whichever way he aims (his legs are inside it)
@@ -1477,6 +1477,12 @@ export class Renderer3D {
       h.group.rotation.order = 'YXZ';
       h.group.rotation.x = lean * Math.cos(th + psi); h.group.rotation.z = lean * Math.sin(th + psi);
       seatYaw = -th; // (D199: his legs sit along the car)
+      // D204: leant from his hips, not his feet — the hips put in the seat by the window (the model turns about its feet:
+      // they go where the turned hips come out there — inside the car, under its roof)
+      const S = TASKS.chase.seat, hv = this._hipV || (this._hipV = new THREE.Vector3());
+      hv.set(0, S.hipUp, 0).applyQuaternion(h.group.quaternion);
+      const off = S.hipSide - S.side, base = this._elevAt(run, hx, hy) + (ch.air || 0) + (ch.walkLift || 0) + S.hip;
+      h.group.position.set(hx - Math.sin(th) * off - hv.x, base - hv.y, hy + Math.cos(th) * off - hv.z);
     } else if (h.group.rotation.x || h.group.rotation.z) { h.group.rotation.x = 0; h.group.rotation.z = 0; }
     if (seatYaw !== null) h.seatLegs(seatYaw); // D199 (user: in the car no steps on the spot — seated)
     else h.settleLegs(); // D124: the legs turn on the spot in steps (after the model is placed)
@@ -1498,6 +1504,7 @@ export class Renderer3D {
       const ex = this._lx(e), ey = this._ly(e);
       let vis = this._onScreen(ex, ey) && this._shown(ex, ey); // (D149: his floor's; D203: his scene's)
       if (vis && e.vehicle && this.chaseVis && !this.chaseVis.views.has(e.id)) vis = false; // D200 (the audit CH-03: a gunner hung in the air while his SUV's picture still loaded)
+      if (vis && e.vehicle && !e.alive) vis = false; // D204 (user: a rider / a gunner shot — gone at once, no fall)
       v.group.visible = vis;
       if (v.outline) v.outline.visible = e.alive && !!e.active; // D203: the sniper's outline while he is awake
       if (!e.alive && pools < MAX_POOLS && vis) {

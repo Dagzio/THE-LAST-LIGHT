@@ -198,8 +198,13 @@ export const BOMB_TICK = { sfx: 'bombTick', near: 3, range: 720, k: 1.5, ease: 0
  */
 export const WADE_HEARD = { range: 620, gain: 0.85, k: 1.4, voices: 3 };
 /** The floors (data/levels zones `floor`) that sound like carpet; rugs (props) too. */
-export const CARPET_FLOORS = new Set(['carpet']);
-export const CARPET_PROPS = new Set(['rug_large', 'rug_small']);
+// D204 (user: "the steps by what is under the feet — on every level"): every carpeted floor and every rug of the levels;
+// the soft ground (grass, gravel, earth, a lawn bed, a gravel path) — the training ground's recording (`outdoor`)
+export const CARPET_FLOORS = new Set(['carpet', 'em_carpet']);
+export const CARPET_PROPS = new Set(['rug_large', 'rug_small', 'mf_rug_study', 'mf_rug_red', 'mf_rug_green', 'mf_rug_lounge', 'mf_runner_bed', 'mf_runner_lobby',
+  'em_rug_billiards', 'em_rug_dining', 'em_rug_study', 'ib_floor_rug_large', 'ib_floor_rug_small', 'rs_office_rug', 'rs_ottoman_carpet', 'rs_reception_runner',
+  'av_lounge_rug', 'av_suite_rug', 'al_lounge_rug', 'al_suite_rug']);
+export const SOFT_FLOORS = new Set(['grass', 'grass_soil', 'gravel', 'track_bed', 'rs_lawn', 'soil', 'dirt']);
 /** D93 (user): crouched (or in cover) — quiet; walking upright in stealth — softer; running / the normal pace — full. */
 export const FOOTSTEP_GAIN = { crouch: 0.42, walk: 0.72, run: 1 };
 /**

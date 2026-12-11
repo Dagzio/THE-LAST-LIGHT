@@ -496,7 +496,9 @@ export class Chase {
       this.vx += jt * tx; this.vy += jt * ty; this.yawRate += (jt * rt) / k2;
       if (-vn > hit) { hit = -vn; hx = this.x + rx; hy = this.y + ry; hs = side; }
     }
-    if (hit > 40) { this._hurt(hit, time); this._hit(hx, hy, hit, hs, 'kerb'); }
+    // (D204, user: "up onto the pavement the car takes no damage — only in a crash"): a kerb where the road has no
+    // pavement (the bridge, the pier) only knocks it back; the houses past a pavement are a crash
+    if (hit > 40) { if (walk) this._hurt(hit, time); this._hit(hx, hy, hit, hs, 'kerb'); }
     // a wheel up / down a kerb: a jolt (and a little of the speed); the body lifted by the kerb's height, leant by its side
     const sp = Math.hypot(this.vx, this.vy);
     if (up !== this.wheelsUp && sp > 50 && time - (this.kerbAt ?? -1) > 0.12) {

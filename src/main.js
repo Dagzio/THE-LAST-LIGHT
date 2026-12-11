@@ -1,7 +1,7 @@
 // Game start (imported by boot.js after the preload): wires platform services, the runtime and the UI.
 // No globals are created (except window.__game while the dev viewer or the test cheats are on — never in a release).
 import { DEBUG_ENABLED, DEBUG_MODELS, CHEATS } from './config/constants.js';
-import { MUSIC_FILES, SFX_FILES, AUDIO_DIR, ENEMY_KILL_SFX, FOOTSTEPS, STEP_SETS, CARPET_FLOORS, CARPET_PROPS, FOOTSTEP_GAIN, PLAYER_HURT_SFX, HEARTBEAT, LEVEL_SFX, AMBIENCE, SHUTTER, ENGINE, WADE_HEARD, SNOW_FLOORS, BOMB_TICK, STEALTH_CUES, engineGrainAt } from './data/sounds.js';
+import { MUSIC_FILES, SFX_FILES, AUDIO_DIR, ENEMY_KILL_SFX, FOOTSTEPS, STEP_SETS, CARPET_FLOORS, CARPET_PROPS, SOFT_FLOORS, FOOTSTEP_GAIN, PLAYER_HURT_SFX, HEARTBEAT, LEVEL_SFX, AMBIENCE, SHUTTER, ENGINE, WADE_HEARD, SNOW_FLOORS, BOMB_TICK, STEALTH_CUES, engineGrainAt, weaponSounds } from './data/sounds.js';
 const ENGINE_AT = { pos: 0, rate: 1 }; // D199: the engine's grain spot (reused)
 import { propBox } from './data/props.js';
 import { STATES } from './core/GameStateMachine.js';
@@ -41,13 +41,17 @@ function wireCombatSounds(events, game) {
     Sfx.play(ENEMY_KILL_SFX[i], 0.96 + Math.random() * 0.08, { voices: 3 });
   });
   // enemy shots: the gun's recorded shot, quieter with distance from the hero
-  events.on('enemyShot', (x, y, a, weaponId) => {
+  events.on('enemyShot', (x, y, a, weaponId, e) => {
     const p = game.run && game.run.player;
     if (!p || !enemyShotOk()) return;
     const d = Math.hypot(x - p.x, y - p.y);
     const gain = Math.max(0.12, Math.min(0.75, 1 - d / 900));
     // (D148: the crane sniper's rifle — always loud: it is the warning; D196: its own recorded report)
     if (weaponId === 'enemy_sniper') { Sfx.play(ENEMY_SHOT_SFX.enemy_sniper, 0.97 + Math.random() * 0.06, { gain: 0.9, voices: 1 }); return; }
+    // D204 (user: "each sound fixed to its gun"): an enemy with a gun of the hero's kind (the one he drops) fires with
+    // that gun's own sound — the same the hero hears from it once he takes it
+    const own = e && e.carryGun ? weaponSounds(e.carryGun).shot : null;
+    if (own && Sfx.has(own.sfx)) { Sfx.play(own.sfx, (own.rate || 1) * (0.94 + Math.random() * 0.12), { gain: gain * (own.gain ?? 1), voices: 3 }); return; }
     Sfx.play(ENEMY_SHOT_SFX[weaponId] || 'enemy.pistol.shot', 0.9 + Math.random() * 0.12, { gain, voices: 3 });
   });
   // D148: the helicopter's gunner (level 2's roofs) — rifle rounds from above
@@ -247,12 +251,41 @@ function stepSetAt(run, p, rugs) {
   const wade = wadingOf(run);
   if (wade && wade.wet(p.x, p.y) && Sfx.has(STEP_SETS.water.sfx)) return 'water';
   for (const r of rugs) if (p.x >= r[0] && p.x <= r[2] && p.y >= r[1] && p.y <= r[3]) return 'carpet';
+  // D204 (user: "on the villa the snow's crunch on the asphalt too"): a road drawn over the ground (level.road — the
+  // villa's asphalt over its snowy slopes) is hard; a low slab's top (a lawn bed, a gravel path) is what is under him
+  if (onRoad(run.level, p.x, p.y)) return 'hard';
   const zid = run.levelWorld.zoneAt(p.x, p.y), z = zid && run.level.zones.find((q) => q.id === zid);
+  const top = slabTopAt(run.level, p.x, p.y), under = z ? z.floor : run.level.outside;
+  const floor = top && (SOFT_FLOORS.has(top) || CARPET_FLOORS.has(top)) ? top : under; // (the mansion's gravel paths stay its snow)
   if (Sfx.has(STEP_SETS.snow.sfx)) {
     const deep = run.mode && run.mode.tasks && run.mode.tasks.snow;
-    if ((deep && deep.deep(p.x, p.y)) || SNOW_FLOORS.has(z ? z.floor : run.level.outside)) return 'snow';
+    if ((deep && deep.deep(p.x, p.y)) || SNOW_FLOORS.has(floor)) return 'snow';
   }
-  return z && CARPET_FLOORS.has(z.floor) ? 'carpet' : 'hard';
+  if (SOFT_FLOORS.has(floor)) return 'outdoor';
+  return CARPET_FLOORS.has(floor) ? 'carpet' : 'hard';
+}
+
+/** D204: is a ground point on the level's drawn road (level.road: its middle line `path`, its half width)? */
+function onRoad(level, x, y) {
+  const R = level.road;
+  if (!R || !R.path || !(R.half > 0)) return false;
+  const P = R.path, h2 = R.half * R.half;
+  for (let i = 0; i + 1 < P.length; i++) {
+    const [ax, ay] = P[i], [bx, by] = P[i + 1], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)), ex = ax + dx * t - x, ey = ay + dy * t - y;
+    if (ex * ex + ey * ey <= h2) return true;
+  }
+  return false;
+}
+
+/** D204: the top of a low slab (a level block under 2 high with its own `top` floor) at a ground point, else null. */
+function slabTopAt(level, x, y) {
+  for (const b of level.blocks || []) {
+    if (!b.top || !(b.h < 2)) continue;
+    const r = b.rect;
+    if (x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]) return b.top;
+  }
+  return null;
 }
 
 /**

@@ -50,6 +50,9 @@ function fixGarden(props) {
   const out = [];
   for (const p of props) {
     if (gone(p)) continue; // (D203)
+    // (D204, user: "the cameras turn with their cone, whole — no gaps": their pictures stood still; drawn now by
+    // render3d/LevelFx.js — the pole / the bracket fixed, the head swivelling; the pole still collides)
+    if (/^rs_camera_(pole|wall)$/.test(p.type)) { out.push({ ...p, drawn: false }); continue; }
     // (D200, tools/check-props.mjs: the yard's van parked askew collided as an unturned box — along it now; two palms sunk
     // into the hall's walls, a sconce and an alarm bell in doorways — off them)
     if (p.type === 'rs_van_white_off' && p.yaw) { out.push({ ...p, row: 30 }); continue; }
