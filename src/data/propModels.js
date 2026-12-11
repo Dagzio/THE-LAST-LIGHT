@@ -581,7 +581,7 @@ export const PROP_MODELS = {
   em_flower_centerpiece: { view: 'flower_centerpiece', atlas: 'europe_l05' },
   em_forest_spruce_1: { view: 'forest_spruce_1', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'conifer', tiers: 8, seg: 9, snow: 0.45 } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
   em_forest_spruce_2: { view: 'forest_spruce_2', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'conifer', tiers: 7, seg: 9, snow: 0.55, green: 0x2f5038, dark: 0x1d3326 } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
-  em_fountain_frozen: { view: 'fountain_frozen', atlas: 'europe_l05', build: 'figure', figure: [0.312, 0.32, 0.68] },
+  // (D200, the audit MA-06 / MA-07: em_fountain_frozen, em_greenhouse — built in code, render3d/officeProps.js; the roof is the greenhouse's own)
   em_foyer_banister: { view: 'foyer_banister', atlas: 'europe_l05' },
   em_garage_conduit: { view: 'garage_conduit', atlas: 'europe_l05', wall: true, at: 82 },
   em_garage_pendant_on: { view: 'garage_pendant_on', atlas: 'europe_l05' },
@@ -592,7 +592,6 @@ export const PROP_MODELS = {
   em_garden_shrub: { view: 'garden_shrub', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'bush', snow: 0.55, dark: 0x1f3324, tip: 0x4a6e50 } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
   em_gate_pier: { view: 'gate_pier', atlas: 'europe_l05', build: 'pier', pier: [0.116, 0.243, 0.888, 0.09] },
   em_globe_bar_open: { view: 'globe_bar_open', atlas: 'europe_l05' },
-  em_greenhouse: { view: 'greenhouse', atlas: 'europe_l05', build: 'shell' },
   em_greenhouse_roof: { view: 'greenhouse_roof', atlas: 'europe_l05', gable: true, surf: 0.05 },
   em_hall_console: { view: 'hall_console', atlas: 'europe_l05' },
   em_heavy_desk: { view: 'heavy_desk', atlas: 'europe_l05' },
@@ -635,9 +634,9 @@ export const PROP_MODELS = {
   em_rug_billiards: { view: 'rug_billiards', atlas: 'europe_l05' },
   em_rug_dining: { view: 'rug_dining', atlas: 'europe_l05' },
   em_rug_study: { view: 'rug_study', atlas: 'europe_l05' },
-  em_sedan_black_lights_on: { view: 'sedan_black_lights_on', atlas: 'europe_l05', build: 'hull', box: true, lift: 1.7 },
-  em_sedan_burgundy_lights_on: { view: 'sedan_burgundy_lights_on', atlas: 'europe_l05', build: 'hull', box: true, lift: 1.7 },
-  em_sedan_silver_lights_on: { view: 'sedan_silver_lights_on', atlas: 'europe_l05', build: 'hull', box: true },
+  em_sedan_black_lights_on: { view: 'sedan_black_lights_on', atlas: 'europe_l05', custom: 'car', car: { kind: 'sedan', paint: [0x1e2024, 0x3a3e45, 0x141619, 0x0a0b0c, 0x1a1c20] } }, // D200 (the audit MA-18 / the villa's: the garage's hulls — 3D cars)
+  em_sedan_burgundy_lights_on: { view: 'sedan_burgundy_lights_on', atlas: 'europe_l05', custom: 'car', car: { kind: 'sedan', paint: [0x6e1a24, 0x8c2a36, 0x541219, 0x2a080c, 0x5a1520] } },
+  em_sedan_silver_lights_on: { view: 'sedan_silver_lights_on', atlas: 'europe_l05', custom: 'car', car: { kind: 'sedan', paint: [0xa9b0ba, 0xc9cfd8, 0x8d949e, 0x4a4e55, 0x7c838c] } },
   em_seedling_tray: { view: 'seedling_tray', atlas: 'europe_l05' },
   em_shaded_lamp_on: { view: 'shaded_lamp_on', atlas: 'europe_l05' },
   em_shotgun_pickup: { view: 'shotgun_pickup', atlas: 'europe_l05' },
@@ -651,7 +650,7 @@ export const PROP_MODELS = {
   em_study_drinks_table: { view: 'study_drinks_table', atlas: 'europe_l05' },
   em_study_floor_lamp_on: { view: 'study_floor_lamp_on', atlas: 'europe_l05', surf: 1 },
   em_study_stair_handrail: { view: 'study_stair_handrail', atlas: 'europe_l05' },
-  em_suv_green_lights_on: { view: 'suv_green_lights_on', atlas: 'europe_l05', build: 'hull', box: true, lift: 1.7 },
+  em_suv_green_lights_on: { view: 'suv_green_lights_on', atlas: 'europe_l05', custom: 'car', car: { kind: 'suv', paint: [0x2e4a3c, 0x46644f, 0x223a2e, 0x101a14, 0x283f33] } },
   em_terracotta_pot: { view: 'terracotta_pot', atlas: 'europe_l05' },
   em_threshold_drain: { view: 'threshold_drain', atlas: 'europe_l05' },
   em_timber_door_closed: { view: 'timber_door_closed', atlas: 'europe_l05' },

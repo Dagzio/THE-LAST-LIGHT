@@ -725,6 +725,9 @@ export const PROP_TYPES = {
   ib_rack_rug_blue: { w: 28.5, d: 1.5, h: 51 },
   ib_rack_rug_red: { w: 28.5, d: 1.5, h: 51 },
   ib_railing: { w: 72, d: 3, h: 28.5 },
+  bz_gate_arch: { w: 158, d: 48, h: 143, decor: true, noAo: true },
+  mt_platform_legs: { w: 140, d: 120, h: 70, decor: true, noAo: true },
+  helipad_marks: { w: 310, d: 310, h: 5, decor: true, noAo: true, flat: true }, // D200: the lab's helipad marks and edge lights (built in code) // D200: the terminal watch platform's legs and bracing (built in code) // D200: the bazaar gate's arch and lintel over its pylons (built in code: render3d/officeProps.js)
   ib_rod_bundle: { w: 7.5, d: 7.5, h: 48, decor: true },
   ib_roll: { w: 7.5, d: 36, h: 7.5, decor: true },
   ib_rust_stain: { w: 12, d: 1.5, h: 27, wall: true },

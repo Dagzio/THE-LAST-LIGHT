@@ -174,7 +174,7 @@ export const TERMINAL = {
     { id: 'pier_n', rect: [1440, 600, 1580, 840], floor: 'quay', light: 'dark', wallLights: false },
     { id: 'pier_gw', rect: [1440, 507, 2196, 600], floor: 'quay', light: 'dark', wallLights: false },
     { id: 'pier_ge', rect: [2256, 507, 3213, 600], floor: 'quay', light: 'dark', wallLights: false },
-    { id: 'tower', rect: [1440, 840, 1580, 960], floor: 'grating', light: 'dark', wallLights: false, elev: 70, side: 'bulwark', zoom: 1.65, zoomTouch: 1.85, look: [700, 440, 248], lookK: 0.35, lookKTouch: 0.2 }, // (D173, user: the camera not so far out — everyone seen well: closer, framed a third of the way, the sniper rifle's lean shows the far end) // (D168: [x, y, height] — his body up on the crane's walkway, not the water under it; pulled back: he and the hero both on the screen)
+    { id: 'tower', rect: [1440, 840, 1580, 960], floor: 'grating', light: 'dark', wallLights: false, elev: 70, side: 'open', /* (D200, the audit TE-10: on legs — mt_platform_legs) */ zoom: 1.65, zoomTouch: 1.85, look: [700, 440, 248], lookK: 0.35, lookKTouch: 0.2 }, // (D173, user: the camera not so far out — everyone seen well: closer, framed a third of the way, the sniper rifle's lean shows the far end) // (D168: [x, y, height] — his body up on the crane's walkway, not the water under it; pulled back: he and the hero both on the screen)
     { id: 'tower_steps', rect: [1440, 960, 1580, 1080], floor: 'grating', light: 'dark', wallLights: false, steps: { axis: 'y', from: 70, to: 0, n: 6 } },
     { id: 'pier_s', rect: [1440, 1080, 1580, 1330], floor: 'quay', light: 'dark', wallLights: false },
     { id: 'pier_e', rect: [1580, 600, 3213, 1330], floor: 'quay', light: 'dark', wallLights: false },
@@ -355,6 +355,7 @@ export const TERMINAL = {
     { type: 'mt_container_blue', x: 2600, y: 1100, rot: FACE_S }, { type: 'mt_container_red', x: 2896, y: 1100, rot: FACE_N }, // (by the fence, L03-2 bottom right)
     { type: 'mt_container_red_20', x: 2748, y: 1190, rot: FACE_S }, // (D151: the user's 20-footer)
     at(P2, 'mt_access_tower', 1588, 616), { type: 'mt_junction', x: 3113, y: 1060, rot: FACE_E }, // (D200 TE-09: on the tower's south-east post — it stood in the open)
+    { type: 'mt_platform_legs', x: 1510, y: 900, w: 140, d: 120, h: 70 }, // (D200: its legs and bracing)
     // the watch platform: two cases for cover up there (the rifle's case is the crate)
     { type: 'mt_case', x: 1462, y: 862, elev: 70 }, { type: 'mt_case', x: 1558, y: 862, elev: 70 },
     // ===================== the ship "Meridian" (L03-2, top) =====================

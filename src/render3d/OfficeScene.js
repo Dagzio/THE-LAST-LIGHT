@@ -191,6 +191,8 @@ const COLORS = {
   outside: 0x0c0f14, // D148: the dark surroundings join the vc mesh (one draw call less)
   craneHouse: 0x6f8fa3, // D168: the crane's machinery house (blue-grey panels, as the user's art)
   hullRed: 0x7a3a2c, navy: 0x1d2a3c, safety: 0xc4962c, // D200: the motorboat's antifouling and boot stripe; the access tower's safety yellow
+  iznik: 0x2b6aa6, iznikTeal: 0x2f8f8a, // D200: the bazaar gate's tile band
+  paleStone: 0xb3aea4, ice: 0xbcd8e8, iceDeep: 0x7ea6be, ironDark: 0x23262b, pavers: 0x8d887d, // D200: the mansion's fountain (stone, ice) and greenhouse (iron, pavers)
   machine: 0x4a6c5e, machineDark: 0x2c3e38, signalGreen: 0x3fbf5a, // D200: the plant's machine-green paint, its darker frames; a stack light's green
 };
 // D148: unlit plain colours (lamp shades, light strips, alarm lamps) — one vertex-coloured unlit mesh
@@ -586,7 +588,9 @@ export function buildOfficeScene(level, { aniso = 4, shadows = true } = {}) {
     if (z.noFloor) continue; // D173: a room inside another's floor (the plant's glass office)
     if (z.steps) { buildSteps(z, putTex, file, tile); continue; } // D148: a stair up to a platform
     putTex('floorArr', file, `floor_${key}`, floorRect(x0, y0, x1, y1, tile, z.elev || 0));
-    if (z.elev > 0) { // D148: a raised platform — its sides down to the ground (the side style's texture)
+    if (z.elev > 0 && z.side === 'open') { // D200 (the audit TE-10: the watch platform read as a solid block): a deck on legs — only its slab here (its legs: a prop)
+      const g = new THREE.BoxGeometry(x1 - x0, 5, y1 - y0); g.translate((x0 + x1) / 2, z.elev - 5.4, (y0 + y1) / 2); put('metalDark', g.toNonIndexed());
+    } else if (z.elev > 0) { // D148: a raised platform — its sides down to the ground (the side style's texture)
       const side = WALLS[z.side] ? z.side : 'painted_steel', [sf, st] = WALLS[side];
       const g = new THREE.BoxGeometry(x1 - x0, z.elev - 0.4, y1 - y0), uv = g.attributes.uv;
       const dims = [[y1 - y0, z.elev], [y1 - y0, z.elev], [x1 - x0, y1 - y0], [x1 - x0, y1 - y0], [x1 - x0, z.elev], [x1 - x0, z.elev]];

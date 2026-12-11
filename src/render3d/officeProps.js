@@ -535,6 +535,79 @@ const BUILD = {
     for (const z of [-40, 20]) { b.cyl('white', 3.4, 3.4, 13, -B - 3, 20, z, 8); b.box('black', 0.6, 8, 0.6, -B - 2, 33, z); } // fenders over the side
     for (const z of [30, 55]) for (const s of [-1, 1]) b.box('chrome', 1, 7, 1, s * (secs[Math.round((z + L / 2) / L * N)].bd - 3), 36 + 5 * ((z + L / 2) / L) ** 2, z); // the bow rail's posts
   },
+  // D200 (the audit LB-08: the helipad a plain dark square): its marks — the white circle, the H in it — and the ring of
+  // lit edge markers round it
+  helipad_marks(b) {
+    for (let k = 0; k < 32; k++) { const a = (k / 32) * Math.PI * 2; b.box('white', 26, 0.5, 6, Math.cos(a) * 118, 0.4, Math.sin(a) * 118, { ry: -a - Math.PI / 2 }); }
+    b.box('white', 12, 0.5, 80, -26, 0.4, 0).box('white', 12, 0.5, 80, 26, 0.4, 0).box('white', 40, 0.5, 12, 0, 0.4, 0);
+    for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; b.cyl('metalDark', 3, 3.4, 2, Math.cos(a) * 150, 0, Math.sin(a) * 150, 8); b.cyl(k % 2 ? 'lampShade' : 'alarm', 2.2, 2.2, 2.4, Math.cos(a) * 150, 2, Math.sin(a) * 150, 8); }
+  },
+  // D200 (the audit TE-10: the terminal's watch platform a solid concrete block; L03-2: a steel platform on legs): its
+  // four legs, the beams under its deck, X-bracing on each side (`w` × `d` its deck, `h` its height)
+  mt_platform_legs(b, p) {
+    const W = (p.w || 140) / 2 - 5, D = (p.d || 120) / 2 - 5, H = p.h || 70;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box('metal', 5, H - 5, 5, sx * W, 0, sz * D);
+    for (const s of [-1, 1]) { b.box('metalDark', 2 * W + 5, 5, 4, 0, H - 10, s * D); b.box('metalDark', 4, 5, 2 * D + 5, s * W, H - 10, 0); }
+    const xb = (x0, y0, x1, y1, z) => b.box('metal', 2, Math.hypot(x1 - x0, y1 - y0), 2, x0, y0, z, { rz: -Math.atan2(x1 - x0, y1 - y0) });
+    const zb = (z0, y0, z1, y1, x) => b.box('metal', 2, Math.hypot(z1 - z0, y1 - y0), 2, x, y0, z0, { rx: Math.atan2(z1 - z0, y1 - y0) });
+    for (const s of [-1, 1]) { xb(-W, 4, W, H - 12, s * D); xb(W, 4, -W, H - 12, s * D); zb(-D, 4, D, H - 12, s * W); zb(D, 4, -D, H - 12, s * W); }
+  },
+  // D200 (the audit BZ-09: the bazaar's gate — two plain pylons with nothing between them; L06-1: a carved stone portal
+  // with a pointed arch): the arch between the pylons' inner faces (local x ±39; the pylons ±39…±79, 140 high), its
+  // spandrels filled up to the lintel, the lintel across both pylons with its band of blue tiles, the archivolt's
+  // moulding round the arch on both faces
+  bz_gate_arch(b) {
+    const S = 'wall_bz_ashlar', H0 = 82, APEX = 114, TOP = 120, D = 48, t = { tile: 90 };
+    const arc = (x) => H0 + (APEX - H0) * (1 - Math.pow(Math.min(1, Math.abs(x) / 39), 1.7));
+    for (let x = -39; x < 39; x += 6.5) { const y = arc(x + 3.25); b.box(S, 6.6, TOP - y, D, x + 3.25, y, 0, t); }
+    b.box(S, 158, 140 - TOP, D, 0, TOP, 0, t);
+    for (const z of [-1, 1]) {
+      b.box('iznik', 116, 8, 0.8, 0, 126, z * (D / 2 + 0.2)); b.box('iznikTeal', 116, 1.6, 1, 0, 124, z * (D / 2 + 0.3)); b.box('iznikTeal', 116, 1.6, 1, 0, 134, z * (D / 2 + 0.3));
+      for (let x = -39; x < 39; x += 4) { const y = arc(x + 2) - 3; b.box('paleStone', 4.4, 3.2, 1.6, x + 2, y, z * (D / 2 + 0.3)); }
+    }
+    b.box('paleStone', 166, 3, D + 6, 0, 140, 0);                       // the cornice
+  },
+  // D200 (the audit MA-06: the mansion's frozen fountain read as a flat blue disc with a sticker): as the user's L05 art
+  // draws it — a stone basin, its water frozen to ice, a pedestal with a bowl, icicles hanging from its lip, a column
+  // and a stone ball on top
+  em_fountain_frozen(b) {
+    b.cyl('paleStone', 58, 60, 13, 0, 0, 0, 28);                   // the basin's wall
+    b.cyl('ice', 52, 52, 1.2, 0, 12.4, 0, 28);                      // its water, frozen
+    b.cyl('iceDeep', 30, 30, 0.4, 0, 13.5, 0, 22);                  // the ice's darker middle
+    b.cyl('paleStone', 7, 10, 18, 0, 13, 0, 12);                    // the pedestal
+    b.cyl('paleStone', 26, 12, 8, 0, 29, 0, 20);                    // the bowl
+    b.cyl('ice', 23, 23, 1, 0, 36.6, 0, 20);
+    for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2, r = 24.5, l = 7 + (k % 3) * 3; b.cyl('ice', 1.6, 0.15, l, Math.cos(a) * r, 30 - l, Math.sin(a) * r, 5); } // icicles
+    b.cyl('paleStone', 4.5, 5.5, 10, 0, 37, 0, 10);                 // the column
+    b.blob('paleStone', 6, 1, 1, 1, 0, 52, 0);                      // the ball
+  },
+  // …the greenhouse (MA-07: a black wire cage, no glass, no plants, no light): a low brick base, an iron frame with its
+  // posts and glazing bars, the glass walls and its gable roof (translucent), the pavers inside, two potting benches
+  // along its long sides with pots of seedlings, a lamp hung from the ridge (lit). Local: x its length, z across.
+  em_greenhouse(b) {
+    const X = 88, Z = 58, WALL = 66, RIDGE = 92;
+    b.box('pavers', 2 * X - 4, 0.6, 2 * Z - 4, 0, 0.2, 0);
+    for (const sz of [-1, 1]) b.box('paleStone', 2 * X, 8, 4, 0, 0, sz * Z);
+    for (const sx of [-1, 1]) b.box('paleStone', 4, 8, 2 * Z, sx * X, 0, 0);
+    for (let x = -X; x <= X; x += 29.3) for (const sz of [-1, 1]) b.box('ironDark', 2, WALL, 2, x, 0, sz * Z);
+    for (let z = -Z; z <= Z; z += 29) for (const sx of [-1, 1]) b.box('ironDark', 2, WALL, 2, sx * X, 0, z);
+    for (const sz of [-1, 1]) { b.box('ironDark', 2 * X, 2, 2.4, 0, WALL - 2, sz * Z); b.box('ironDark', 2 * X, 1.4, 1.6, 0, 34, sz * Z); }
+    for (const sx of [-1, 1]) { b.box('ironDark', 2.4, 2, 2 * Z, sx * X, WALL - 2, 0); b.box('ironDark', 1.6, 1.4, 2 * Z, sx * X, 34, 0); }
+    for (const sz of [-1, 1]) b.box('glass', 2 * X, WALL - 8, 0.8, 0, 8, sz * Z);
+    for (const sx of [-1, 1]) b.box('glass', 0.8, WALL - 8, 2 * Z, sx * X, 8, 0);
+    const slope = Math.atan2(RIDGE - WALL, Z), len = Math.hypot(RIDGE - WALL, Z);
+    for (const sz of [-1, 1]) {
+      b.box('glass', 2 * X, 0.8, len, 0, WALL, sz * Z / 2, { rx: sz * slope }); // the roof's glazing
+      for (let x = -X; x <= X; x += 29.3) b.box('ironDark', 1.6, 1.6, len, x, WALL, sz * Z / 2, { rx: sz * slope }); // its rafters
+    }
+    b.box('ironDark', 2 * X + 4, 3, 3, 0, RIDGE - 2, 0);                      // the ridge
+    for (const sz of [-1, 1]) {
+      b.box('walnut', 2 * X - 30, 2, 18, 0, 22, sz * (Z - 16), { tile: 50 });  // a potting bench
+      for (const x of [-X + 20, 0, X - 20]) b.box('ironDark', 1.6, 22, 1.6, x, 0, sz * (Z - 16));
+      for (let x = -X + 22; x < X - 18; x += 13) { b.cyl('pot', 3.2, 2.4, 5, x, 24, sz * (Z - 16), 8); b.blob(x % 2 ? 'plant' : 'plantLight', 4, 1, 0.8, 1, x, 30, sz * (Z - 16)); }
+    }
+    for (const x of [-40, 40]) { b.box('ironDark', 0.6, RIDGE - 76, 0.6, x, 76, 0); b.cyl('lampShade', 3, 5, 4, x, 72, 0, 10); }
+  },
   // D200 (the audit FA-05: the hall's machines read as dark-green crates from the camera — their pictures on boxes):
   // built as the reference L04-2 draws them, in machine green over darker frames, the steel parts bright. The lathe:
   // two cabinet legs, the chip tray, the bed, the headstock and its chuck, the carriage and tool post, the tailstock, the

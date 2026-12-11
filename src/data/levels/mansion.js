@@ -106,6 +106,14 @@ const MOVES = [
   // its leaves ran into the hedges; their lanterns with them)
   ['em_gate_pier', 894.4, 2426.6, { x: 949 }], ['em_gate_pier', 1190.4, 2425, { x: 1139 }], ['em_wall_lantern_on', 894.4, 2440.8, { x: 949 }], ['em_wall_lantern_on', 1190.4, 2439.2, { x: 1139 }],
   ['em_pier_lantern_on', 889.6, 2421.8, { x: 949 }], ['em_pier_lantern_on', 1195.2, 2420.2, { x: 1139 }],
+  // (D200, MA-07: the greenhouse's roof is its build's own now; MA-18: the garage's cars — 3D now — nose to its roller doors;
+  // MA-17: the dining chairs evenly round the table — they stood touching on one side, a gap on the other)
+  ['em_greenhouse_roof', 1800, 2116.2, null],
+  ['em_sedan_black_lights_on', 735.2, 433.9, { rot: 3 }], ['em_sedan_silver_lights_on', 579.2, 435.2, { rot: 3 }],
+  ['em_sedan_burgundy_lights_on', 420.6, 436.5, { rot: 3 }], ['em_suv_green_lights_on', 259.4, 437.8, { rot: 3 }],
+  ...[[486.1, 501], [516.8, 523], [553.6, 545], [582.7, 567]].map(([x, nx]) => ['em_dining_chair', x, 1270.9, { x: nx }]),
+  ...[[486.1, 501], [500.8, 523], [534.4, 545], [564.8, 567]].map(([x, nx]) => ['em_dining_chair', x, 1313.5, { x: nx }]),
+  ['em_dining_chair', 582.7, 1313.5, null], ['em_dining_chair', 486.1, 1289, { x: 478 }], ['em_dining_chair', 582.7, 1289, { x: 591 }],
 ];
 function fixMansion(props) {
   const out = [], seen = new Set(), riders = [];
@@ -297,7 +305,7 @@ export const MANSION = {
   ],
 
   decals: [{ t: 'scuff', x: 1075, y: 1760, w: 120 }, { t: 'dirt', x: 496, y: 230, w: 160 }, { t: 'scuff', x: 670, y: 300, w: 140 }],
-  lights: [{ x: 1075, y: 1690, kind: 'ceiling', sx: 1.3, sz: 1 }, { x: 260, y: 1050, kind: 'lamp', sx: 1.5, sz: 1.2 }],
+  lights: [{ x: 1075, y: 1690, kind: 'ceiling', sx: 1.3, sz: 1 }, { x: 260, y: 1050, kind: 'lamp', sx: 1.5, sz: 1.2 }, { x: 1800, y: 2116, kind: 'lamp', sx: 1.6, sz: 1.0 }], // (D200, MA-07: the greenhouse lit within)
 
   enemies: [
     // --- the garden (5): the paths, the terrace

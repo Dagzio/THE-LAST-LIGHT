@@ -127,6 +127,28 @@ const ROUTE = [
   [2690, 250, 2.5, PI / 2], [2690, 40, 0],
 ];
 
+/**
+ * D200 (the audit BZ-12: the cistern's walkways had no railings — L06-2 has them along every one): iron railings along
+ * the long sides of the wooden decks and the gratings, at their tops; left open where another walkway or a landing joins.
+ */
+function walkRails() {
+  const all = [...DECKS.map((r) => [r, 6]), ...GRATES.map((r) => [r, 5])], joins = [...DECKS, ...GRATES, ...LANDINGS];
+  const out = [];
+  for (const [[x0, y0, x1, y1], h] of all) {
+    const alongX = x1 - x0 >= y1 - y0;
+    for (const side of alongX ? [y0, y1] : [x0, x1]) {
+      const a0 = alongX ? x0 : y0, a1 = alongX ? x1 : y1;
+      const cuts = joins.filter((r) => r[0] !== x0 || r[1] !== y0).filter((r) => (alongX ? side >= r[1] - 2 && side <= r[3] + 2 : side >= r[0] - 2 && side <= r[2] + 2))
+        .map((r) => (alongX ? [r[0], r[2]] : [r[1], r[3]])).filter(([c, d]) => d > a0 && c < a1).sort((u, v) => u[0] - v[0]);
+      let a = a0 + 4;
+      for (const [c, d] of [...cuts, [a1 - 4, a1 - 4]]) {
+        for (let t = a; t + 36 <= c; t += 72) { const L = Math.min(72, c - t), m = t + L / 2; out.push({ type: 'ib_railing', x: alongX ? Math.round(m) : side, y: alongX ? side : Math.round(m), rot: alongX ? 0 : 1, w: Math.round(L), elev: h, solid: false }); }
+        a = Math.max(a, d);
+      }
+    }
+  }
+  return out;
+}
 const COLUMN_LAMPS = BAZAAR_PROPS.filter((p) => p.type === 'ib_cistern_column')
   .map((p, i) => ({ x: p.x, y: p.y + 14, kind: i % 2 ? 'dim' : 'lamp', sx: 1.5, sz: 1.3 }));
 
@@ -160,6 +182,8 @@ export const BAZAAR = {
     SLAB([2565, 9, 2611, 161], 95.5), SLAB([2769, 9, 2791, 161], 95.5),
     // the gate's pylons (its finials and lanterns on them), the stair's newels
     SLAB([196, 1512, 236, 1560], 140), SLAB([314, 1512, 354, 1560], 140),
+    // (D200, the audit BZ-05: the great fountain on its star of blue tiles)
+    { rect: [1430, 606, 1666, 842], h: 0.3, wall: 'bz_ashlar', roof: 'flat', top: 'rs_star', lip: false },
     SLAB([2610, 170, 2630, 190], 40), SLAB([2750, 170, 2770, 190], 40),
     CITY([-600, -600, 3400, -9]), CITY([-600, -9, -9, 2000]), CITY([2809, -9, 3400, 2000]), CITY([769, 1539, 2809, 2000], 104), CITY([-9, 1809, 769, 2000], 120),
     ...DECKS.map(DECK), ...GRATES.map(GRATE), ...LANDINGS.map(LANDING),
@@ -222,10 +246,17 @@ export const BAZAAR = {
   ],
 
   props: [
-    ...BAZAAR_PROPS.map((p) => ((p.type === 'ib_stave_pail' || p.type === 'ib_bucket') && p.x > 310 && p.x < 325 && p.y > 765 && p.y < 790 ? { ...p, y: p.y + 30 } : p)), // (D200: off the new stall)
-    ...BAZAAR_DRESS,
+    ...BAZAAR_PROPS.map((p) => ((p.type === 'ib_stave_pail' || p.type === 'ib_bucket') && p.x > 310 && p.x < 325 && p.y > 765 && p.y < 790 ? { ...p, y: p.y + 30 } : p.type === 'ib_main_fountain_jet' ? { ...p, h: 95 } : p)), // (D200: off the new stall; the great fountain's jet up through its new tier)
+    ...BAZAAR_DRESS, ...walkRails(),
+    // D200 (the audit BZ-05: the great fountain a low basin with a stub jet — L06-1's landmark is a tall tiered one): its
+    // second tier over the basin (the jet taller through it)
+    { type: 'ib_small_fountain_basin', x: 1548, y: 724, elev: 46, solid: false }, { type: 'ib_small_fountain_water', x: 1548, y: 724, elev: 65.9 },
     // the gate: finials on its pylons, a lantern on each, planters by them; the stair's newels' finials
-    { type: 'ib_stone_finial', x: 216, y: 1536, elev: 140 }, { type: 'ib_stone_finial', x: 334, y: 1536, elev: 140 },
+    { type: 'ib_stone_finial', x: 216, y: 1536, elev: 143 }, { type: 'ib_stone_finial', x: 334, y: 1536, elev: 143 },
+    // D200 (the audit BZ-09): the gate's pointed arch, its lintel with the blue tiles; BZ-10: the street before it lived in
+    { type: 'bz_gate_arch', x: 275, y: 1536, rot: 0 },
+    { type: 'ib_handcart', x: 620, y: 1700, rot: 1, yaw: 0.25 }, { type: 'ib_barrel_closed', x: 90, y: 1600 }, { type: 'ib_barrel_open', x: 112, y: 1614 },
+    { type: 'ib_crate_closed', x: 700, y: 1580 }, { type: 'ib_crate_closed', x: 722, y: 1592 }, { type: 'ib_crate_closed', x: 711, y: 1586, elev: 16.5 }, { type: 'ib_sack', x: 676, y: 1584 },
     { type: 'ib_wall_lantern_on', x: 216, y: 1560.6 }, { type: 'ib_wall_lantern_on', x: 334, y: 1560.6 },
     { type: 'ib_planter_round', x: 168, y: 1600 }, { type: 'ib_shrub_round', x: 168, y: 1600, elev: 12 },
     { type: 'ib_planter_round', x: 382, y: 1600 }, { type: 'ib_shrub_round', x: 382, y: 1600, elev: 12 },

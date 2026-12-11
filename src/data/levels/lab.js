@@ -190,6 +190,7 @@ export const LAB = {
     ...fixBurningVilla(fixLabs(LAB_PROPS)),
     // D200 (the audit LB-05): the turrets' guns on their housings, stowed (render: LevelFx flashes them on the lockdown)
     ...LAB_TURRETS.map(([x]) => ({ type: 'al_turret_prop_stowed', x, y: 1984, elev: 16.8 })),
+    { type: 'helipad_marks', x: (LAB_HELIPAD[0] + LAB_HELIPAD[2]) / 2, y: (LAB_HELIPAD[1] + LAB_HELIPAD[3]) / 2 }, // (D200, the audit LB-08: its circle, its H, its edge lights)
     // D200 (the audit LB-07: ten candle-sized flames — the reference's villa is ablaze): fire along the hall's north glass,
     // on the auction stage, the lounge's sofa, the bar's end, suite 2 (walk-through: the escort's way stays open)
     ...[620, 710, 800, 890, 980, 1070, 1160].map((x) => ({ type: 'al_fire', x, y: 152, solid: false, drawn: false })),
