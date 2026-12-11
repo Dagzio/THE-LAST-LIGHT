@@ -727,6 +727,9 @@ export const PROP_TYPES = {
   ib_railing: { w: 72, d: 3, h: 28.5 },
   bz_gate_arch: { w: 158, d: 48, h: 143, decor: true, noAo: true },
   mt_platform_legs: { w: 140, d: 120, h: 70, decor: true, noAo: true },
+  auction_rostrum: { w: 36, d: 26, h: 44, cover: 'low' }, lot_pedestal: { w: 26, d: 26, h: 52, cover: 'high' }, // D205: the auction's set (built in code)
+  auction_screen: { w: 170, d: 4, h: 86, decor: true, noAo: true }, auction_table: { w: 56, d: 24, h: 26, cover: 'low' },
+  pool_lounger: { w: 21.6, d: 61.8, h: 24, cover: 'low' }, // D205: a sun lounger (built in code)
   roller_shut: { w: 220, d: 3, h: 90, decor: true, noAo: true }, // D203: a roller door rolled down (built in code: render3d/officeProps.js)
   helipad_marks: { w: 310, d: 310, h: 5, decor: true, noAo: true, flat: true }, // D200: the lab's helipad marks and edge lights (built in code) // D200: the terminal watch platform's legs and bracing (built in code) // D200: the bazaar gate's arch and lintel over its pylons (built in code: render3d/officeProps.js)
   ib_rod_bundle: { w: 7.5, d: 7.5, h: 48, decor: true },

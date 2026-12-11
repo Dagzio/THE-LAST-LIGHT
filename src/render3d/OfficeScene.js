@@ -195,9 +195,11 @@ const COLORS = {
   paleStone: 0xb3aea4, ice: 0xbcd8e8, iceDeep: 0x7ea6be, ironDark: 0x23262b, pavers: 0x8d887d, // D200: the mansion's fountain (stone, ice) and greenhouse (iron, pavers)
   machine: 0x4a6c5e, machineDark: 0x2c3e38, signalGreen: 0x3fbf5a, // D200: the plant's machine-green paint, its darker frames; a stack light's green
   casing: 0x4a2c1a, skirting: 0x3a2618, // D203: the doorways' wooden casings, the rooms' skirting boards (a building's inside)
+  walnutDark: 0x3e2618, walnutLight: 0x6e4529, brass: 0xb08a3a, velvet: 0x5a1622, // D205: the auction's set
+  wallTopIn: 0x6a5440, wallTopInLight: 0x8a8884, // D205: a building's rooms — the walls' tops warm dark / light grey, not black slabs
 };
 // D148: unlit plain colours (lamp shades, light strips, alarm lamps) — one vertex-coloured unlit mesh
-const UNLIT = { lampShade: 0xffd9a0, alarm: 0xff3a2a, lightstrip: 0xffdcaa };
+const UNLIT = { lampShade: 0xffd9a0, alarm: 0xff3a2a, lightstrip: 0xffdcaa, screenGlow: 0xc9d6ea }; // (D205: a lit screen)
 
 const texCache = new Map();
 /** Loads (once) a repeating sRGB texture of the office set. */
@@ -703,7 +705,7 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
       if (w.style.startsWith('rs_')) { putTex('floorArr', CAP_SLABS, 'floor_rs_cap', capRect(horiz, a, b, horiz ? w.y0 : w.x0, h, WH + 0.2)); continue; }
       // (D148: a low wall's cap is its own stone, not the dark floor-plan cap of the tall walls)
       if (w.thick) { const th = w.thick / 2; put('metalDark', floorRect(horiz ? a : w.x0 - th, horiz ? w.y0 - th : a, horiz ? b : w.x0 + th, horiz ? w.y0 + th : b, 100, EL + WH + 0.2)); continue; } // (D203: a steel plate's dark top edge)
-      put(STONE_CAPS.has(w.style) ? 'wallTopStone' : w.style === 'yard' || WALL_H[w.style] ? 'wallTopLight' : 'wallTop', floorRect(horiz ? a : w.x0 - h, horiz ? w.y0 - h : a, horiz ? b : w.x0 + h, horiz ? w.y0 + h : b, 100, EL + WH + 0.2));
+      put(STONE_CAPS.has(w.style) ? 'wallTopStone' : w.style === 'yard' || WALL_H[w.style] ? 'wallTopLight' : inTop(level), floorRect(horiz ? a : w.x0 - h, horiz ? w.y0 - h : a, horiz ? b : w.x0 + h, horiz ? w.y0 + h : b, 100, EL + WH + 0.2));
     }
     // D156 (user: the doors fitted to their frames, as real): a level with doors' height (`doorHeight`) — the wall goes
     // on over each doorway of a full-height wall (a lintel from the door's head up), the frame stands under it
@@ -718,7 +720,7 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
         g.translate(horiz ? (g0 + g1) / 2 : w.x0, DH + lh / 2, horiz ? w.y0 : (g0 + g1) / 2);
         putTex('wallArr', WALLS[style][0], `wall_${style}`, g.toNonIndexed());
         if (style.startsWith('rs_') && !level.sceneInside) putTex('floorArr', CAP_SLABS, 'floor_rs_cap', capRect(horiz, g0, g1, horiz ? w.y0 : w.x0, h, H + 0.2));
-        else put(style.startsWith('rs_') ? 'wallTopStone' : 'wallTop', floorRect(horiz ? g0 : w.x0 - h, horiz ? w.y0 - h : g0, horiz ? g1 : w.x0 + h, horiz ? w.y0 + h : g1, 100, H + 0.2));
+        else put(style.startsWith('rs_') ? 'wallTopStone' : inTop(level), floorRect(horiz ? g0 : w.x0 - h, horiz ? w.y0 - h : g0, horiz ? g1 : w.x0 + h, horiz ? w.y0 + h : g1, 100, H + 0.2));
         // D203 (user: "the doorways — their frames and all the rest"): `doorCasing` — a wooden casing round each doorway
         // (no wider than a door's): its jambs and head standing out of both faces of the wall
         if (level.doorCasing && len <= (level.doorCasing.max || 110)) {
@@ -1173,6 +1175,9 @@ export function buildOfficeScene(level, opts = {}) {
   out.show(z0 === undefined ? areas[0] : z0);
   return out;
 }
+
+/** D205: the cut walls' top inside a building's scene — warm dark (or light grey: `scenes.wallTop: 'light'`); else the plan's black. */
+function inTop(level) { return level.sceneInside ? (level.scenes && level.scenes.wallTop === 'light' ? 'wallTopInLight' : 'wallTopIn') : 'wallTop'; }
 
 /** D203: the areas of a level's scenes ('' — the zones with none). */
 export function sceneAreas(level) { return [...new Set(level.zones.map((z) => z.area || ''))]; }

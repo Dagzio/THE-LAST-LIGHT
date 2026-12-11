@@ -558,9 +558,9 @@ export const PROP_MODELS = {
   em_conservatory_chair: { view: 'conservatory_chair', atlas: 'europe_l05', build: 'seat', seat: [0.52, 0.2, 0.13, 0.63, true] },
   em_conservatory_door_closed: { view: 'conservatory_door_closed', atlas: 'europe_l05' },
   em_conservatory_loveseat: { view: 'conservatory_loveseat', atlas: 'europe_l05', build: 'seat', seat: [0.52, 0.2, 0.1, 0.62, true] },
-  em_conservatory_planter: { view: 'conservatory_planter', atlas: 'europe_l05' },
-  em_conservatory_shrub_red: { view: 'conservatory_shrub_red', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'bush', snow: 0, dark: 0x1f4024, tip: 0x4f8a4a, flower: 0xb8333a } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
-  em_conservatory_shrub_white: { view: 'conservatory_shrub_white', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'bush', snow: 0, dark: 0x1f4024, tip: 0x4f8a4a, flower: 0xeeeae0 } }, // D200 (the audit: the flat cards — 3D in the level's style, render3d/trainingTree.js)
+  em_conservatory_planter: { view: 'conservatory_planter', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'potted', plant: 'fern', pot: 0x8a7f72, potH: 11, potR: 11, dark: 0x22461f, tip: 0x5c963f } }, // D205 (user: no 2D plants / statues; no snowy pots indoors — render3d/trainingTree.js)
+  em_conservatory_shrub_red: { view: 'conservatory_shrub_red', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'potted', plant: 'ficus', pot: 0x8a5a44, potH: 11, potR: 9, dark: 0x1f4024, tip: 0x4f8a4a, flower: 0xc2303a, flowerRate: 0.3 } }, // D205 (user: no 2D plants / statues; no snowy pots indoors — render3d/trainingTree.js)
+  em_conservatory_shrub_white: { view: 'conservatory_shrub_white', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'potted', plant: 'ficus', pot: 0xd8d2c6, potH: 9, potR: 8, dark: 0x234422, tip: 0x5a8a40, flower: 0xe07ea0, flowerRate: 0.3 } }, // D205 (user: no 2D plants / statues; no snowy pots indoors — render3d/trainingTree.js)
   em_conservatory_table: { view: 'conservatory_table', atlas: 'europe_l05' },
   em_cookware_rail: { view: 'cookware_rail', atlas: 'europe_l05', wall: true, at: 50 },
   em_cordless_tool: { view: 'cordless_tool', atlas: 'europe_l05' },
@@ -611,7 +611,7 @@ export const PROP_MODELS = {
   em_kitchen_stove: { view: 'kitchen_stove', atlas: 'europe_l05' },
   em_kitchen_utensils: { view: 'kitchen_utensils', atlas: 'europe_l05' },
   em_kitchen_wall_shelf: { view: 'kitchen_wall_shelf', atlas: 'europe_l05', wall: true, at: 56 },
-  em_large_conservatory_palm: { view: 'large_conservatory_palm', atlas: 'europe_l05', sprite: { lean: 1 } },
+  em_large_conservatory_palm: { view: 'large_conservatory_palm', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'potted', plant: 'palm', pot: 0x8a7f72, band: 0x5e574e, potH: 20, potR: 13, dark: 0x1f4022, tip: 0x5a8c3e, fronds: 11 } }, // D205 (user: no 2D plants / statues; no snowy pots indoors — render3d/trainingTree.js)
   em_leather_armchair: { view: 'leather_armchair', atlas: 'europe_l05', build: 'seat', seat: [0.52, 0.25, 0.13, 0.7, true] },
   em_leather_sofa: { view: 'leather_sofa', atlas: 'europe_l05', build: 'seat', seat: [0.52, 0.2, 0.09, 0.62, true] },
   em_oil_drum_green: { view: 'oil_drum_green', atlas: 'europe_l05' },
@@ -640,8 +640,8 @@ export const PROP_MODELS = {
   em_seedling_tray: { view: 'seedling_tray', atlas: 'europe_l05' },
   em_shaded_lamp_on: { view: 'shaded_lamp_on', atlas: 'europe_l05' },
   em_shotgun_pickup: { view: 'shotgun_pickup', atlas: 'europe_l05' },
-  em_statue_east: { view: 'statue_east', atlas: 'europe_l05', build: 'figure', figure: [0.379, 0.2, 0.8, ['front', 0.25, 0.64, 0.75, 0.7]] },
-  em_statue_west: { view: 'statue_west', atlas: 'europe_l05', build: 'figure', figure: [0.379, 0.2, 0.8, ['front', 0.25, 0.64, 0.75, 0.7]] },
+  em_statue_east: { view: 'statue_east', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'statue', stone: 0xc4beb2, snow: 1 } }, // D205 (user: no 2D plants / statues; no snowy pots indoors — render3d/trainingTree.js)
+  em_statue_west: { view: 'statue_west', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'statue', stone: 0xc4beb2, snow: 1 } }, // D205 (user: no 2D plants / statues; no snowy pots indoors — render3d/trainingTree.js)
   em_stone_balustrade: { view: 'stone_balustrade', atlas: 'europe_l05' },
   em_study_book_stack: { view: 'study_book_stack', atlas: 'europe_l05' },
   em_study_bookcase: { view: 'study_bookcase', atlas: 'europe_l05', box: true },
@@ -658,7 +658,7 @@ export const PROP_MODELS = {
   em_trophy_small: { view: 'trophy_small', atlas: 'europe_l05', wall: true, at: 60 },
   em_trophy_stag: { view: 'trophy_stag', atlas: 'europe_l05', wall: true, at: 66 },
   em_upright_piano: { view: 'upright_piano', atlas: 'europe_l05', surf: 0.55 },
-  em_urn_topiary: { view: 'urn_topiary', atlas: 'europe_l05', sprite: { lean: 1 } },
+  em_urn_topiary: { view: 'urn_topiary', atlas: 'europe_l05', custom: 'tree', tree: { kind: 'urn', stone: 0xa9a39a, snow: 0.6 } }, // D205 (user: no 2D plants / statues; no snowy pots indoors — render3d/trainingTree.js)
   em_wall_lantern_on: { view: 'wall_lantern_on', atlas: 'europe_l05', wall: true, at: 58, lift: 1.8 },
   em_wall_safe_closed: { view: 'wall_safe_closed', atlas: 'europe_l05', wall: true, at: 40 },
   em_window_conservatory: { view: 'window_conservatory', atlas: 'europe_l05', wall: true, at: 38 },

@@ -379,6 +379,8 @@ for (let s = S_BRIDGE + 380, k = 0; s < S_FAR - 300; s += 230, k++) {
 }
 // the far shore: a few parked, one coming
 for (let s = S_FAR + 320, k = 0; s < S_PIER - 200; s += 430, k++) { car(s, k % 2 ? 150 : -150, 0, k + 1); if (k % 2) car(s + 200, 66, -210, k + 3); }
+// D205 (user: "a fifth less traffic"): every fifth of the road's cars gone (the roadblocks' cars kept)
+{ let k = 0; const kept = traffic.filter((t) => t.look === BLOCK_LOOK || ++k % 5 !== 0); traffic.length = 0; traffic.push(...kept); }
 traffic.sort((a, b) => a.s - b.s);
 // D186: the bazaar's things in the lanes — crates, barrels, the fruit stalls' boxes (knocked flying: systems/Chase.js);
 // D189: cones before the roadblocks
@@ -458,12 +460,13 @@ export const CHASE = {
       { at: S_UPPER + 1500, type: 'biker', vehicle: 'bike', count: 3, gap: 30, side: 1 },
       { at: S_SERP + 700, type: 'suvGunner', vehicle: 'suv', gap: 80, side: -1 },
       { at: S_SERP + 2600, type: 'biker', vehicle: 'bike', count: 2, gap: 40, side: 1 },
-      { at: S_SHORE + 200, type: 'suvGunner', vehicle: 'suv', count: 2, gap: 70, side: 1 },
+      // (D205, user: "the SUVs' men a third fewer (−35 %), the bikes +15 %": SUVs 9 → 6, bikes 16 → 18)
+      { at: S_SHORE + 200, type: 'suvGunner', vehicle: 'suv', gap: 70, side: 1 },
       { at: S_SHORE + 1400, type: 'biker', vehicle: 'bike', count: 2, gap: 30, side: -1 },
-      { at: S_SHORE + 2500, type: 'suvGunner', vehicle: 'suv', gap: 90, side: -1 },
+      { at: S_SHORE + 2500, type: 'biker', vehicle: 'bike', count: 2, gap: 30, side: -1 },
       // (D204, user: "a quarter fewer at the end — so many shots, yet the car never blows up": 11 riders from the bridge on → 8)
       { at: S_BRIDGE + 300, type: 'biker', vehicle: 'bike', count: 2, gap: 50, side: 1 },
-      { at: S_BRIDGE + 1500, type: 'suvGunner', vehicle: 'suv', count: 2, gap: 80, side: -1 },
+      { at: S_BRIDGE + 1500, type: 'suvGunner', vehicle: 'suv', gap: 80, side: -1 },
       { at: S_BRIDGE + 2700, type: 'biker', vehicle: 'bike', count: 2, gap: 20, side: 1 },
       { at: S_FAR + 100, type: 'suvGunner', vehicle: 'suv', gap: 60, side: 1 },
       { at: S_FAR + 1200, type: 'biker', vehicle: 'bike', gap: 30, side: -1 },
@@ -490,3 +493,7 @@ export const CHASE = {
   exit: { rect: [P_END.x - 70, P_END.y - HALF, P_END.x + 250, P_END.y + HALF], x: P_END.x + 60, y: P_END.y }, // (D186: on the ferry — after the jump; D189: its roll-out too)
 };
 export const CHASE_LENGTH = S_END;
+// D205 (user: "make the posts knockable"): the pavements' lamp posts and bollards — knocked down by the car (systems/Chase.js);
+// drawn standing or lying by render3d/ChasePosts.js (not in the level's merged picture), their light with them
+const KNOCK = new Set(['street_light', 'rs_garden_lamp_lit', 'rs_street_bollard']);
+CHASE.props = CHASE.props.map((p) => (KNOCK.has(p.type) ? { ...p, knock: true, drawn: false, lit: false } : p));

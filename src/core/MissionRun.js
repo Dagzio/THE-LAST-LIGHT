@@ -466,6 +466,7 @@ export class MissionRun {
         // through a wall): those only from their own room
         if (pk.def.kind !== 'terminal' && this.levelWorld.zoneAt(p.x, p.y) !== this.levelWorld.zoneAt(pk.def.x, pk.def.y)) continue;
         if (pk.def.task === 'alarm' && !(this.mode && this.mode.alarmOn)) continue; // D146: a panel matters only while it rings
+        if (pk.def.kind === 'door' && !this.doorOpenable(pk.def.stairs)) continue; // D205 (user: "a lift showing its button, nothing on a press — shut, no button")
         if ((pk.def.kind !== 'terminal' || !this.has.copy) && d <= INTERACT.radius + p.radius && d < bestD) { best = pk; bestD = d; }
       } else if (d <= INTERACT.pickupRadius + p.radius) this._pickup(pk, time);
     }
@@ -635,6 +636,12 @@ export class MissionRun {
     e.x = e.prevX = x; e.y = e.prevY = y; e.vx = 0; e.vy = 0; e.faceAngle = a;
     ai.post = { x, y, angle: a }; ai.patrol = null;
     ai.mode = 'alert'; ai.aware = true; ai.lastSeenX = p.x; ai.lastSeenY = p.y; ai.reactAt = time + 0.3; ai.routeGoalX = NaN;
+  }
+
+  /** D205: can the hero go through this stairs door now (its `needs` fact given — the lab's lift after the fire)? */
+  doorOpenable(id) {
+    const s = this.level.stairs && this.level.stairs.find((q) => q.id === id);
+    return !!s && (!s.needs || this.has[s.needs] === true);
   }
 
   /** D150: a stairs door swings open now (the hero / the enemies through it). */

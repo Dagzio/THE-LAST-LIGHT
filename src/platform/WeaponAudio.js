@@ -39,7 +39,10 @@ export class WeaponAudio {
     const duration = Math.max(0, w.reloadEndsAt - w.reloadStartedAt);
     const r = this.sounds(w.weaponId).reload;
     const rate = r.refDuration > 0 && duration > 0 ? Math.min(r.maxRate || 1, Math.max(1, r.refDuration / duration)) : 1;
-    const cues = r.cues.map((q) => {
+    // D205: a shotgun's shells one by one — a click per shell it takes, spread over the time before the rack
+    const n = r.perShell && w.reloadShells > 0 && Number.isFinite(w.reloadShells) ? w.reloadShells : 0;
+    const src = n ? [...Array.from({ length: n }, (_, k) => ({ ...r.perShell, at: (duration - 0.45) * ((k + 0.5) / n) / Math.max(0.01, duration) })), ...r.cues.filter((q) => q.at >= 1)] : r.cues;
+    const cues = src.map((q) => {
       const startAt = q.at * duration - q.hit / rate; // the key click lands at `at` of the reload
       const from = q.from > 0 ? q.from : 0; // (D199: a slice of the file — `from` s into it, `dur` s long)
       const c = startAt >= 0 ? { sfx: q.sfx, startAt, offset: from } : { sfx: q.sfx, startAt: 0, offset: from - startAt * rate };

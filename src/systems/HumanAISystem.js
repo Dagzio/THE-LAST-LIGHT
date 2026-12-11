@@ -24,9 +24,36 @@ const DRIVE_PT = { x: 0, y: 0, a: 0, nx: 0, ny: 0 }; // D177
 const lerpAngle = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 /** D117: a glass wall / door — seen through, stops rounds. */
 const isGlass = (s) => (s.kind === 'wall' || s.kind === 'door') && !(s.blocks & BLOCK.SIGHT);
-/** D173: a box of a standing thing (gone round by _detour); its check every `every` steps, corners `margin` past his body. */
-const isPropBox = (s) => s.kind === 'prop' && s.box;
-const DETOUR = { every: 6, margin: 10 };
+/**
+ * D205 (user: "an obstacle on their way — they stand jerking left and right instead of going round it"): the local
+ * steering of every walker (_steer). A short probe along his way; blocked — he takes ONE side of the thing (chosen by a
+ * short walk along both sides in thought) and walks its edge until his way is open again; blocked again soon after —
+ * the side just walked unless the other is plainly better. Probes only, no navmesh (rule 14).
+ */
+const AVOID = {
+  probe: 6,             // units the probe reaches past his centre…
+  slack: 0.05,          // …as wide as his body less this (touching a wall is not blocked; a gap he does not fit is)
+  step: Math.PI / 12,   // on an edge: turned from it / to it by this much (15°) a try
+  look: 50,             // the side choice: so many steps along each side in thought…
+  lookStep: 8,          // …of this many units (his guide's step too: he walks what was thought)…
+  lookMore: 50,         // …and so many more when neither side got there (a long container)
+  rehit: 24,            // units on straight off an edge: what blocks him then is another thing (its side chosen anew)
+  lookOn: 1.75,         // rad: alerted, going round a thing he looks at his waypoint while it is no further off his way
+  picks: 1,             // side choices a step (all the AI): more wait for the next step (weak phones)
+  keep: 1.5,            // s the side of an edge just left is preferred (blocked again: the same way round)…
+  prefer: 48,           // …unless the other way is this many units shorter
+  turnAfter: 600,       // units walked on an edge no nearer to his waypoint — back the other way round (once)…
+  giveUp: 900,          // …and then so many more — no more steering (his stuck side step / next waypoint)
+  reach: 5,             // units: his guide this near — it goes a step on
+  near: 12,             // units past arriveDist: a waypoint with a thing right between counts as reached
+  spill: 24,            // units an edge may be walked past his room / his waypoint's (zones of one yard; not through a door)
+};
+const notDoor = (s) => s.kind !== 'door'; // (a door opens as he comes: he waits at it, never walks round it)
+// (_pickSide's walks in thought, a side each)
+const SIM = { x: 0, y: 0, wall: 0, head: NaN, touch: false, on: false, from: 0, run: 0, done: false, steps: 0, dead: false, side: 0 };
+const SIM2 = { x: 0, y: 0, wall: 0, head: NaN, touch: false, on: false, from: 0, run: 0, done: false, steps: 0, dead: false, side: 0 };
+/** D205: (x, y) within AVOID.spill of the room z's rect (an open yard's next zone a step away is no other room). */
+const nearRect = (z, x, y) => !!z && x >= z.rect[0] - AVOID.spill && x <= z.rect[2] + AVOID.spill && y >= z.rect[1] - AVOID.spill && y <= z.rect[3] + AVOID.spill;
 
 export class HumanAISystem {
   /**
@@ -54,6 +81,9 @@ export class HumanAISystem {
     this.weather = null;
     /** D197: (enemy, hero) → how much of his meter he fills seeing the hero (the uniform: 0 unless suspicious); null = 1 */
     this.disguise = null;
+    this.now = 0; // D205: the game time of the step (set by update)
+    this._roomA = null; this._roomB = null; this._picks = AVOID.picks; // D205: the rooms an edge is walked in; side choices left this step
+    this._open = null; // D205: room id → the ids of the rooms joined to it with no door (one hall / yard in zones)
   }
 
   /** D85: the global SEARCH level is on (a body found, a loud shot heard) — the enemies see further, faster. */
@@ -65,6 +95,7 @@ export class HumanAISystem {
   _rand(a, b) { return a + (b - a) * this.rng.next(); }
 
   update(enemies, player, dt, time) {
+    this.now = time; this._picks = AVOID.picks; // (D205: _steer's clock, its side choices this step)
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
       if (!e.alive) continue;
@@ -634,7 +665,9 @@ export class HumanAISystem {
           ai.waitUntil = time + (Number.isFinite(pt.wait) ? pt.wait : this._rand(1.0, 2.2));
           break;
         }
-        mx = dx / d; my = dy / d; speed = S.patrol; face = Math.atan2(dy, dx);
+        NEXT.x = pt.x; NEXT.y = pt.y; this._steer(e, NEXT); // D205: round what stands on his beat
+        const sx = NEXT.x - e.x, sy = NEXT.y - e.y, sd = Math.hypot(sx, sy) || 1;
+        mx = sx / sd; my = sy / sd; speed = S.patrol; face = Math.atan2(sy, sx);
         break;
       }
       case 'alert': {
@@ -645,6 +678,8 @@ export class HumanAISystem {
         const dx = NEXT.x - e.x, dy = NEXT.y - e.y, d = Math.hypot(dx, dy) || 1;
         // D85: investigating (stealth) is a brisk walk, not a charge
         mx = dx / d; my = dy / d; speed = ai.investigate ? S.patrol * (this.stealth || STEALTH).investigate.speedMult : S.combat; face = Math.atan2(dy, dx); turn = 7;
+        // D205: going round a thing on his way he keeps his eyes on where he goes (not walking backwards to do it)
+        if (ai.edge) { const fw = Math.atan2(ai.edgeTY - e.y, ai.edgeTX - e.x); if (Math.abs(angDiff(fw, face)) < AVOID.lookOn) face = fw; }
         break;
       }
       case 'combat': {
@@ -653,13 +688,22 @@ export class HumanAISystem {
           const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1;
           face = Math.atan2(dy, dx);
           const k = e.type.keepRange;
-          if (d > k + 90 || !this._onScreen(e)) { mx = dx / d; my = dy / d; speed = S.combat; } // D82: closes in until on the screen
-          else if (d < k - 110) { mx = -dx / d; my = -dy / d; speed = S.combat * 0.75; }
+          if (d > k + 90 || !this._onScreen(e)) { // D82: closes in until on the screen
+            NEXT.x = p.x; NEXT.y = p.y; this._steer(e, NEXT); // (D205: round a desk between them)
+            const sx = NEXT.x - e.x, sy = NEXT.y - e.y, sd = Math.hypot(sx, sy) || 1;
+            mx = sx / sd; my = sy / sd; speed = S.combat;
+          } else if (d < k - 110) { mx = -dx / d; my = -dy / d; speed = S.combat * 0.75; }
           else {
             if (time >= ai.strafeUntil) {
               ai.strafeDir = this.rng.next() < 0.5 ? -1 : 1;
               ai.strafeUntil = time + this._rand(T.strafeEvery[0], T.strafeEvery[1]);
               ai.strafeStop = this.rng.next() < 0.35; // sometimes stands still and aims
+              ai.strafeTurned = false;
+            }
+            // D205: a strafe into a wall / a desk — the other way (once a strafe), then he stands
+            if (!ai.strafeStop && !this._free(e, e.x, e.y, Math.atan2(dx * ai.strafeDir, -dy * ai.strafeDir), AVOID.probe)) {
+              if (ai.strafeTurned) ai.strafeStop = true;
+              else { ai.strafeDir = -ai.strafeDir; ai.strafeTurned = true; }
             }
             if (!ai.strafeStop) { mx = (-dy / d) * ai.strafeDir; my = (dx / d) * ai.strafeDir; speed = S.combat * 0.55; }
           }
@@ -744,12 +788,14 @@ export class HumanAISystem {
       }
       default: break;
     }
-    // stuck: no progress for a while → a short side step (alternating sides)
+    // stuck: no progress for a while → a short side step (alternating sides); D205: on an edge — round it the other way
+    // first (once)
     if (speed > 0) {
       if (time < ai.sideUntil) { mx = ai.sideX; my = ai.sideY; }
       else if (time - ai.progressAt > T.stuckTime) {
         const moved = Math.hypot(e.x - ai.progressX, e.y - ai.progressY);
-        if (moved < 12) {
+        if (moved < 12 && ai.edge && !ai.edgeTurned) this._turnEdge(e);
+        else if (moved < 12) {
           const s = (e.id + Math.floor(time)) % 2 ? 1 : -1;
           ai.sideX = -my * s; ai.sideY = mx * s; ai.sideUntil = time + 0.5;
           mx = ai.sideX; my = ai.sideY;
@@ -777,8 +823,10 @@ export class HumanAISystem {
       if (!this.level.route(e.x, e.y, gx, gy, ai.route)) { ai.route.length = 0; return false; }
     }
     while (ai.routeIdx < ai.route.length) {
-      const w = ai.route[ai.routeIdx];
-      if (Math.hypot(w.x - e.x, w.y - e.y) > T.arriveDist + (ai.routeIdx === ai.route.length - 1 ? 6 : 0)) { out.x = w.x; out.y = w.y; this._detour(e, out); return true; }
+      const w = ai.route[ai.routeIdx], dw = Math.hypot(w.x - e.x, w.y - e.y), arrive = T.arriveDist + (ai.routeIdx === ai.route.length - 1 ? 6 : 0);
+      // D205: a waypoint right behind a thing standing by it (a bench by a doorway) is reached as near as he gets to it
+      const near = dw <= arrive + AVOID.near && !this._free(e, e.x, e.y, Math.atan2(w.y - e.y, w.x - e.x), Math.min(AVOID.probe, dw));
+      if (dw > arrive && !near) { out.x = w.x; out.y = w.y; this._steer(e, out); return true; }
       // D203: in front of a building's door with its far side next — through it (it swings open; out of its twin)
       const th = w.through;
       if (th && ai.route[ai.routeIdx + 1] === th.pair) {
@@ -793,35 +841,206 @@ export class HumanAISystem {
   }
 
   /**
-   * D173 (user: the attackers stuck against a container on the pier): inside a room the way to the next waypoint is a
-   * straight line — a thing standing on it (a container, a stack of crates) is gone round by its nearest corner (the one
-   * that makes the way shortest and is reachable straight from here), then on. Local steering — no navmesh (rule 14);
-   * checked a few times a second.
+   * D205 (replaces D173's corner detour — its corner was chosen anew each check, the far corner often "not reachable"
+   * from the near one by a graze, so it flipped sides; a thing beside the box, a round prop, a row — a hedge, a door's
+   * leaf — and a wall were never gone round at all): the point (out) he walks at towards the waypoint in `out`. The way
+   * open — the waypoint. Blocked — the side is chosen once (_pickSide) and he follows a guide point a step ahead of him,
+   * walked as that choice walked it in thought (_guideStep: along the edge, off it when nearer, on straight, round the
+   * next thing met — its side chosen anew) until the waypoint is in plain line from it; blocked again within AVOID.keep
+   * s — that side unless the other is plainly better. No nearer after a long walk: round the other way, then no more
+   * steering (his stuck side step and the next waypoint take over).
    */
-  _detour(e, out) {
-    const ai = e.ai, w = this.world;
-    const key = out.x * 7919 + out.y;
-    if (ai.detour && ai.detourFor === key) {
-      if (Math.hypot(ai.detour.x - e.x, ai.detour.y - e.y) > T.arriveDist) { out.x = ai.detour.x; out.y = ai.detour.y; return; }
-      ai.detour = null;
+  _steer(e, out) {
+    const ai = e.ai, tx = out.x, ty = out.y, dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
+    if (!(d > 1e-6)) return;
+    // a new waypoint (not the hero walking on) or a pause in his walking: a new choice
+    if (Math.abs(tx - ai.edgeTX) + Math.abs(ty - ai.edgeTY) > 40 || !(this.now - ai.edgeAt < 0.25)) {
+      ai.edge = 0; ai.edgeSide = 0; ai.edgeLeftAt = -Infinity; ai.edgeBest = d; ai.edgeWalk = 0; ai.edgeTurned = false;
+      ai.edgeLX = e.x; ai.edgeLY = e.y;
     }
-    ai.detourTick = ((ai.detourTick | 0) + 1) % DETOUR.every;
-    if (ai.detourTick && !ai.detour) return;
-    const r = e.radius + 2;
-    if (w.segmentHit(e.x, e.y, out.x, out.y, r, isPropBox, BLOCK.MOVE) === Infinity) { ai.detour = null; return; }
-    const s = w.hitShape;
-    if (!s || !s.box) return;
-    const m = e.radius + DETOUR.margin;
-    let best = null, bd = Infinity;
-    for (const [cx, cy] of [[s.minX - m, s.minY - m], [s.maxX + m, s.minY - m], [s.maxX + m, s.maxY + m], [s.minX - m, s.maxY + m]]) {
-      if (Math.hypot(cx - e.x, cy - e.y) < T.arriveDist) continue;
-      if (w.segmentHit(e.x, e.y, cx, cy, e.radius, null, BLOCK.MOVE) !== Infinity) continue; // (not reachable straight from here)
-      const d = Math.hypot(cx - e.x, cy - e.y) + Math.hypot(out.x - cx, out.y - cy);
-      if (d < bd) { bd = d; best = [cx, cy]; }
+    ai.edgeTX = tx; ai.edgeTY = ty; ai.edgeAt = this.now;
+    // walked AVOID.giveUp units no nearer (it cannot be reached — closed off by things standing round it): straight at
+    // it, his stuck side step / next waypoint (_behave) take over
+    ai.edgeWalk += Math.hypot(e.x - ai.edgeLX, e.y - ai.edgeLY); ai.edgeLX = e.x; ai.edgeLY = e.y;
+    if (d < ai.edgeBest - 8) { ai.edgeBest = d; ai.edgeWalk = 0; }
+    if (ai.edgeWalk > AVOID.giveUp) { ai.edge = 0; return; }
+    const st = ai.edgeSt || (ai.edgeSt = { x: 0, y: 0, wall: 0, head: NaN, touch: false, on: false, from: 0, run: 0, done: false, roomA: null, roomB: null });
+    if (!ai.edge) {
+      const a0 = Math.atan2(dy, dx);
+      if (this._free(e, e.x, e.y, a0, Math.min(AVOID.probe, d))) return;
+      this._roomA = st.roomA = this._roomAt(e.x, e.y); this._roomB = st.roomB = this._roomAt(tx, ty); // (his rooms for this edge — as in thought)
+      const last = ai.edgeSide && this.now - ai.edgeLeftAt < AVOID.keep ? ai.edgeSide : 0; // (just off an edge: that side, unless the other is plainly better)
+      const side = this._picks > 0 ? this._pickSide(e, e.x, e.y, tx, ty, a0, last) : last;
+      if (!side) return; // (enough choices this step: his next)
+      ai.edge = side; ai.edgeSide = side;
+      this._guideAt(st, e.x, e.y, a0, d);
+    } else if (!ai.edgeTurned && ai.edgeWalk > AVOID.turnAfter) { this._turnEdge(e); ai.edgeWalk = 0; } // (an edge that never brings him nearer)
+    if (Math.hypot(st.x - e.x, st.y - e.y) < AVOID.reach) { // at his guide: it goes a step on
+      if (st.done) { ai.edge = 0; ai.edgeLeftAt = this.now; return; } // (the waypoint in plain line: straight on)
+      this._roomA = st.roomA; this._roomB = st.roomB;
+      let r = this._guideStep(e, st, ai.edge, tx, ty, AVOID.lookStep);
+      if (r === 2) { // (off one thing, on to the next: its side chosen anew — kept unless the other is plainly better)
+        if (this._picks > 0) {
+          const side = this._pickSide(e, st.x, st.y, tx, ty, st.wall, ai.edge);
+          ai.edge = side; ai.edgeSide = side;
+          this._guideAt(st, st.x, st.y, st.wall, st.from);
+        }
+        r = this._guideStep(e, st, ai.edge, tx, ty, AVOID.lookStep);
+      }
+      if (r < 0) { ai.edge = 0; ai.edgeLeftAt = this.now; return; } // (boxed in / the edge lost: straight on, the walls slide him)
+      st.done = r === 1;
     }
-    if (!best) return;
-    ai.detour = { x: best[0], y: best[1] }; ai.detourFor = key;
-    out.x = best[0]; out.y = best[1];
+    out.x = st.x; out.y = st.y;
+  }
+
+  /** D205: the guide (or the walk in thought) set at (x, y), the edge felt along `a0`, `d` from the waypoint. */
+  _guideAt(st, x, y, a0, d) {
+    st.x = x; st.y = y; st.wall = a0; st.head = NaN; st.touch = false; st.on = true; st.from = d; st.run = 0; st.done = false;
+  }
+
+  /**
+   * D205: the guide's step (`L` units) towards (tx, ty) along the side `side`: on an edge — along it
+   * (_edgeDir), off it once the way ahead is open and it is nearer than where the edge began; on straight — on until the
+   * next thing on the way. 1 — the waypoint in plain line (or reached), 0 — on its way, 2 — after AVOID.rehit units on
+   * straight it met the next thing (not moved: its edge begins there; met sooner — the same edge, on along it), −1 —
+   * boxed in / the edge lost.
+   */
+  _guideStep(e, st, side, tx, ty, L) {
+    let gx = tx - st.x, gy = ty - st.y, gd = Math.hypot(gx, gy);
+    if (gd < L) { st.x = tx; st.y = ty; return 1; }
+    if (!st.on) {
+      const ga = Math.atan2(gy, gx);
+      if (this._free(e, st.x, st.y, ga, L)) { st.x += Math.cos(ga) * L; st.y += Math.sin(ga) * L; st.run += L; return 0; }
+      if (gd <= T.arriveDist + AVOID.near) return 1; // (as near as it gets — _next's reach of a waypoint behind a thing)
+      st.on = true; st.from = gd;
+      if (st.run >= AVOID.rehit) { st.wall = ga; st.head = NaN; st.touch = false; return 2; }
+    }
+    const a = this._edgeDir(e, st.x, st.y, st, side, L);
+    if (!Number.isFinite(a)) return -1;
+    st.x += Math.cos(a) * L; st.y += Math.sin(a) * L;
+    gx = tx - st.x; gy = ty - st.y; gd = Math.hypot(gx, gy);
+    if (gd < L || this._free(e, st.x, st.y, Math.atan2(gy, gx), Math.min(L, gd))) {
+      if (gd < L || this._clearTo(e, st.x, st.y, tx, ty)) return 1;
+      if (gd < st.from - 4) { st.on = false; st.run = 0; }
+    } else if (gd <= T.arriveDist + AVOID.near) return 1; // (as near as it gets — _next's reach of a waypoint behind a thing)
+    return 0;
+  }
+
+  /** D205: round the same edge the other way (once a waypoint): the guide back at his feet. */
+  _turnEdge(e) {
+    const ai = e.ai, st = ai.edgeSt;
+    ai.edge = -ai.edge; ai.edgeSide = ai.edge; ai.edgeTurned = true;
+    if (st) { st.x = e.x; st.y = e.y; st.head = NaN; st.touch = false; st.on = true; st.done = false; }
+  }
+
+  /** D205: nothing (but a door) within `len` along the angle `a` from (x, y), for his body. */
+  _free(e, x, y, a, len) {
+    return this.world.segmentHit(x, y, x + Math.cos(a) * len, y + Math.sin(a) * len, e.radius - AVOID.slack, notDoor, BLOCK.MOVE) === Infinity;
+  }
+
+  /** D205: a plain line for his body from (x, y) to (tx, ty). */
+  _clearTo(e, x, y, tx, ty) { return this.world.segmentHit(x, y, tx, ty, e.radius - AVOID.slack, notDoor, BLOCK.MOVE) === Infinity; }
+
+  /** D205: the room (zone) at (x, y) — LevelWorld.zoneAt's — or null. */
+  _roomAt(x, y) {
+    const Z = this.level.zones;
+    if (!Z) return null;
+    for (let i = 0; i < Z.length; i++) { const r = Z[i].rect; if (x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]) return Z[i]; }
+    return null;
+  }
+
+  /** D205: rooms `a` and `z` joined with no door between (an opening: one hall / yard in zones). */
+  _openTo(a, z) {
+    if (!a || !this.level.links) return false;
+    if (!this._open) {
+      this._open = new Map();
+      for (const l of this.level.links) {
+        if (l.door || l.stairs) continue;
+        for (const [p, q] of [[l.a, l.b], [l.b, l.a]]) { if (!this._open.has(p)) this._open.set(p, new Set()); this._open.get(p).add(q); }
+      }
+    }
+    const s = this._open.get(a.id);
+    return !!s && s.has(z.id);
+  }
+
+  /**
+   * D205: a step along an edge kept on `side` (+1 / −1). `st`: { wall — where the edge was last felt, head — his last
+   * heading, touch — the edge felt beside him since it began }. Still felt there — turned away from it step by step to
+   * the first way open (into a corner he turns away) — unless his side, where the edge was, is open now (a doorway by the
+   * corner ahead): into that; not felt (a corner passed) — turned towards it until it is felt again (he goes round with
+   * it). The heading (st updated); NaN: boxed in, or the edge lost within a half turn. A step into a third room (an open
+   * door on the way round; a room joined by an opening, no door, is the same place) counts as blocked.
+   */
+  _edgeDir(e, x, y, st, side, len) {
+    const S = AVOID.step, n = Math.round(Math.PI / S), Q = side * (Math.PI / 2);
+    let wall = st.wall, felt = !this._edgeFree(e, x, y, wall, len), h = NaN;
+    if (felt && st.touch && this._edgeFree(e, x, y, st.head + Q, len)) { wall = st.head + Q; felt = false; }
+    if (felt) {
+      for (let k = 1; k < 2 * n; k++) { const a = wall - side * k * S; if (this._edgeFree(e, x, y, a, len)) { st.wall = a + side * S; h = a; break; } }
+    } else {
+      for (let k = 1; k <= n; k++) { const a = wall + side * k * S; if (!this._edgeFree(e, x, y, a, len)) { st.wall = a; h = a - side * S; break; } }
+    }
+    if (Number.isFinite(h)) { st.head = h; if (!st.touch && !this._edgeFree(e, x, y, h + Q, len)) st.touch = true; }
+    return h;
+  }
+
+  /**
+   * D205: _free, and the step stays in his rooms for this edge (this._roomA / _roomB, AVOID.spill past them, or rooms
+   * joined to them with no door).
+   */
+  _edgeFree(e, x, y, a, len) {
+    const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len, z = this._roomAt(ex, ey), A = this._roomA, B = this._roomB;
+    if (z && z !== A && z !== B && !nearRect(A, ex, ey) && !nearRect(B, ex, ey) && !this._openTo(A, z) && !this._openTo(B, z)) return false;
+    return this._free(e, x, y, a, len);
+  }
+
+  /**
+   * D205: which side of what blocks his way to (tx, ty): his walk taken in thought on each side (AVOID.look steps of
+   * AVOID.lookStep; neither there — AVOID.lookMore steps more) as _steer would walk it — along the edge, off it when
+   * nearer and open, on straight, round the next thing met (_think) — until (tx, ty) is in plain line; the shorter walk
+   * wins; neither there — the one that ends nearer. From (x, y) (his feet, or his guide), the edge felt along `a0`.
+   * `pref` (the side just walked, or 0 — his own side) is kept unless the other is AVOID.prefer units shorter.
+   */
+  _pickSide(e, x, y, tx, ty, a0, pref = 0) {
+    const S = AVOID, first = pref || (((e.spawnIdx ?? e.id) & 1) ? 1 : -1), d = Math.hypot(tx - x, ty - y);
+    this._picks--;
+    let there0 = false, there1 = false;
+    for (let pass = 0; pass < 2 && !there0 && !there1; pass++) {
+      const n = pass ? S.lookMore : S.look;
+      if (!pass) { this._guideAt(SIM, x, y, a0, d); this._guideAt(SIM2, x, y, a0, d); SIM.steps = SIM2.steps = 0; SIM.dead = SIM2.dead = false; SIM.side = SIM2.side = 0; }
+      there0 = this._think(e, SIM, first, tx, ty, n);
+      there1 = this._think(e, SIM2, -first, tx, ty, n);
+    }
+    // (not there: the nearer end, far behind any way there)
+    const c0 = (there0 ? 0 : 1e6) + SIM.steps * S.lookStep + Math.hypot(tx - SIM.x, ty - SIM.y);
+    const c1 = (there1 ? 0 : 1e6) + SIM2.steps * S.lookStep + Math.hypot(tx - SIM2.x, ty - SIM2.y);
+    return c1 < c0 - (pref ? S.prefer : 1) ? -first : first;
+  }
+
+  /**
+   * D205: the guide `st` walked in thought on `side`, `n` steps at most (st.steps counts them; st.side — the side it is
+   * on) — true: the way is there. The next thing met on the way: its side by the smaller turn off the way there.
+   */
+  _think(e, st, side, tx, ty, n) {
+    for (let i = 0; i < n && !st.dead; i++) {
+      const r = this._guideStep(e, st, st.side || side, tx, ty, AVOID.lookStep);
+      st.steps++;
+      if (r === 1) return true;
+      if (r < 0) st.dead = true;
+      if (r === 2) st.side = this._nearSide(e, st.x, st.y, st.wall, st.side || side);
+    }
+    return false;
+  }
+
+  /** D205: the side (+1 / −1) on which a way off the direction `a` (blocked) opens with the smaller turn; even — `side`. */
+  _nearSide(e, x, y, a, side) {
+    const S = AVOID.step, L = AVOID.lookStep;
+    for (let k = 1; k <= 11; k++) {
+      const p = this._edgeFree(e, x, y, a - k * S, L), m = this._edgeFree(e, x, y, a + k * S, L);
+      if (p !== m) return p ? 1 : -1;
+      if (p) return side;
+    }
+    return side;
   }
 
   // ---------------- shooting ----------------

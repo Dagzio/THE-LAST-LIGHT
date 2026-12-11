@@ -333,6 +333,8 @@ WEAPON_SOUNDS.sniper_heavy = { shot: { sfx: 'sniper.shot2', pitch: 0.03, vol: 0,
 const SHOTGUN_RELOAD = {
   refDuration: 2.4,
   maxRate: 1.12,
+  // D205: shell by shell — one shell's click per shell taken (a slice of the recording), the rack at the end
+  perShell: { sfx: 'shotgun.reload', from: 0.5, dur: 0.36, hit: 0.13 },
   cues: [
     { sfx: 'shotgun.reload', hit: 0.63, at: 0.05, cut: true }, // the shells, one by one (from the second)
     { sfx: 'shotgun.rack', hit: 0.37, at: 1.0 },               // the pump racked = ready

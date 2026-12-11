@@ -110,6 +110,13 @@ function fixBurningVilla(props) {
   const out = [];
   for (const p of props) {
     if (p.type === 'al_suite_table' && p.y > 940 && p.y < 970) { out.push({ ...p, y: p.y - 30 }); continue; }
+    // D205 (user: "remodel the armchairs — they look very bad; the office's will do"; "in front of the doors on the 6th task
+    // it looks awful"): the lounge's club chairs — the office's leather armchairs; the pool's loungers — real ones (built in
+    // code); the rubble and the glass that lay in the pool's terrace doorway — off to its corner
+    if (p.type === 'al_club_chair') { out.push({ ...p, type: 'armchair' }); continue; }
+    if (p.type === 'al_pool_lounger') { out.push({ ...p, type: 'pool_lounger' }); continue; }
+    if (p.type === 'al_rubble_pile' && Math.abs(p.x - 1738) < 3 && Math.abs(p.y - 191) < 3) { out.push({ ...p, x: 1700, y: 132 }); continue; }
+    if (p.type === 'al_glass_shards' && ((Math.abs(p.x - 1712) < 3 && Math.abs(p.y - 198) < 3) || (Math.abs(p.x - 1774) < 3 && Math.abs(p.y - 297) < 3))) continue;
     if (p.type === 'al_lit_planter_on' && Math.abs(p.x - 1931) < 2 && Math.abs(p.y - 408) < 2) continue;
     if (p.type === 'al_terrace_rail' && Math.abs(p.x - 1969) < 2 && Math.abs(p.y - 393) < 2) { out.push({ ...p, y: 338 }); continue; }
     if (p.type === 'al_access_reader_off' && Math.abs(p.x - 249.4) < 1 && Math.abs(p.y - 2036.5) < 1) { out.push({ ...p, y: 1990 }); continue; }
@@ -154,9 +161,10 @@ export const LAB = {
     ledge: { hemi: 0.72, key: 0.42, exposure: 1.1, sky: 0x96a6c2, ground: 0x4e525e, sun: 0xb8c6e2, background: 0x03050a },
   },
   stairs: STAIRS,
-  scenes: { inside: ['lab', 'villa'], shells: [{ rect: [106, 101, 1785, 1147], rise: 130, ridge: 'x', tiles: 'snow_roof', gable: 'av_soot' }, { rect: [1785, 370, 1923, 1147], rise: 40, ridge: 'y', tiles: 'snow_roof', gable: 'av_soot' }] }, // D203
+  scenes: { wallTop: 'light', inside: ['lab', 'villa'], shells: [{ rect: [106, 101, 1785, 1147], rise: 130, ridge: 'x', tiles: 'snow_roof', gable: 'av_soot' }, { rect: [1785, 370, 1923, 1147], rise: 40, ridge: 'y', tiles: 'snow_roof', gable: 'av_soot' }] }, // D203
   // [ОХРАННЫЕ СИСТЕМЫ] the beams, the plates, the turrets (their eyes: the searchlights below) — off with the power
-  security: { lasers: LAB_LASERS, plates: LAB_PLATES, turrets: LAB_TURRETS, off: 'fire', fail: 'lockdown' },
+  // (D205, user: "remove the plates" — the dark squares that set it off unseen: only the beams, seen on and off)
+  security: { lasers: LAB_LASERS, plates: [], turrets: LAB_TURRETS, off: 'fire', fail: 'lockdown' },
   // the fire upstairs: its flames (the props), the smoke (the auction hall, suite 2, the lounge's west), from the scene on
   fire: { on: 'fire', types: { al_fire: 26, al_fire_small: 22 }, smoke: [VILLA_ROOMS.v_auc, VILLA_ROOMS.v_suite2, [543, 101, 880, 400]] },
   // Elliot's helicopter going off into the dark once Kane is out on the terrace
@@ -195,7 +203,7 @@ export const LAB = {
   ],
 
   props: [
-    ...fixBurningVilla(fixLabs(LAB_PROPS)),
+    ...fixBurningVilla(fixLabs(LAB_PROPS.filter((p) => p.type !== 'al_pressure_plate_raised'))), // (D205: no plates)
     // D200 (the audit LB-05): the turrets' guns on their housings, stowed (render: LevelFx flashes them on the lockdown)
     ...LAB_TURRETS.map(([x]) => ({ type: 'al_turret_prop_stowed', x, y: 1984, elev: 16.8 })),
     { type: 'helipad_marks', x: (LAB_HELIPAD[0] + LAB_HELIPAD[2]) / 2, y: (LAB_HELIPAD[1] + LAB_HELIPAD[3]) / 2 }, // (D200, the audit LB-08: its circle, its H, its edge lights)

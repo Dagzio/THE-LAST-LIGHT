@@ -488,14 +488,19 @@ export class MissionTasks {
     this.disguised = !!(o && o.disguise && run.has.uniform && p.alive);
     p.disguise = this.disguised; // (the renderer: the guard's uniform on him)
     if (!this.disguised) { this.suspect = null; return; }
-    const sp = Math.hypot(p.vx || 0, p.vy || 0), zone = run.levelWorld.zoneAt(p.x, p.y), w = run.weapon;
+    const zone = run.levelWorld.zoneAt(p.x, p.y), w = run.weapon;
     const busy = !!this.searching && !!this.searching.pk && (this.searching.pk.def.kind === 'plant' || this.searching.pk.def.id === 'steal');
+    // D205: right in a guard's face (near, in front of him) — suspicious once he has stood there `faceFor` s
+    const dt = Math.max(0, Math.min(0.1, time - (this._faceT ?? time))); this._faceT = time;
+    const inFace = run.enemies.some((e) => e.alive && !e.civilian && !e.type.unarmed && Math.hypot(e.x - p.x, e.y - p.y) <= C.face
+      && Math.abs(Math.atan2(Math.sin(Math.atan2(p.y - e.y, p.x - e.x) - e.faceAngle), Math.cos(Math.atan2(p.y - e.y, p.x - e.x) - e.faceAngle))) <= C.faceCone);
+    this.faceFor = inFace ? (this.faceFor || 0) + dt : 0;
     this.suspect = p.takedown ? 'hud.suspTakedown'
       : busy ? 'hud.suspHands'
         : (run.level.restricted || []).includes(zone) ? 'hud.suspRoom'
           : w && time - (w.lastShotAt ?? -Infinity) < C.shotFor ? 'hud.suspShot'
             : p.stance === 'crouch' ? 'hud.suspSneak'
-              : sp > (PLAYER.moveSpeed || 95) * C.run ? 'hud.suspRun' : null;
+              : this.faceFor >= C.faceFor ? 'hud.suspClose' : null; // (D205: running is not suspicious in the uniform)
   }
 
   /** D198: the man led out (`escort` — his tag) is with the hero (within TASKS.escort.arrive), or none is asked for. */

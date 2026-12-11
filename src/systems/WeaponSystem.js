@@ -33,6 +33,9 @@ export class WeaponState {
   }
 }
 
+/** D205: the shotguns' pump racked / action closed after the shells (s of their reload). */
+const SHELL_RACK = 0.45;
+
 export class WeaponSystem {
   /**
    * @param {import('../entities/ProjectilePool.js').ProjectilePool} pool
@@ -52,7 +55,14 @@ export class WeaponSystem {
     if (w.reloading || w.ammo >= w.stats.magazineSize || !(w.reserve > 0)) return false;
     w.reloading = true;
     w.reloadStartedAt = time;
-    w.reloadEndsAt = time + w.stats.reloadDuration;
+    // D205 (user: "the shotguns' reload by the shells it needs — one shell short: one sound, a quick reload"): a shotgun
+    // loads shell by shell — its time the shells it takes (the full reload's share each) and the pump / the action
+    // closed at the end (`rack` s); the sounds follow (platform/WeaponAudio.js `perShell`)
+    const S = w.stats, missing = Math.min(S.magazineSize - w.ammo, w.reserve);
+    w.reloadShells = missing;
+    let dur = S.reloadDuration;
+    if (S.cls === 'shotgun' && S.magazineSize > 1 && Number.isFinite(missing)) { const rack = Math.min(S.reloadDuration * 0.4, SHELL_RACK); dur = rack + ((S.reloadDuration - rack) / S.magazineSize) * missing; }
+    w.reloadEndsAt = time + dur;
     this.events.emit('reloadStart', w.weaponId);
     return true;
   }

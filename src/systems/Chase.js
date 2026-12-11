@@ -191,6 +191,7 @@ export class Chase {
     this.gear = this._gearFor(v); this.shiftT = 0; this.roll = this.rollV = this.pitch = this.pitchV = 0;
     this.traffic.length = 0; this.trafficNext = 0; // (the traffic of the stretch comes in again)
     this.debris.length = 0; this.debrisNext = 0;
+    for (const o of this.walkObs || []) o.down = false; // (D205: the knocked posts stand again)
     this._locate();
     this._place();
   }
@@ -531,8 +532,9 @@ export class Chase {
     const out = [], q = { x: 0, y: 0, a: 0, nx: 0, ny: 0 };
     if (!(this.walk > 0)) return out;
     const M = this.pts.length;
-    for (const p of this.run.level.props || []) {
-      const t = PROP_TYPES[p.type];
+    const props = this.run.level.props || [];
+    for (let pi = 0; pi < props.length; pi++) {
+      const p = props[pi], t = PROP_TYPES[p.type];
       if (!t || t.decor || t.flat || p.solid === false || p.elev > 0) continue;
       // its place along the road: the nearest point of the path's polyline
       let best = Infinity, bs = 0;
@@ -546,7 +548,7 @@ export class Chase {
       if (this.noWalk.some(([a, b]) => bs >= a && bs <= b)) continue;
       this.at(bs, q);
       const r = t.shape === 'circle' ? t.r : Math.max(4, Math.min(p.w || t.w, p.d || t.d) * 0.45);
-      out.push({ x: p.x, y: p.y, r, s: bs });
+      out.push({ x: p.x, y: p.y, r, s: bs, pi, knock: !!p.knock }); // (D205: a lamp post / a bollard — knocked down: render3d/ChasePosts.js)
     }
     out.sort((a, b) => a.s - b.s);
     return out;
@@ -563,11 +565,21 @@ export class Chase {
     let hit = 0, hx = 0, hy = 0;
     for (let i = lo; i < O.length && O[i].s <= this.s + D.len; i++) {
       const o = O[i];
+      if (o.down) continue; // (D205: knocked down — lying on the pavement)
       for (const k of [-1, 0, 1]) {
         const rx = cs * off * k, ry = sn * off * k, cx = this.x + rx, cy = this.y + ry;
         const dx = cx - o.x, dy = cy - o.y, dist = Math.hypot(dx, dy), pen = o.r + cr - dist;
         if (pen <= 0 || dist < 1e-3) continue;
         const nx = dx / dist, ny = dy / dist;
+        // D205 (user: "make the posts knockable"): a lamp post or a bollard hit at speed goes down where it was hit —
+        // no hurt, a little of the speed lost, a knock
+        const sp = Math.hypot(this.vx, this.vy);
+        if (o.knock && sp > D.knockFrom) {
+          o.down = true; o.downAt = time; o.fallA = Math.atan2(this.vy, this.vx);
+          this.vx *= 1 - D.knockLoss; this.vy *= 1 - D.knockLoss;
+          this.run.events.emit('chaseKnock', o.x, o.y, Math.min(0.3, sp / 1400), 'post');
+          break;
+        }
         this.x += nx * pen; this.y += ny * pen;
         const vcx = this.vx - this.yawRate * ry, vcy = this.vy + this.yawRate * rx, vn = vcx * nx + vcy * ny;
         if (vn >= 0) continue;

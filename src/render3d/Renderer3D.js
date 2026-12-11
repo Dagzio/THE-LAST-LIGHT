@@ -27,6 +27,7 @@ import { PROP_MODELS } from '../data/propModels.js';
 import { PROP_TYPES } from '../data/props.js';
 import { VIEW_ATLASES, propViewTexture } from './propViews.js';
 import { ChaseVehicles } from './ChaseVehicles.js';
+import { ChasePosts } from './ChasePosts.js'; // D205
 import { ChaseRoad } from './ChaseRoad.js';
 
 // D93 (user: the level showed black with the dialogue on top): the textures still downloading (every TextureLoader goes
@@ -787,7 +788,10 @@ export class Renderer3D {
           // (D203: a door turned away from the camera — on a room's south wall, on a side wall — is hardly seen from above:
           // its threshold glows on the floor in front of it too)
           const away = ((def.rot | 0) & 3) === 2; // (on a south wall: the wall hides the floor right in front — the glow a step out, where it is seen)
-          const sill = new THREE.Mesh(new THREE.PlaneGeometry(w + 10, away ? 30 : 12).rotateX(-Math.PI / 2).translate(0, 0.7, away ? 52 : 8), new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending }));
+          const sill = new THREE.Mesh(new THREE.PlaneGeometry(w + 10, away ? 30 : 12).rotateX(-Math.PI / 2).translate(0, 0.7, away ? 52 : 8), new THREE.MeshBasicMaterial({ map: this._sillTex || (this._sillTex = iconTexture((g, w, h) => { // (D205, user: a bright slab on the floor — a soft glow fading to its edges)
+            const gr = g.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+            g.fillStyle = gr; g.fillRect(0, 0, w, h);
+          }, 64, 32)), color: 0xffb020, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending }));
           root.add(gap, hinge, frame, halo, sill);
           root.rotation.y = -(def.rot | 0) * (Math.PI / 2);
           g.add(root);
@@ -847,6 +851,12 @@ export class Renderer3D {
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
   }
 
+  /** D205 (user: "while planting it the hero crouches, searching"): is he holding E at a bug's / a charge's spot now? */
+  _planting(run) {
+    const T = run.mode && (run.mode.tasks || run.mode), s = T && T.searching;
+    return !!(s && s.pk && s.pk.def && s.pk.def.kind === 'plant');
+  }
+
   /** D203: a pickup in the picture shown now (a stairs door: its own area's side of the wall). */
   _pickupShown(def) {
     if (!this._scenes) return true;
@@ -864,7 +874,7 @@ export class Renderer3D {
         if (v.root.visible) { const k = 1 + 0.18 * Math.sin(time * 4 + i) + (d < 70 ? 0.25 : 0); v.dot.scale.setScalar(k); v.dot.position.y = (v.def.h || 48) + Math.sin(time * 2.4 + i) * 1.5; }
       }
       if (v.charge) { // D165: planted — the charge stays, its light flashing
-        v.charge.visible = !!st.planted;
+        v.charge.visible = !!st.planted && !v.def.bug; // (D205, user: no blinking bug once it is in — hidden, as a bug is)
         v.dot.visible = !st.planted;
         if (st.planted) {
           v.root.visible = true;
@@ -884,10 +894,12 @@ export class Renderer3D {
         if (v.def.lift) v.door.hinge.position.x = -v.door.w / 2 - k * v.door.w * 0.92; // (D197: a lift's doors slide aside)
         else { v.door.hinge.rotation.y = -k * 1.65; if (v.door.hinge2) v.door.hinge2.rotation.y = k * 1.65; } // (D203: a double door — both leaves)
         v.door.gap.visible = k > 0.01; // (the dark doorway only while it stands open)
-        const lead = this._leadDoor === v.def.stairs, pulse = 0.5 + 0.5 * Math.sin(time * 4.2);
+        const shut = run.doorOpenable && !run.doorOpenable(v.def.stairs); // (D205: not to be gone through yet — no gold on it)
+        const lead = !shut && this._leadDoor === v.def.stairs, pulse = shut ? 0 : 0.5 + 0.5 * Math.sin(time * 4.2);
+        v.door.glow.visible = v.door.halo.visible = v.door.sill.visible = !shut;
         v.door.glow.opacity = (lead ? 0.65 : 0.38) + (lead ? 0.35 : 0.18) * pulse;
         v.door.halo.material.opacity = (lead ? 0.16 : 0.07) + (lead ? 0.14 : 0.05) * pulse;
-        v.door.sill.material.opacity = (lead ? 0.32 : 0.14) + (lead ? 0.22 : 0.08) * pulse; // (D203)
+        v.door.sill.material.opacity = lead ? 0.3 + 0.25 * pulse : 0; // (D203; D205: only on the way the marker leads — no pale slab by every door)
       }
     }
     const it = run.interactTarget;
@@ -1054,6 +1066,7 @@ export class Renderer3D {
     this.scene.add(this.office.group);
     this._buildPickups(level);
     if (level.chase) this.chaseVis = new ChaseVehicles(this.scene, level.chase); // D177: the chase's cars and bikes
+    if (level.chase && level.props.some((p) => p.knock)) this.chasePosts = new ChasePosts(this.scene, level); // D205: its knockable posts
     if ((level.chase && level.chase.path) || (level.road && level.road.path)) this.chaseRoad = new ChaseRoad(this.scene, level, this.quality === 'low' ? 2 : 8); // D186: its road along its curves (D197: the Alps' mountain road)
     // D85: the stealth run's view cones / suspicion bars / noise rings
     if (level.modeId === 'stealth' || level.modeId === 'tutorial') this.stealthOverlay = new StealthOverlay(this.scene, FACE_CAM, this.quality === 'low' ? 12 : 24); // D88: the tutorial's stealth yard
@@ -1092,6 +1105,7 @@ export class Renderer3D {
     if (this.rain) this.rain.dispose(); // D151
     if (this.stealthOverlay) { this.stealthOverlay.dispose(); this.stealthOverlay = null; }
     if (this.chaseVis) { this.chaseVis.dispose(); this.chaseVis = null; } // D177
+    if (this.chasePosts) { this.chasePosts.dispose(); this.chasePosts = null; } // D205
     if (this.chaseRoad) { this.chaseRoad.dispose(); this.chaseRoad = null; } // D186
     if (this.office) { this.scene.remove(this.office.group); this.office.dispose(); this.office = null; }
     if (this.pickupGroup) {
@@ -1453,7 +1467,8 @@ export class Renderer3D {
       dodgeClip: dodgeOf(p).clip,                                                                                                 // D83: which roll
       cover: p.alive && p.cover ? p.cover.kind : null,                                                                            // D83: cover poses
       hero: true, // (D183: the hero's own rules — his sneak keeps its aim turn)
-      crouch: p.alive && !p.cover && p.stance === 'crouch',                                                                        // D85: stealth crouch
+      leftGrip: this.heroWear && this.heroWear !== 'hero', // D205 (user: "the hands hold the pistol wrong"): in a guard's uniform (his model, its own proportions) the left hand onto the pistol's grip, as the guards'
+      crouch: p.alive && !p.cover && (p.stance === 'crouch' || this._planting(run)),                                              // D85: stealth crouch (D205: down on his knees planting a bug / a charge)
       peek: p.alive && p.peek ? p.peek.k : 0,                                                                                       // D87: leaning out of the corner
       peekSide: p.peek ? p.peek.side : 0,                                                                                           // D90: +1 his right, −1 his left
       rise: p.alive && p.rise ? p.rise.k : 0, riseUp: !!(p.rise && p.rise.up),                                                     // D110: standing up from low cover
@@ -1602,6 +1617,7 @@ export class Renderer3D {
 
     // D148: the cleaners' torches, the searchlights, the crane sniper's laser
     const fxAt = this._fxAt || (this._fxAt = { x: 0, y: 0 });
+    if (this.chasePosts && run.chase) this.chasePosts.sync(run, time, FACE_CAM); // D205
     if (this.chaseVis && run.chase) this.chaseVis.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, { x: this._lx(run.chase), y: this._ly(run.chase) }, FACE_CAM, this.alpha); // D177 (D186: the in-between for the traffic's turn)
     this.fx.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, (x, y) => this._onScreen(x, y, 120) && this._shown(x, y), /* (D203: his scene's) */ (x, y) => this._elevAt(run, x, y), FACE_CAM, { x: hx, y: hy }, this.rig, this.camera); // (D151: the helicopter in the view's corner)
     if (this.rain) this.rain.sync(time, this.rig.x, this.rig.y, this.camera.projectionMatrix.elements[5] * this.renderer.domElement.height * 0.5); // D151 (D165: the flakes' px scale)

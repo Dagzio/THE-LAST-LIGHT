@@ -83,7 +83,9 @@ export const TASKS = {
   },
   // D197 (the Alps, level 9): the guard's uniform — a run faster than `run` × his walk, his shot within `shotFor` s are
   // suspicious; an officer within `check` units fills his meter × `officer` all the same (he knows the faces)
-  disguise: { run: 0.8, shotFor: 2, check: 170, officer: 0.5 },
+  // (D205, user: "in the uniform running is not suspicious — only a shot, a crouch, or standing right in a guard's face
+  // ~1.5 s"): `face` — that near, in front of him (within `faceCone` rad of where he looks), `faceFor` s
+  disguise: { run: 0.8, shotFor: 2, check: 170, officer: 0.5, face: 46, faceCone: 0.8, faceFor: 1.5 },
   // D198 (the Alps, level 10): the lab's beams — lit `on` s, dark `off` s, each the next one `stagger` s later; a plate —
   // stepped on within `plate` units of its middle; the lockdown — the world goes on `lockdownFor` s under the failure
   lab: { laser: { on: 2.0, off: 1.6, stagger: 0.7 }, plate: 20, lockdownFor: 1.4 },
@@ -177,6 +179,7 @@ export const TASKS = {
       // D199 (user: "let it drive up onto the kerbs"): a wheel over a kerb — this part of the speed lost and a jolt; the
       // body up the kerb's height (the pavements' top, render3d/ChaseRoad.js WALK_Y) and leant to the low side
       kerbLoss: 0.035, kerbH: 4, kerbLean: 0.05,
+      knockFrom: 70, knockLoss: 0.08, // D205: a lamp post / a bollard knocked down from this speed (units/s), the speed it costs
       // ---- the driver's foot (Lyra's)
       autoGrip: 0.62,    // she takes a bend at this part of the tyres' grip (D190, user — easier: 0.74 → 0.62: slower into the bends)…
       autoBrake: 190,    // …braking for it at this (units/s²)…

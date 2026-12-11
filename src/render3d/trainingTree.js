@@ -407,11 +407,64 @@ function pottedGeometry(H, R, o, rnd) {
   } else { // ficus: a stem, a leafy crown
     const cy = ph + (H - ph) * 0.62, cr = R * 0.75;
     tube([0, ph, 0], [0, cy, 0], 1.3, 0.9, trunkC);
-    const bush = bushGeometry(H - cy + cr * 0.5, cr, { dark: o.dark ?? 0x2a4a22, tip: o.tip ?? 0x5e8e3e, clumps: o.clumps || 7 }, rnd);
+    const bush = bushGeometry(H - cy + cr * 0.5, cr, { dark: o.dark ?? 0x2a4a22, tip: o.tip ?? 0x5e8e3e, clumps: o.clumps || 7, flower: o.flower, flowerRate: o.flowerRate, snow: o.snow, snowCol: o.snowCol ?? 0xe8eef2 }, rnd); // (D205: its flowers, its snow outdoors)
     const bp = bush.attributes.position, bc = bush.attributes.color, base = cy - cr * 0.5;
     for (let i = 0; i < bp.count; i++) { pos.push(bp.getX(i), bp.getY(i) + base, bp.getZ(i)); col.push(bc.getX(i), bc.getY(i), bc.getZ(i)); }
     bush.dispose();
   }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** D205: a lathe of rings (radius, height) — `sides` round, coloured by `col(k)` per band, into pos / col. */
+function latheInto(pos, col, prof, sides, colOf, cx = 0, cz = 0) {
+  for (let k = 0; k + 1 < prof.length; k++) {
+    const [r0, y0] = prof[k], [r1, y1] = prof[k + 1], c = colOf(k);
+    for (let i = 0; i < sides; i++) {
+      const a0 = (i / sides) * Math.PI * 2, a1 = ((i + 1) / sides) * Math.PI * 2, sh = 0.82 + 0.22 * Math.cos(a0 + 0.6);
+      const A = [cx + Math.cos(a0) * r0, y0, cz + Math.sin(a0) * r0], B = [cx + Math.cos(a1) * r0, y0, cz + Math.sin(a1) * r0];
+      const C = [cx + Math.cos(a1) * r1, y1, cz + Math.sin(a1) * r1], D = [cx + Math.cos(a0) * r1, y1, cz + Math.sin(a0) * r1];
+      pos.push(...A, ...D, ...B, ...B, ...D, ...C);
+      for (let q = 0; q < 6; q++) col.push(c.r * sh, c.g * sh, c.b * sh);
+    }
+  }
+}
+
+/**
+ * D205 (user: "the statue must not be 2D — a real model"): a garden statue in pale stone — a square plinth with its
+ * mouldings, a robed figure on it (the robe a lathe flaring to the hem, the torso, the shoulders), its head, an arm
+ * raised holding an urn on its shoulder, the other down along the robe; `snow` whitens what faces up.
+ */
+function statueGeometry(H, R, o) {
+  const pos = [], col = [], stone = new THREE.Color(o.stone ?? 0xc4beb2), dark = stone.clone().multiplyScalar(0.78), snowC = new THREE.Color(0xeef2f6);
+  const ph = H * 0.3, pr = R * 0.95;
+  latheInto(pos, col, [[pr, 0], [pr, ph * 0.12], [pr * 0.84, ph * 0.16], [pr * 0.8, ph * 0.86], [pr * 0.92, ph * 0.9], [pr * 0.92, ph], [0, ph]], 4, (k) => (k === 5 && o.snow ? snowC : k % 2 ? dark : stone));
+  const fh = H - ph, R0 = R * 0.42;
+  latheInto(pos, col, [[R0, ph], [R0 * 0.92, ph + fh * 0.1], [R0 * 0.72, ph + fh * 0.42], [R0 * 0.6, ph + fh * 0.55], [R0 * 0.72, ph + fh * 0.7], [R0 * 0.62, ph + fh * 0.8], [R0 * 0.22, ph + fh * 0.83], [0, ph + fh * 0.83]], 12, (k) => (k === 6 && o.snow ? snowC : stone));
+  latheInto(pos, col, [[0, ph + fh * 0.83], [R0 * 0.2, ph + fh * 0.84], [R0 * 0.34, ph + fh * 0.89], [R0 * 0.3, ph + fh * 0.97], [0, ph + fh]], 10, (k) => (k === 3 && o.snow ? snowC : stone)); // the head
+  const tube = tubeAdder(pos, col), sy = ph + fh * 0.78;
+  tube([R0 * 0.62, sy, 0], [R0 * 0.95, sy + fh * 0.12, R0 * 0.2], R0 * 0.16, R0 * 0.13, stone); // the raised arm
+  latheInto(pos, col, [[0, sy + fh * 0.1], [R0 * 0.22, sy + fh * 0.12], [R0 * 0.3, sy + fh * 0.18], [R0 * 0.16, sy + fh * 0.24], [R0 * 0.22, sy + fh * 0.27], [0, sy + fh * 0.27]], 8, () => dark, R0 * 1.0, R0 * 0.22); // the urn on the shoulder
+  tube([-R0 * 0.62, sy, 0], [-R0 * 0.72, ph + fh * 0.5, R0 * 0.25], R0 * 0.15, R0 * 0.12, stone); // the other arm down
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** D205: a stone urn (its foot, its belly, its lip) with a clipped topiary ball in it; `snow` on the ball's top. */
+function urnGeometry(H, R, o, rnd) {
+  const pos = [], col = [], stone = new THREE.Color(o.stone ?? 0xa9a39a), dark = stone.clone().multiplyScalar(0.75);
+  const uh = H * 0.48, ur = R * 0.62;
+  latheInto(pos, col, [[ur * 0.5, 0], [ur * 0.55, uh * 0.06], [ur * 0.3, uh * 0.16], [ur * 0.36, uh * 0.24], [ur * 0.92, uh * 0.55], [ur, uh * 0.8], [ur * 0.86, uh * 0.9], [ur * 1.04, uh * 0.96], [ur * 1.04, uh], [ur * 0.9, uh]], 14, (k) => (k % 3 === 0 ? dark : stone));
+  const ball = bushGeometry(H - uh * 0.85, R * 0.82, { dark: o.dark ?? 0x1e3a22, tip: o.tip ?? 0x3f6e40, clumps: 6, snow: o.snow ?? 0, snowCol: 0xe8eef2 }, rnd);
+  const bp = ball.attributes.position, bc = ball.attributes.color;
+  for (let i = 0; i < bp.count; i++) { pos.push(bp.getX(i), bp.getY(i) + uh * 0.85, bp.getZ(i)); col.push(bc.getX(i), bc.getY(i), bc.getZ(i)); }
+  ball.dispose();
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -442,7 +495,7 @@ function buildKindTrees(props, shadows) {
     const H = t.h, R = Math.max(t.w, t.d) / 2;
     let seed = 7; for (const ch of type) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
     const rnd = treeRandom({ x: seed % 997, y: seed % 571 });
-    const build = { cypress: cypressGeometry, bare: bareGeometry, bush: bushGeometry, shrub: shrubGeometry, grass: grassGeometry, potted: pottedGeometry }[o.kind] || coniferGeometry; // (D200: bush, shrub, grass; D203: a plant in its pot)
+    const build = { cypress: cypressGeometry, bare: bareGeometry, bush: bushGeometry, shrub: shrubGeometry, grass: grassGeometry, potted: pottedGeometry, statue: statueGeometry, urn: urnGeometry }[o.kind] || coniferGeometry; // (D200: bush, shrub, grass; D203: a plant in its pot)
     const geo = build(H, R, o, rnd);
     const mesh = new THREE.InstancedMesh(geo, kindMaterial(), list.length);
     list.forEach((p, i) => {

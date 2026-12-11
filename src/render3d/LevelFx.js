@@ -150,12 +150,25 @@ export class LevelFx {
   _lab(run, time, faceCam, hero, counts) {
     const sec = run.mode && run.mode.tasks && run.mode.tasks.security;
     if (!sec) return;
-    for (const b of sec.beams) {
-      if (!b.on || counts.lasers >= MAX_LASERS) continue;
-      P.set(b.x0, BEAM_H, b.y0); DIR.set(b.x1 - b.x0, 0, b.y1 - b.y0);
-      const len = DIR.length(); DIR.normalize(); Q.setFromUnitVectors(X_AXIS, DIR); S.set(len, 1.4, 1.4);
-      M.compose(P, Q, S); this.lasers.setMatrixAt(counts.lasers++, M);
+    // D205 (user: "it is not clear what loses it — the corridor looks empty"): a beam that is off is still seen — a faint
+    // line between its emitters; the half second before it lights it flickers (the warning); lit — the bright line
+    if (!this.beamsDim) {
+      const lg = new THREE.BoxGeometry(1, 0.7, 0.7); lg.translate(0.5, 0, 0);
+      this.beamsDim = new THREE.InstancedMesh(lg, new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }), 8);
+      this.beamsDim.frustumCulled = false; this.beamsDim.renderOrder = 9; this.scene.add(this.beamsDim);
     }
+    let dim = 0;
+    const live = sec.live();
+    for (const b of sec.beams) {
+      P.set(b.x0, BEAM_H, b.y0); DIR.set(b.x1 - b.x0, 0, b.y1 - b.y0);
+      const len = DIR.length(); DIR.normalize(); Q.setFromUnitVectors(X_AXIS, DIR);
+      const soon = !b.on && live && sec.lit(b, time + 0.5);
+      if (b.on || (soon && Math.sin(time * 70) > 0)) {
+        if (counts.lasers >= MAX_LASERS) continue;
+        S.set(len, b.on ? 1.4 : 0.9, b.on ? 1.4 : 0.9); M.compose(P, Q, S); this.lasers.setMatrixAt(counts.lasers++, M);
+      } else if (live && dim < 8) { S.set(len, 1.2, 1.2); M.compose(P, Q, S); this.beamsDim.setMatrixAt(dim++, M); }
+    }
+    this.beamsDim.count = dim; this.beamsDim.instanceMatrix.needsUpdate = true;
     const T = sec.tripped, turrets = (run.level.security && run.level.security.turrets) || [];
     if (!T || time - T.at > 1.6) return;
     for (let i = 0; i < turrets.length; i++) {
@@ -454,6 +467,7 @@ export class LevelFx {
   hide() {
     this.cones.count = this.lasers.count = this.glints.count = this.discs.count = this.beams.count = 0;
     if (this.camHeads) this.camHeads.count = this.camMounts.count = this.camPoles.count = 0; // (D199; D204)
+    if (this.beamsDim) this.beamsDim.count = 0; // (D205)
     if (this.heli) this.heli.group.visible = false;
     this.heliGun = null;
     this.strobes.count = this.strobePools.count = 0;

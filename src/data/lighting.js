@@ -35,7 +35,7 @@ const MOODS = {
 };
 
 /** Lights that come with a prop: [kind, forward offset (towards its front), sideways, stretch x, stretch z]. */
-const PROP_LIGHTS = {
+export const PROP_LIGHTS = { // (D205: exported — the chase's knockable lamps draw their own)
   workstation: [['screen', 6, 0, 1.3, 0.9]],
   terminal: [['screen', 4, 0, 1.2, 0.9]],
   console: [['screen', 10, 0, 2.6, 1.0]],

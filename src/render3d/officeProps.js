@@ -535,6 +535,43 @@ const BUILD = {
     for (const z of [-40, 20]) { b.cyl('white', 3.4, 3.4, 13, -B - 3, 20, z, 8); b.box('black', 0.6, 8, 0.6, -B - 2, 33, z); } // fenders over the side
     for (const z of [30, 55]) for (const s of [-1, 1]) b.box('chrome', 1, 7, 1, s * (secs[Math.round((z + L / 2) / L * N)].bd - 3), 36 + 5 * ((z + L / 2) / L) ** 2, z); // the bow rail's posts
   },
+  // D205 (user: "remodel the stage — real things, real places; the bug on the podium itself"): the auction's set —
+  // the auctioneer's rostrum (a walnut lectern: its plinth, its panelled body, its slanted top, a brass plate, a lamp and
+  // a microphone on it), the lot's pedestal (a white plinth, the lot under a glass case), the screen behind the stage,
+  // the clerk's table (a velvet cloth, its ledger)
+  // D205: a pool's sun lounger — its white frame on four legs, its slats, the back raised, a cushion on it
+  pool_lounger(b) {
+    for (const sx of [-1, 1]) { b.box('white', 1.6, 1.6, 58, sx * 9.6, 6, 2); for (const sz of [-26, 26]) b.box('metal', 1.4, 6, 1.4, sx * 9.6, 0, sz); }
+    for (let k = 0; k < 9; k++) b.box('white', 18, 1.2, 4, 0, 7.6, 30 - k * 4.6);
+    b.box('white', 18, 1.4, 22, 0, 8, -18, { rx: 0.7 });
+    b.box('cushion', 17, 2.4, 40, 0, 8.8, 10).box('cushion', 17, 2.2, 18, 0, 10, -17, { rx: 0.7 });
+  },
+  auction_rostrum(b) {
+    b.box('walnutDark', 34, 4, 24, 0, 0, 0);
+    b.box('walnutLight', 30, 32, 20, 0, 4, 0);
+    b.box('walnutDark', 24, 24, 1, 0, 8, 10.2).box('walnutDark', 1.4, 28, 21, -14.6, 6, 0).box('walnutDark', 1.4, 28, 21, 14.6, 6, 0);
+    b.box('walnutDark', 34, 3, 26, 0, 36, -1, { rx: -0.22 });
+    b.box('brass', 12, 4, 0.8, 0, 26, 10.6);
+    b.cyl('brass', 0.7, 0.7, 9, -10, 39, -4, 6).cyl('lampShade', 2.4, 2.8, 2.6, -10, 47, -2, 10);
+    b.cyl('black', 0.5, 0.5, 10, 9, 39, 2, 6, { rx: 0.5 }).cyl('black', 1.1, 1.1, 2.4, 9, 47, 6.4, 8);
+    b.box('white', 9, 0.6, 12, 2, 39.4, -2, { rx: -0.22 });
+  },
+  lot_pedestal(b) {
+    b.box('white', 26, 3, 26, 0, 0, 0).box('cream', 22, 30, 22, 0, 3, 0).box('white', 26, 3, 26, 0, 33, 0);
+    b.box('glass', 18, 16, 18, 0, 36, 0);
+    b.cyl('brass', 3.4, 4.6, 2, 0, 36, 0, 12).cyl('brass', 1.2, 2.2, 9, 0, 38, 0, 10).box('brass', 6, 4, 3, 0, 46, 0); // (the lot: a gilt figurine)
+  },
+  auction_screen(b, p) {
+    const W = p.w || 170;
+    b.box('black', W, 62, 3, 0, 22, 0);
+    b.box('screenGlow', W - 10, 52, 0.6, 0, 27, 1.8);
+    b.box('brass', W + 4, 2, 4, 0, 84, 0.4);
+  },
+  auction_table(b) {
+    b.box('velvet', 54, 18, 22, 0, 4, 0).box('velvet', 56, 2, 24, 0, 22, 0);
+    b.box('walnutDark', 52, 4, 20, 0, 0, 0);
+    b.box('cream', 14, 1.4, 10, -12, 24, 1).box('walnutDark', 4, 2, 9, 14, 24, -2).cyl('walnutDark', 1, 1, 6, 14, 26, 1, 6, { rx: 1.4 }); // (the ledger, the gavel on its block)
+  },
   // D203 (user: a building's doors shut — the mansion's garage): a roller door rolled down — its slats, its guides either
   // side, the drum's housing over it (`w` its width; seen from inside: it stands on the wall's inner face)
   roller_shut(b, p) {

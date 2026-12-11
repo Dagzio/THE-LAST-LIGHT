@@ -186,12 +186,32 @@ const ROCK_TOPS = [...ROCKS.map((r) => [r, ROCK_H]), [[-600, 1400, 0, 2906], 140
  * tops any more (the map's mountain masses round it keep their forest), nor the boulders round them (seen from above
  * they lay on their tops)
  */
+/**
+ * D205 (user: "remodel the stage — real things in real places; the bug's spot on the podium itself, not in an empty
+ * place"): the auction's stage — the auctioneer's rostrum at its left (the bug goes into it), the lot on its pedestal
+ * in the middle under the screen on the back wall, the clerk's table at its right with his ledger, flowers at the back
+ * corners (the old lectern at the stage's edge and its papers gone)
+ */
+const AUCTION_SET = [
+  { type: 'auction_screen', x: 357, y: 188.5, w: 180 }, { type: 'lot_pedestal', x: 357, y: 280 },
+  { type: 'auction_rostrum', x: 266, y: 318 }, { type: 'auction_table', x: 448, y: 318 },
+  { type: 'av_branch_vase', x: 228, y: 212 }, { type: 'av_branch_vase', x: 487, y: 212 },
+  { type: 'av_compact_table_lamp_on', x: 436, y: 316, elev: 24 },
+];
+const STAGE_GONE = (p) => (p.type === 'av_wood_lectern' && Math.abs(p.x - 376) < 4 && Math.abs(p.y - 378) < 4) || (p.type === 'av_menu_papers' && Math.abs(p.x - 376) < 4 && Math.abs(p.y - 339) < 4);
 function offTheTops(props) {
   const inR = (x, y, [x0, y0, x1, y1], m = 0) => x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m;
+  // (D205: suite 3's loveseat and armchairs sealed its door to the hall — against its east wall now, facing in)
+  const SUITE3 = { 'av_suite_loveseat@1655,980': { x: 1762, y: 930, rot: 1 }, 'av_suite_armchair@1629,957': { x: 1712, y: 905, rot: 3 }, 'av_suite_armchair@1678,966': { x: 1712, y: 955, rot: 3 } };
+  props = props.map((p) => { const m = SUITE3[`${p.type}@${Math.round(p.x)},${Math.round(p.y)}`]; return m ? { ...p, ...m } : p; });
   return props.map((p) => (/^av_cctv_(mast|camera)$/.test(p.type) ? { ...p, drawn: false } : p)).filter((p) => { // (D204: the camera's mast and head — drawn by render3d/LevelFx.js, the head turning)
+    if (STAGE_GONE(p)) return false; // (D205)
     if (p.elev > 0 && ROCKS.some((r) => inR(p.x, p.y, r))) return false;
     if (p.elev > 0 && inR(p.x, p.y, [106, 101, 1923, 1147], 90)) return false; // (the mountain's firs at the villa's walls stood over its roof)
     if (p.type === 'alps_boulder') return false; // (the boulders round the outcrops — seen from above they lay on their tops)
+    // (D205, user: "a heap of firs by the locker room's door — and a fir cannot grow on asphalt"): none on the ramp's
+    // asphalt nor the plaza's paving
+    if (/fir|shrub/.test(p.type) && [[2025, 2000, 2257, 2906], [878, 1496, 2257, 2000]].some((r) => inR(p.x, p.y, r))) return false;
     return true;
   });
 }
@@ -299,18 +319,23 @@ const SLAB = (rect, h, top, wall = 'av_concrete') => ({ rect, h, wall, roof: 'fl
 const CAM = (x, y, face, sweep, period, during, h = 100, range = 300, fov = 52) => ({ kind: 'camera', x, y, h, face, sweep, period, range, fov, spot: 1.1, during });
 const ZONE1 = ['pass', 'uniform', 'lift'];
 
-/** The reception's guests: [type, x, y, face] — in twos (civilians: they hide when it starts; 9 — the crowd's triangles). */
+/**
+ * The reception's guests: [type, x, y, face, their round?] — in twos (civilians: they hide when it starts; 9 — the
+ * crowd's triangles). D205 (user: "the guests must not stand still — waiting and walking as people do"): five of them
+ * stroll their rounds — the lounge, from the cocktail tables to the bar, along the bar, round the pool deck, up the
+ * auction's aisle — lingering at each stop (`[x, y, wait s, face]`), the others talk in their twos.
+ */
 const GUESTS = [
   // the lounge round the fireplace and the rug
-  ['guestA', 760, 330, 0.4], ['guestB', 800, 300, PI + 0.4],
+  ['guestA', 760, 330, 0.4, [[760, 330, 7, 0.4], [880, 420, 5, PI / 2], [700, 450, 6, -PI / 2]]], ['guestB', 800, 300, PI + 0.4],
   // the cocktail tables
-  ['guestB', 780, 700, -PI / 2], ['guestC', 930, 800, -PI / 2 + 0.3],
+  ['guestB', 780, 700, -PI / 2, [[780, 700, 8, -PI / 2], [910, 690, 6, PI], [720, 820, 5, 0]]], ['guestC', 930, 800, -PI / 2 + 0.3],
   // the bar
-  ['guestA', 690, 930, -PI / 2], ['guestC', 760, 935, -PI / 2],
+  ['guestA', 690, 930, -PI / 2], ['guestC', 760, 1005, -PI / 2, [[760, 1005, 9, -PI / 2], [880, 1005, 6, -PI / 2]]],
   // the pool deck
-  ['guestC', 1311, 328, 0.2],
+  ['guestC', 1311, 328, 0.2, [[1311, 328, 7, 0.2], [1340, 230, 5, 0], [1280, 400, 6, -PI / 2]]],
   // the auction hall's rows (waiting)
-  ['guestB', 364, 560, -PI / 2], ['guestA', 364, 619, -PI / 2], // (D200: in the aisle between the rows — set on a grid)
+  ['guestB', 364, 560, -PI / 2], ['guestA', 364, 619, -PI / 2, [[364, 619, 9, -PI / 2], [364, 770, 6, -PI / 2]]], // (D200: in the aisle between the rows — set on a grid)
 ];
 
 export const VILLA = {
@@ -397,6 +422,7 @@ export const VILLA = {
 
   props: offTheTops([...PROPS, ...LOCKER_DRESS, ...GARAGE_DRESS, ...rockDress(),
     { type: 'roller_shut', x: 2013.5, y: 2560, w: 240, rot: 1 }, // D203: the garage's vehicle entrance shut (its door beside it — level.stairs)
+    ...AUCTION_SET, // D205
     // D200 (the audit VI-10: the plaza's and the ramp's pools lay on bare paving): street lights over them
     ...[1200, 1500, 1800, 2100].map((x) => ({ type: 'street_light', x, y: 1586, rot: 0 })), { type: 'street_light', x: 960, y: 1655, rot: 0 },
     ...[2380, 2700].map((y) => ({ type: 'street_light', x: 2200, y, rot: 1 })),
@@ -439,7 +465,7 @@ export const VILLA = {
     // the security chief: his round — his office, the bar, the lounge, the pool's gate (the key in his pocket)
     { type: 'villaChief', x: 1570, y: 560, angle: PI, tag: 'chief', patrol: [[1570, 560, 5, PI / 2], [1350, 560, 0], [1000, 900, 6, PI / 2], [892, 518, 5, -PI / 2], [1284, 484, 4, -PI / 2]] },
     // the guests
-    ...GUESTS.map(([type, x, y, angle]) => ({ type, x, y, angle, noCone: true, civilian: { hide: [x, y], hideFace: angle, calm: 12, near: 480 } })),
+    ...GUESTS.map(([type, x, y, angle, patrol]) => ({ type, x, y, angle, noCone: true, ...(patrol ? { patrol } : {}), civilian: { hide: [x, y], hideFace: angle, calm: 12, near: 480 } })),
   ],
 
   pickups: [
@@ -448,7 +474,7 @@ export const VILLA = {
     { id: 'uniform', kind: 'inspect', task: 'uniform', x: 1395, y: 2030, h: 50, dialogue: 'vl.uniform' },
     // the bugs: the bar's counter, the podium (the organiser's), the buyer's case in suite 2
     { id: 'bug_bar', kind: 'plant', task: 'bugs', bug: true, x: 900, y: 905, h: 40, ch: 0, dormant: true },
-    { id: 'bug_podium', kind: 'plant', task: 'bugs', bug: true, x: 370, y: 270, h: 40, ch: 0, dormant: true },
+    { id: 'bug_podium', kind: 'plant', task: 'bugs', bug: true, x: 266, y: 298, h: 44, ch: 40, dormant: true }, // (D205: in the rostrum — reached from behind it)
     { id: 'bug_case', kind: 'plant', task: 'bugs', bug: true, x: 1440, y: 900, h: 24, ch: 0, dormant: true },
   ],
 

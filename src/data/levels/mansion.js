@@ -220,6 +220,8 @@ const SHUT = [[784, 1730, 1920, 1730], [152, 1730, 784, 1730], [1920, 1116, 1920
 const shutDoors = (w) => (SHUT.some((q) => q[0] === w.x0 && q[1] === w.y0 && q[2] === w.x1 && q[3] === w.y1) ? { ...w, gaps: [] } : w);
 const GONE_WAYS = new Set(['conservatory|terrace', 'hall_c|terrace', 'kitchen|side_e', 'garage|drive']);
 const LEAVES = [['y', 784, 1282, 1346, 1], ['y', 1576, 1251, 1315, 1]];
+// D205: the grand stair's banisters, its newel posts and their lanterns gone with it
+const STAIR_GONE = (p) => p.x > STAIR[0] - 20 && p.x < STAIR[2] + 20 && p.y > STAIR[1] - 20 && p.y < STAIR[3] + 20 && /foyer_banister|fence_pier|pier_lantern/.test(p.type);
 // the garage's two roller doors, shut (seen from inside), a door between them
 const ROLLERS = [{ type: 'roller_shut', x: 310, y: 282, w: 220 }, { type: 'roller_shut', x: 670, y: 282, w: 220 }];
 
@@ -254,7 +256,7 @@ export const MANSION = {
   lighting: { hemi: 0.66, key: 0.7, exposure: 0.94, /* D203 (user: the night levels a little lighter) */ sky: 0x8ea4cc, ground: 0x1c2029, sun: 0xb8c8e6, background: 0x04060a },
   blocks: [
     ...PATHS.map((r) => ({ rect: r, h: 0.3, wall: 'masonry', roof: 'flat', top: 'em_gravel', lip: false })),
-    ...TREADS,
+    // (D205, user: "the steps with their rails that lead nowhere — remove them altogether": the grand stair gone)
   ],
 
   zones: ([
@@ -297,8 +299,7 @@ export const MANSION = {
     W(1336, 1116, 1336, 1730, 'panelling', [[1323, 1387], [1468, 1532]]), W(1336, 1408, 1920, 1408, 'panelling', [[1744, 1808]]),
     W(1576, 1116, 1576, 1408, 'panelling', [[1251, 1315]]),
     // the grand stair walled off (it leads up to the floor above)
-    W(STAIR[0], STAIR[1], STAIR[2], STAIR[1], 'edge'), W(STAIR[0], STAIR[1], STAIR[0], STAIR[3], 'edge'),
-    W(STAIR[2], STAIR[1], STAIR[2], STAIR[3], 'edge'), W(STAIR[0], STAIR[3], STAIR[2], STAIR[3], 'edge'),
+    // (D205: the grand stair's walls gone with it — the hall open)
     // the study (its door to the garage's stair) and the garage (its two roller doors open to the driveway)
     W(122, 696, 122, 1116, 'ashlar'), W(876, 696, 876, 1116, 'ashlar'), W(122, 696, 876, 696, 'panelling', [[790, 850]]),
     W(122, 271, 122, 696, 'garage_wall'), W(876, 271, 876, 696, 'garage_wall'), W(122, 271, 876, 271, 'garage_wall', [[200, 420], [560, 780]]),
@@ -330,8 +331,13 @@ export const MANSION = {
   ]).filter((o) => !GONE_WAYS.has(o.zones.join('|'))), // (D203: through the doors)
 
   props: [
-    ...fillRails(gateAndPiers(rebuildHedges(fixMansion(MANSION_PROPS))), RAIL_WALLS), // (D173: the gate's leaves, the piers' lanterns; D200: the layout's fixes, the rails' holes filled)
+    ...fillRails(gateAndPiers(rebuildHedges(fixMansion(MANSION_PROPS))), RAIL_WALLS).filter((p) => !STAIR_GONE(p)), // (D173: the gate's leaves, the piers' lanterns; D200: the layout's fixes, the rails' holes filled; D205: no stair)
     ...doorLeaves(LEAVES, 'em_timber_door_open'), ...ROLLERS, // D203
+    // D205: where the grand stair stood — the hall's sitting place (its rug, two leather sofas facing over a table with
+    // flowers, the lamps either side), the hall no longer an empty floor
+    { type: 'em_rug_study', x: 1005, y: 1490, w: 200, d: 150 }, { type: 'em_leather_sofa', x: 1005, y: 1432, rot: 0 }, { type: 'em_leather_sofa', x: 1005, y: 1548, rot: 2 },
+    { type: 'em_conservatory_table', x: 1005, y: 1490, w: 28, d: 28 }, { type: 'em_flower_centerpiece', x: 1005, y: 1490, elev: 16.5 },
+    { type: 'em_study_floor_lamp_on', x: 925, y: 1440 }, { type: 'em_study_floor_lamp_on', x: 1085, y: 1540 },
     // D200 (the audit B, MA-02: 15 spruces in the 1294 × 845 wood east of the garage — L05-2 is a dense wood): 26 more,
     // 75 apart at least, off the drive (x 1960–2120) and the walls (3D, one instanced mesh a kind — trainingTree.js)
     ...[[1182, 947], [1906, 357], [1751, 763], [1877, 910], [1327, 917], [1936, 440], [1835, 485], [1891, 1022], [1361, 796], [1535, 476], [1874, 578], [1947, 557], [1551, 855],
