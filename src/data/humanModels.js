@@ -134,7 +134,7 @@ export const GUN_MODELS = {
   // pictures, painted with them): built in game units at their real length (need.txt), the barrel +X — grip / tip on the
   // bore line, `hand` the palm under it (the pistol grip's top / the stock's wrist). The bolt-action rifle is every
   // sniper rifle's (the M24; the DMR and the AM-50 until their own; the enemy marksman's).
-  sniper: { file: `${DIR}guns/sniperBolt.glb`, rotY: 0, grip: [9.32, 2.21, 0], tip: [34.5, 2.21, 0], length: 25.18, hand: [0, -0.29], size: 1 },
+  sniper: { file: `${DIR}guns/sniperBolt.glb`, rotY: 0, grip: [9.32, 2.22, 0], tip: [34.5, 2.22, 0], length: 25.18, hand: [0, -0.3], size: 1 },
   shotgunPump: { file: `${DIR}guns/shotgunPump.glb`, rotY: 0, grip: [9.9, 5.43, 0], tip: [30, 5.43, 0], length: 20.1, hand: [0, -2.17], size: 1 },
   shotgunDouble: { file: `${DIR}guns/shotgunDouble.glb`, rotY: 0, grip: [5.99, 2.81, 0], tip: [31.5, 2.81, 0], length: 25.52, hand: [0, -0.95], size: 1 },
   shotgunAuto: { file: `${DIR}guns/shotgunAuto.glb`, rotY: 0, grip: [10.88, 9.03, 0], tip: [29.4, 9.03, 0], length: 18.52, hand: [0, -3.96], size: 1 },
