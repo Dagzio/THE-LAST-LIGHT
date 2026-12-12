@@ -173,6 +173,35 @@ export const WEAPONS = {
     damage: 34, fireInterval: 1.6, burst: 1, magazineSize: 5, reloadDuration: 2.5, range: 1700,
     projectileSpeed: 2600, spreadAngle: 0.4, pelletsPerShot: 1, critChance: 0, critMultiplier: 1, penetrationCount: 0,
   },
+  // D210 (BOSS_D167.md): the "Shadows" — Elliot's men (the platform, the lighthouse): a rifle a little harder than the
+  // cleaners'; the bosses' guns (data/bosses.js). Varga's machine gun — one long burst empties it: the reload is his
+  // open window. Elliot's three: the bolt rifle on the gallery (the lighthouse's beam shows him the hero), the SMG in the
+  // dark, the shotgun in the lamp room.
+  enemy_shadow: {
+    id: 'enemy_shadow', gun: 'rifle', hostile: true, drops: 'rifle',
+    damage: 4.5, fireInterval: 0.11, burst: 3, magazineSize: 27, reloadDuration: 2.0, range: 600,
+    projectileSpeed: 760, spreadAngle: 7, pelletsPerShot: 1, critChance: 0, critMultiplier: 1, penetrationCount: 0,
+  },
+  boss_lmg: {
+    id: 'boss_lmg', gun: 'rifle', hostile: true, drops: 'rifle',
+    damage: 3.4, fireInterval: 0.09, burst: 14, magazineSize: 14, reloadDuration: 2.2, range: 620,
+    projectileSpeed: 760, spreadAngle: 9, pelletsPerShot: 1, critChance: 0, critMultiplier: 1, penetrationCount: 0,
+  },
+  boss_sniper: {
+    id: 'boss_sniper', gun: 'rifle', model: 'sniper', hostile: true, drops: null,
+    damage: 30, fireInterval: 1.6, burst: 1, magazineSize: 99, reloadDuration: 2.5, range: 1900,
+    projectileSpeed: 2600, spreadAngle: 0.4, pelletsPerShot: 1, critChance: 0, critMultiplier: 1, penetrationCount: 0,
+  },
+  boss_smg: {
+    id: 'boss_smg', gun: 'smg', hostile: true, drops: null,
+    damage: 5, fireInterval: 0.1, burst: 4, magazineSize: 24, reloadDuration: 1.8, range: 420,
+    projectileSpeed: 720, spreadAngle: 8, pelletsPerShot: 1, critChance: 0, critMultiplier: 1, penetrationCount: 0,
+  },
+  boss_shotgun: {
+    id: 'boss_shotgun', gun: 'rifle', model: 'shotgunAuto', hostile: true, drops: null,
+    damage: 3.2, fireInterval: 0.95, burst: 1, magazineSize: 5, reloadDuration: 2.3, range: 260,
+    projectileSpeed: 700, spreadAngle: 12, pelletsPerShot: 6, critChance: 0, critMultiplier: 1, penetrationCount: 0,
+  },
 };
 
 /**
@@ -200,6 +229,8 @@ export const DROP_POOLS = {
   enemy_rifle: ['rifle', 'rifle_ak', 'rifle_carbine', 'rifle_battle', 'smg', 'smg_fast', 'smg_heavy', 'smg_pdw'],
   enemy_heavy: ['lmg', 'rifle_battle', 'rifle_ak'],
   enemy_shotgun: ['shotgun', 'shotgun_auto', 'shotgun_double'],
+  enemy_shadow: ['rifle_battle', 'lmg', 'rifle_carbine', 'sniper_dmr'], // D210: Elliot's men carry the best (BOSS_D167.md)
+  boss_lmg: ['lmg'],
 };
 
 /** D167: rounds a pick of a drop gives — in the class's range, never a multiple of 5 (11, 13, 19… not 10, 15, 20). */

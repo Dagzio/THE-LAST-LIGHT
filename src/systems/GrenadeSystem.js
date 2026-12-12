@@ -141,7 +141,8 @@ export class GrenadeSystem {
     const x = g.x1, y = g.y1;
     this.blasts.push({ type: g.type, x, y, r: G.radius, at: time });
     for (const e of enemies) {
-      if (!e.alive || e.tied || e.protect || (e.onlyBy && !e.onlyBy.includes(g.type))) continue; // (D165: nor one to be kept alive) // (D161: a tied man — out of the fight; the sniper's cab — out of reach)
+      if (g.hostile) break; // D210: a boss's grenade hurts the hero only
+      if (!e.alive || e.tied || e.protect || e.shielded || (e.onlyBy && !e.onlyBy.includes(g.type))) continue; // (D165: nor one to be kept alive) // (D161: a tied man — out of the fight; the sniper's cab — out of reach)
       const dx = e.x - x, dy = e.y - y, d = Math.hypot(dx, dy);
       if (d > G.radius + e.radius) continue;
       if (this.world && !this.world.clear(x, y, e.x, e.y)) continue; // walls / closed doors shield
@@ -158,7 +159,7 @@ export class GrenadeSystem {
       const dx = player.x - x, dy = player.y - y, d = Math.hypot(dx, dy);
       if (d <= G.radius + player.radius && (!this.world || this.world.clear(x, y, player.x, player.y))) {
         const falloff = 1 - 0.5 * Math.min(1, d / G.radius);
-        const res = computeDamage(G.damage * falloff * GRENADE_RULES.selfDamageMult, G, NO_ARMOR, NEUTRAL_MODIFIERS, this.rng);
+        const res = computeDamage(g.hostile ? g.damage * falloff : G.damage * falloff * GRENADE_RULES.selfDamageMult, G, NO_ARMOR, NEUTRAL_MODIFIERS, this.rng); // (D210: a boss's — its own damage)
         const applied = player.applyDamage(res.amount, time);
         if (applied > 0) this.events.emit('playerHit', player.x, player.y, applied, g.type, Math.atan2(dy, dx));
       }
@@ -172,6 +173,19 @@ export class GrenadeSystem {
     this.events.emit('hit', e.x, e.y, res.amount, false, e, 0);
     if (killed) this.events.emit('kill', e, time);
     return killed;
+  }
+
+  /**
+   * D210: a boss throws a grenade from (x0, y0) at (tx, ty): it flies as the hero's do (its way, its bounces), bursts
+   * `fuse` s at least after the throw and hurts only the hero (`damage` at its centre).
+   */
+  throwHostile(x0, y0, tx, ty, time, fuse, damage) {
+    const way = GrenadeSystem.path(this.world, x0, y0, tx, ty, { pts: [], dt: [], bounces: 0 });
+    const n = way.pts.length;
+    let t1 = time;
+    for (const d of way.dt) t1 += d;
+    this.flying.push({ type: 'frag', hostile: true, damage, x0, y0, x1: way.pts[n - 2], y1: way.pts[n - 1], t0: time, t1: Math.max(t1, time + fuse), pts: way.pts, dt: way.dt, bounces: way.bounces });
+    this.events.emit('grenadeThrow', 'frag', x0, y0, true);
   }
 
   clear() {

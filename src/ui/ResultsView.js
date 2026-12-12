@@ -9,7 +9,7 @@ const LINE_MS = 520;   // count-up time of one line
 const GAP_MS = 170;    // pause before the next line
 const easeOut = (k) => 1 - (1 - k) * (1 - k) * (1 - k);
 /** D148: a story sub-task's failure (run.defeat) → its line under FAILED. */
-const FAIL_LINES = { targetKilled: 'fail.targetKilled', escaped: 'fail.escaped', crew: 'fail.crew', alarmRaised: 'fail.alarmRaised', timeout: 'fail.timeout', protectedKilled: 'fail.protectedKilled', tailLost: 'fail.tailLost', tailSpotted: 'fail.tailSpotted', courierAlarm: 'fail.courierAlarm', carWrecked: 'fail.carWrecked', ferryMissed: 'fail.ferryMissed', sokolKilled: 'fail.sokolKilled', civilianKilled: 'fail.civilianKilled', dealBroken: 'fail.dealBroken', agentKilled: 'fail.agentKilled', stationAlarm: 'fail.stationAlarm', stationSpotted: 'fail.stationSpotted', villaAlarm: 'fail.villaAlarm', disguiseBlown: 'fail.disguiseBlown', lockdown: 'fail.lockdown', mirekKilled: 'fail.mirekKilled' }; // (D204: the Alps' reasons were missing — no line shown) // (D185: the station) // (D165; D176: the tail; D177: the chase; D184: the factory's deal)
+const FAIL_LINES = { targetKilled: 'fail.targetKilled', escaped: 'fail.escaped', crew: 'fail.crew', alarmRaised: 'fail.alarmRaised', timeout: 'fail.timeout', protectedKilled: 'fail.protectedKilled', tailLost: 'fail.tailLost', tailSpotted: 'fail.tailSpotted', courierAlarm: 'fail.courierAlarm', carWrecked: 'fail.carWrecked', ferryMissed: 'fail.ferryMissed', sokolKilled: 'fail.sokolKilled', civilianKilled: 'fail.civilianKilled', dealBroken: 'fail.dealBroken', agentKilled: 'fail.agentKilled', stationAlarm: 'fail.stationAlarm', stationSpotted: 'fail.stationSpotted', villaAlarm: 'fail.villaAlarm', disguiseBlown: 'fail.disguiseBlown', lockdown: 'fail.lockdown', mirekKilled: 'fail.mirekKilled', published: 'fail.published', platformLost: 'fail.platformLost', platformSeen: 'fail.platformSeen' }; // (D210: the finale) // (D204: the Alps' reasons were missing — no line shown) // (D185: the station) // (D165; D176: the tail; D177: the chase; D184: the factory's deal)
 /** The line under a won level's title (the office keeps result.wonText). */
 const WON_LINES = { training: 'result.trainingWon', flat: 'result.flatWon', terminal: 'result.terminalWon', factory: 'result.factoryWon', mansion: 'result.mansionWon', bazaar: 'result.bazaarWon', station: 'result.stationWon', chase: 'result.chaseWon' }; // (D185: levels 4–8 showed the office's line)
 
@@ -109,7 +109,7 @@ export class ResultsView {
     } else {
       el.title.textContent = s.won ? T('victory.title') : T('defeat.player');
       // (D131: the training base's own line — result.wonText is the office's "the drive is ours")
-      el.sub.textContent = s.won ? T(congrats ? 'congrats.text' : WON_LINES[s.mapId] || 'result.wonText') : ''; // (D148: each level its own line)
+      el.sub.textContent = s.won ? T(s.ending ? `ending.${s.ending}` /* D210: the final choice's own line */ : congrats ? 'congrats.text' : WON_LINES[s.mapId] || 'result.wonText') : ''; // (D148: each level its own line)
       el.stamp.textContent = T(s.won ? 'result.victory' : 'result.defeat');
       // lines: [labelKey, target, format] — KILL LIST (D78): time, kills, accuracy, damage taken (+ best time on a win)
       rows = [

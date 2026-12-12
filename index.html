@@ -120,6 +120,9 @@
         <span class="hud-obj-kicker" id="hudObjKicker"></span>
         <b class="hud-obj-text" id="hudObjText"></b>
       </div>
+      <!-- D210: a boss's health with its phases' ticks; the upload of the list (the lighthouse) -->
+      <div class="boss-bar" id="bossBar"><b class="boss-name" id="bossName"></b><i class="boss-track"><i class="boss-fill" id="bossFill"></i><span class="boss-marks" id="bossMarks"></span><span class="boss-note" id="bossNote"></span></i></div>
+      <div class="upload-bar" id="uploadBar"><b data-i18n="hud.upload"></b><i class="upload-track"><i class="upload-fill" id="uploadFill"></i></i><span class="upload-pct" id="uploadPct"></span></div>
       <!-- D85 stealth: the alert scale (calm → suspicion → search → alarm) and how visible the hero is -->
       <div class="stealth-hud" id="stealthHud">
         <span class="alert-pips" id="alertPips"><i></i><i></i><i></i><i></i></span>
@@ -134,7 +137,7 @@
 
     <!-- Phone call card (briefing at the start, the turn after the drive). Never pauses, never takes taps. -->
     <div class="intro-card call-card" id="introCard" aria-live="polite">
-      <span class="intro-ico" id="introIco"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z"/></svg></span>
+      <span class="intro-ico" id="introIco"><img class="intro-face" id="introFace" alt="" hidden draggable="false"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z"/></svg></span>
       <span class="intro-body">
         <span class="intro-kicker" id="introKicker"></span>
         <b class="intro-title" id="introTitle"></b>

@@ -273,6 +273,7 @@ export class Game {
       won: r.victory, reason: r.defeat, mapId: r.mapId, mapNameKey: r.level.nameKey, modeId: r.modeId,
       time: r.stats.time, kills: r.stats.kills, shots: r.stats.shotsFired, hits: r.stats.hits,
       damageTaken: Math.round(r.stats.damageTaken), ghost: !r.stats.spotted,
+      ending: r.stats.ending || null, // D210: the final choice (ui/ResultsView.js: its line)
       best: r.modeId === 'mission' ? this.progress.profile.bestTimes[r.mapId] || 0 : mb ? mb.time : 0,
       last: r.victory && isLastLevel(r.mapId) && r.modeId !== 'survival',
       // D85: stealth — medals, intel, takedowns; survival — threat, best kills, a new record

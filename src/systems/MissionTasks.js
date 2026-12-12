@@ -86,6 +86,8 @@ import { Wading } from './Wading.js';
 import { LabSecurity } from './LabSecurity.js';
 import { Fires } from './Fires.js';
 import { Chase } from './Chase.js';
+import { Boss } from './Boss.js';
+import { Hazards } from './Hazards.js';
 import { openAirMap, openAirDistance } from '../core/openAir.js';
 import { BLOCK } from './Collision.js';
 
@@ -171,6 +173,26 @@ export class MissionTasks {
       const air = openAirMap(run.level, true), B = run.level.blizzard;
       run.ai.weather = { sight: B.sight ?? 0.8, noise: B.noise ?? 0.5, open: (x, y) => openAirDistance(air, x, y) === 0 };
     }
+    // D210 (the platform, the lighthouse — STORY_DESIGN_D133.md levels 11–13): the storm's lightning (level.storm:
+    // { every: [a, b], flash, sight, noise } — a flash shows everything: the guards see × sight for `flash` s; the rain
+    // covers noise ×); the dark once the generator is cut (level.dark: { when: <fact>, level, sight, torches });
+    // the sea's wave and the steam (systems/Hazards.js); the upload (level.upload); the bosses (systems/Boss.js); the
+    // words said on the air without a pause (an objective's `say`: [[s after its start, speaker, locale key]…])
+    const SL = run.level.storm, DK = run.level.dark;
+    this.storm = SL ? { nextAt: SL.first ?? 5, until: -Infinity, at: -Infinity } : null;
+    this.dark = false;
+    if (DK && !(DK.when in run.has)) run.has[DK.when] = false;
+    if (SL || DK) {
+      const T = this;
+      run.ai.weather = {
+        open: () => true, noise: (SL && SL.noise) || 1,
+        get sight() { return (T.flashing(run.lastTime) ? (SL && SL.sight) || 1 : 1) * (T.dark ? DK.sight ?? 1 : 1); },
+      };
+    }
+    this.hazards = run.level.hazards ? new Hazards(run) : null;
+    this.upload = run.level.upload ? { t: 0, boost: 1 } : null;
+    this.boss = run.level.objectives.some((o) => o.type === 'boss') ? new Boss(run, this) : null;
+    this.says = [];
     this._unsubs = [
       run.events.on('escaped', (e) => { if (e && e.capture && !run.over) run._setDefeat('escaped'); }),
       run.events.on('kill', (e) => { if (e && e.capture && !e.captured && !run.over) run._setDefeat('targetKilled'); }),
@@ -305,6 +327,41 @@ export class MissionTasks {
   _foundOf(task) {
     const h = this.hidden[task];
     return Array.isArray(h) ? h.filter((id) => { const pk = this.run.pickups.find((q) => q.def.id === id); return pk && pk.taken; }).length : 0;
+  }
+
+  /** D210: a lightning flash is on (everything shown). */
+  flashing(time) { return !!this.storm && time < this.storm.until; }
+
+  /** D210: the flash's brightness for the picture (0…1: two strokes, the second weaker). */
+  flash() {
+    const S = this.storm, D = this.run.level.storm;
+    if (!S || !D) return 0;
+    const k = (this.run.lastTime - S.at) / D.flash;
+    if (k < 0 || k >= 1) return 0;
+    return k < 0.25 ? 1 - k * 2 : k < 0.4 ? 0.15 : k < 0.6 ? 0.8 - (k - 0.4) * 2 : Math.max(0, 0.4 * (1 - k) / 0.4);
+  }
+
+  /** D210: how dark the level is now (the generator cut) — the picture's own darkness, 0…1. */
+  darkness() { const D = this.run.level.dark; return this.dark && D ? D.level ?? 0.7 : 0; }
+
+  /** D210: a line on the air (no pause: the HUD's call card) — the speaker (data/dialogues.js SPEAKERS), its locale key. */
+  radio(who, key, secs = 0) { this.run.events.emit('radio', who, key, secs); }
+
+  /** D210: the boss's bar for the HUD (systems/Boss.js view) or null. */
+  bossView() { return this.boss ? this.boss.view() : null; }
+
+  /** D210: the upload for the HUD — { frac 0…1, fast } or null (none on the level / not running). */
+  uploadView() {
+    const U = this.run.level.upload, u = this.upload;
+    if (!U || !u || !this._uploadOn()) return null;
+    const V = this._upView || (this._upView = { frac: 0, fast: false });
+    V.frac = Math.min(1, u.t / U.duration); V.fast = u.boost > 1;
+    return V;
+  }
+
+  _uploadOn() {
+    const U = this.run.level.upload, has = this.run.has;
+    return !!U && !(U.from && has[U.from] !== true) && !(U.until && has[U.until] === true);
   }
 
   /** D165: the game's speed now — a breach's slow motion (game time ×scale for `real` s of the screen), else 1. */
@@ -589,6 +646,7 @@ export class MissionTasks {
     if (pk.def.kind === 'photo') { this._photoHold(pk, input, dt, time); return; } // D165
     if (pk.def.kind === 'activate') {
       this.searching = null;
+      if (o && o.type === 'choice' && pk.def.task === o.id) { if (input.consumePressed('interact')) this._choose(pk, o, time); return; } // D210
       if (pk.def.task === 'alarm') { if (this.alarm === 'on' && input.consumePressed('interact')) this._cutAlarm(pk); return; } // D146
       if (o && o.type === 'hold' && o.activate === pk.def.id && !this.activated && input.consumePressed('interact')) this._activate(pk, time);
       return;
@@ -629,6 +687,10 @@ export class MissionTasks {
     pk.plantedAt = time;
     this.planted.add(pk.def.id);
     run.events.emit('planted', pk.def.id);
+    // D210: a relay mast blown — the upload falls back (the lighthouse); its words
+    if (pk.def.rollback > 0 && this.upload) { this.upload.t = Math.max(0, this.upload.t - pk.def.rollback); run.events.emit('uploadBack', pk.def.id); }
+    if (pk.def.blast) run.events.emit('grenadeBlast', 'frag', pk.def.x, pk.def.y, 120);
+    if (pk.def.say) this.radio(pk.def.say[0], pk.def.say[1]);
     if (o && o.type === 'breach' && o.id === pk.def.task) { this.fuseAt = time + (o.fuse || TASKS.breach.fuse); run.events.emit('breachArmed', pk.def.id); return; } // D165
     if (o && o.type === 'plant' && o.id === pk.def.task && this._plants(o).every((q) => q.planted)) {
       if (o.gives) run.give(o.gives, time);
@@ -751,6 +813,38 @@ export class MissionTasks {
     run.events.emit('taskWave', n, pt);
   }
 
+  /** D210: [ВЫБОР] the final decision — one of the choice's two switches pressed: the run's ending, the objective done. */
+  _choose(pk, o, time) {
+    const run = this.run;
+    run.ending = pk.def.ending || pk.def.id;
+    run.stats.ending = run.ending;
+    for (const q of run.pickups) if (q.def.task === o.id) q.taken = true;
+    run.events.emit('ending', run.ending);
+    if (pk.def.gives) run.give(pk.def.gives, time);
+    if (o.done) run.has[o.done] = true;
+    if (o.victory) run._setVictory();
+  }
+
+  /** D210: the storm's lightning; the dark; the upload; the words due on the air. */
+  _weatherUpdate(dt, time) {
+    const run = this.run, S = this.storm, SL = run.level.storm, D = run.level.dark;
+    if (S && time >= S.nextAt) {
+      S.at = time; S.until = time + SL.flash;
+      S.nextAt = time + SL.every[0] + this.rng.next() * (SL.every[1] - SL.every[0]);
+      run.events.emit('lightning');
+    }
+    const dark = !!D && run.has[D.when] === true && !(D.until && run.has[D.until] === true); // (`until`: a fact that ends it — the lamp room's own light)
+    if (dark && !this.dark) run.events.emit('lightsOut');
+    this.dark = dark;
+    if (dark && D.torches !== false) for (const e of run.enemies) if (e.alive && !e.torch && !e.boss && !e.type.unarmed && !e.civilian) e.torch = true; // (their torches on — those who come later too)
+    const U = run.level.upload, u = this.upload;
+    if (u && this._uploadOn()) {
+      u.t += dt * u.boost;
+      if (u.t >= U.duration) { run._setDefeat(U.fail || 'published'); return; }
+    }
+    for (let i = this.says.length - 1; i >= 0; i--) if (time >= this.says[i].at) { const q = this.says.splice(i, 1)[0]; this.radio(q.who, q.key); }
+  }
+
   _activate(pk, time) {
     const run = this.run, o = this.objective;
     this.activated = true;
@@ -773,6 +867,8 @@ export class MissionTasks {
     if (this.water) this.water.update(dt, time); // D176
     if (this.security) this.security.update(dt, time); // D198
     if (this.blaze) this.blaze.update(dt, time); // D198
+    this._weatherUpdate(dt, time); // D210
+    if (this.hazards) this.hazards.update(dt, time); // D210
     if (run.over) return;
     if (time >= this.timerEnd && !(this.chase && (this.chase.inAir || this.chase.landed))) { this._timeOut(o); return; } // D165 (QA D190: not in the air over the water — the jump is made)
     if (time >= this.fuseAt) this._breach(o, time); // D165
@@ -783,6 +879,8 @@ export class MissionTasks {
     if (o.spotFail && this._fighting()) { run._setDefeat(o.spotFail); return; } // D185: seen on the alarm
     if (this.lights) this.lights.update(dt, time); // D148
     if (this.pending.length) this._pendingUpdate(time); // D150
+    if (o.type === 'boss') { if (this.boss) this.boss.update(dt, time); return; } // D210: a phase of his fight
+    if (o.type === 'choice') return; // D210: done by E at one of its switches (preUpdate)
     // D145: 'reach' — done once the hero is in its room (the parking crossed: on the service stairs)
     if (o.type === 'reach' && ((o.room && [].concat(o.room).includes(run.levelWorld.zoneAt(p.x, p.y))) || (o.zone && inRect(o.zone, p.x, p.y))) && this._escorted(o)) { run.has[o.done] = true; return; } // (D169: or any of a list — the hall's grid of rooms; D197: or its rect; D198: with the man led out)
     // D148: the other sub-tasks of Marseille
@@ -857,6 +955,13 @@ export class MissionTasks {
       return best ? out : null;
     };
     if (o.type === 'inspect') { const r = nearest(this._spots(o).filter((pk) => !pk.taken), (pk) => [pk.def.x, pk.def.y]); if (r) return r; }
+    if (o.type === 'boss') { // D210: the boss himself — while he can be seen
+      const e = this.boss && this.boss.e;
+      if (!e || !e.alive || e.hidden) return null;
+      out.x = e.x; out.y = e.y; out.elev = e.elev || 0;
+      return out;
+    }
+    if (o.type === 'choice') { const r = nearest(run.pickups.filter((pk) => pk.def.task === o.id && !pk.taken), (pk) => [pk.def.x, pk.def.y]); if (r) return r; } // D210
     if (o.type === 'plant' || (o.type === 'breach' && !Number.isFinite(this.fuseAt))) { const r = nearest(this._plants(o).filter((pk) => !pk.planted), (pk) => [pk.def.x, pk.def.y]); if (r) return r; } // D165
     if (o.type === 'photo' && photoSpotAt(o, p.x, p.y)) return null; // D165: in its zone — no marker (D173: or a spot)
     if (o.type === 'clear') {
@@ -899,6 +1004,7 @@ export class MissionTasks {
     // the scene's spots wait (dormant) until their objective — then the white dots come up
     if (o.type === 'inspect') for (const pk of this._spots(o)) if (!this.inspected.has(pk.def.id)) pk.taken = false;
     if (o.type === 'plant' || o.type === 'breach') for (const pk of this._plants(o)) if (!pk.planted) pk.taken = false; // D165
+    if (o.type === 'choice') for (const pk of run.pickups) if (pk.def.task === o.id) pk.taken = false; // D210: its two switches
     this.fuseAt = Infinity;
     for (const e of run.enemies) if (e.wakeOn === o.id) e.active = true; // (the crane's sniper: from his duel on)
     for (const pk of run.pickups) if (pk.def.wakeOn === o.id && pk.openedAt < 0) pk.taken = false; // (the bath's stash: after the call)
@@ -909,6 +1015,8 @@ export class MissionTasks {
     const run = this.run, o = this.objective;
     if (!o) return;
     this._spawnFor(o);
+    if (this.boss) { if (o.type === 'boss') this.boss.begin(o); else this.boss.rest(run.objectiveIndex); } // D210
+    this.says = (o.say || []).map(([d, who, key]) => ({ at: run.lastTime + d, who, key })); // D210: its words on the air
     this.timerEnd = o.timer > 0 ? run.lastTime + o.timer : Infinity; // D165: its time limit (again on a restart)
     if (o.type === 'blackout') { this.blackoutAt = run.lastTime; this.blackoutDone = false; run.events.emit('blackout', o.id); } // D165
     if (o.alarm && this.alarm === null && run.level.alarm) this._raiseAlarm(run.lastTime); // D165: the siren at its start
@@ -962,6 +1070,7 @@ export class MissionTasks {
       lights: this.lights ? this.lights.snap() : null,
       planted: [...this.planted], // D165: the charges left on the wagons
       forced: run.doors.filter((d) => d.forced).map((d) => d.id), // D165: the doors blown open
+      upload: this.upload ? this.upload.t : null, // D210: how far the upload had got
     };
   }
 
@@ -1012,6 +1121,7 @@ export class MissionTasks {
     for (let i = 0; i <= cp.objectiveIndex; i++) { const o = run.level.objectives[i]; for (const e of run.enemies) if (o && e.wakeOn === o.id) e.active = true; }
     for (let i = 0; i < cp.objectiveIndex; i++) { const o = run.level.objectives[i]; const c = o && o.type === 'tail' && this._tailOf(o); if (c) { c.ai.tailDone = true; this._tailGone(o, c); } } // (D176: the tail behind — Sokol already gone down)
     if (this.lights && cp.lights) this.lights.restore(cp.lights);
+    if (this.upload && Number.isFinite(cp.upload)) this.upload.t = cp.upload; // D210
     this._enterObjective();
     for (const pk of run.pickups) if (pk.def.kind === 'inspect' && this.inspected.has(pk.def.id)) pk.taken = true;
     this._startObjective();

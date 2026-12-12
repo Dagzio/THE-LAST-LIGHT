@@ -9,6 +9,7 @@ import { gunIcon } from '../data/icons.js';
 import { slotOf, weaponTitle } from '../data/weapons.js';
 import { PLAYER } from '../data/player.js';
 import { TASKS } from '../data/tasks.js';
+import { SPEAKERS } from '../data/dialogues.js'; // D210: the face of a line on the air
 import { coversHud, invalidateHudBlockers } from './hudBlockers.js';
 
 // D172 (the audit: "E · OPEN" drawn under "E · START" at a server / an alarm panel): the interactables whose context
@@ -71,7 +72,9 @@ export class HUD {
       objKicker: $('hudObjKicker'), objText: $('hudObjText'), objective: $('hudObjective'), levelName: $('hudLevelName'),
       items: $('hudItems'),
       banner: $('waveBanner'), bannerText: $('waveBannerText'), screen: $('screen-game'),
-      call: $('introCard'), callKicker: $('introKicker'), callTitle: $('introTitle'), callText: $('introText'),
+      call: $('introCard'), callKicker: $('introKicker'), callTitle: $('introTitle'), callText: $('introText'), callFace: $('introFace'),
+      bossBar: $('bossBar'), bossName: $('bossName'), bossFill: $('bossFill'), bossMarks: $('bossMarks'), bossNote: $('bossNote'), // D210
+      uploadBar: $('uploadBar'), uploadFill: $('uploadFill'), uploadPct: $('uploadPct'),
       crate: $('cratePrompt'), crateText: $('cratePromptText'), arrow: $('objArrow'), arrow2: $('objArrow2'), interactBtn: $('interactBtn'),
       coverPrompt: $('coverPrompt'), coverBtn: $('coverBtn'), sneakBtn: $('sneakBtn'), sneak: $('hudSneak'), disguise: $('hudDisguise'), gear: $('hudGear'), kmh: $('hudKmh'),
       // D85 stealth
@@ -89,6 +92,7 @@ export class HUD {
     this.banner = null;
     this.call = null;     // { kicker, title, text keys } on screen
     this.callUntil = 0;
+    this.radioQ = [];     // D210: lines on the air waiting for the card ({ who, key, secs })
     onLanguageChange(() => {
       this._resetCache();
       if (this.banner) this.el.bannerText.textContent = T(this.banner.key, this.banner.params);
@@ -125,6 +129,14 @@ export class HUD {
     let reachNote = -Infinity;
     ev.on('outOfReach', () => { const t = performance.now(); if (t - reachNote > 6000) { reachNote = t; this._showBanner('banner.armoredCab'); } });
     ev.on('doorUnlocked', (id) => { if (id !== 'exit') this._showBanner('banner.doorOpen'); });
+    // D210: a line on the air — the call card with the speaker's face, the game goes on (one at a time, in order)
+    ev.on('radio', (who, key, secs) => { if (this.radioQ.length < 4) this.radioQ.push({ who, key, secs }); });
+    ev.on('mapStarted', () => { this.radioQ.length = 0; this._hideCall(); });
+    ev.on('objective', () => { this.radioQ.length = 0; }); // (the next task's words — not the last one's still waiting)
+    ev.on('bossPhaseEnd', (id, phase, dead) => { if (dead) this._showBanner('banner.bossDown'); });
+    ev.on('uploadBack', () => this._showBanner('banner.uploadBack'));
+    let shieldNote = -Infinity;
+    ev.on('bossShielded', () => { const t = performance.now(); if (t - shieldNote > 7000) { shieldNote = t; this._showBanner('banner.bossCover'); } });
     game.sm.onChange(() => { if (!game.sm.inMap) { this._hideBanner(); this._hideCall(); } });
     this.el.banner.addEventListener('animationend', () => this._hideBanner());
     game.onFrame(() => this.update());
@@ -153,6 +165,7 @@ export class HUD {
       dashCooling: false, crateOn: null, cx: -1, cy: -1, arrowOn: null, ax: -1, ay: -1, aa: -1, interact: null,
       coverOn: null, kx: -1, ky: -1, coverBtn: '', crateLabel: '', tutKey: '',
       alert: -1, alertKey: '', vis: '', ctxKey: '', cxx: -1, cxy: -1, crouch: null, survKey: '',
+      bossKey: '', bossPct: -1, bossState: null, upPct: -2, upFast: null, // D210
     };
   }
 
@@ -183,8 +196,20 @@ export class HUD {
 
   _fillCall(c) {
     this.el.callKicker.textContent = T(c.kicker);
-    this.el.callTitle.textContent = T(c.title);
+    this.el.callTitle.textContent = c.title ? T(c.title) : '';
     this.el.callText.textContent = T(c.text);
+    // D210: a line on the air — the speaker's face instead of the phone
+    this.el.call.classList.toggle('radio', !!c.face);
+    if (this.el.callFace) { this.el.callFace.hidden = !c.face; if (c.face && this.el.callFace.getAttribute('src') !== c.face) this.el.callFace.src = c.face; }
+  }
+
+  /** D210: the next line on the air — as long as its words need (3–7 s of the game clock). */
+  _showRadio(q) {
+    const sp = SPEAKERS[q.who] || SPEAKERS.handler;
+    this.call = { kicker: sp.nameKey, title: '', text: q.key, face: sp.portrait };
+    this.callUntil = this.game.clock.time + (q.secs > 0 ? q.secs : Math.min(7, Math.max(3, 2 + T(q.key).length * 0.055)));
+    this._fillCall(this.call);
+    this.callPlaced = false;
   }
 
   _showCall(c) {
@@ -198,13 +223,45 @@ export class HUD {
     this.callPlaced = true;
     if (this.game.touchMode) this.el.call.style.top = '';
     else {
-      const top = document.querySelector('#screen-game .hud-objective');
+      const top = document.querySelector('#screen-game .hud-top'); // (D210: under the boss's / the upload's bars too)
       this.el.call.style.top = `${Math.round((top ? top.getBoundingClientRect().bottom : 90) + 12)}px`;
     }
     this.el.call.classList.add('show');
   }
 
   _hideCall() { this.call = null; this.el.call.classList.remove('show'); }
+
+  /** D210: a boss's bar (his health, the phases' ticks, open / in cover) and the upload's bar — written on a change only. */
+  _bossHud(run) {
+    const c = this.cache, el = this.el, m = run.mode;
+    if (!el.bossBar || !el.uploadBar) return;
+    const bv = m && m.bossView ? m.bossView() : null, key = bv ? bv.nameKey : '';
+    if (key !== c.bossKey) {
+      c.bossKey = key; c.bossPct = -1; c.bossState = null;
+      this.callPlaced = false; // (a line on the air moves down under the bar)
+      el.bossBar.classList.toggle('on', !!bv);
+      if (bv) {
+        el.bossName.textContent = T(key);
+        el.bossMarks.textContent = '';
+        for (const k of bv.marks || []) { const i = document.createElement('i'); i.style.left = `${k * 100}%`; el.bossMarks.appendChild(i); }
+      }
+    }
+    if (bv) {
+      const pct = Math.round(bv.frac * 200) / 2;
+      if (pct !== c.bossPct) { c.bossPct = pct; el.bossFill.style.width = `${pct}%`; }
+      const st = bv.open ? 'open' : bv.shielded ? 'shield' : '';
+      if (st !== c.bossState) { c.bossState = st; el.bossBar.dataset.state = st; el.bossNote.textContent = st === 'open' ? T('boss.open') : st === 'shield' ? T('boss.cover') : ''; }
+    }
+    const uv = m && m.uploadView ? m.uploadView() : null, up = uv ? Math.floor(uv.frac * 100) : -1;
+    if (up !== c.upPct) {
+      if ((up >= 0) !== (c.upPct >= 0)) this.callPlaced = false;
+      c.upPct = up;
+      el.uploadBar.classList.toggle('on', up >= 0);
+      if (up >= 0) { el.uploadFill.style.width = `${up}%`; el.uploadPct.textContent = `${up}%`; el.uploadBar.classList.toggle('late', up >= 75); }
+    }
+    const fast = !!uv && uv.fast;
+    if (fast !== c.upFast) { c.upFast = fast; el.uploadBar.classList.toggle('fast', fast); }
+  }
 
   /** Would a label (centred on x, its top at y + dy × its height) cover a HUD block / leave the screen? */
   _underHud(el, x, y, dy) {
@@ -649,6 +706,8 @@ export class HUD {
 
     this._crateLabel(run, running);
     this._objectiveArrow(run, running && !run.over);
+    this._bossHud(run);
+    if (!this.call && this.radioQ.length && running && !this.game.dialogueOpen) this._showRadio(this.radioQ.shift()); // D210
     if (this.call && !this.callPlaced) this._placeCall();
     if (this.call && time >= this.callUntil) this._hideCall();
   }

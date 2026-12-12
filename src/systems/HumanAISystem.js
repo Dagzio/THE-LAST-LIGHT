@@ -130,7 +130,7 @@ export class HumanAISystem {
     const V = e.type.view, dx = p.x - e.x, dy = p.y - e.y, d2 = dx * dx + dy * dy;
     const tracking = e.ai.mode === 'combat';
     // D149 (user): a sneaking hero (C / the touch button) is seen nearer and never felt from behind — until a fight
-    const sneak = p.stance === 'crouch' && !tracking, R = V.range * (sneak ? SNEAK.rangeMult : 1) * this._sightMult(p);
+    const sneak = p.stance === 'crouch' && !tracking, R = V.range * (sneak ? SNEAK.rangeMult : 1) * this._sightMult(p, e);
     if (d2 > R * R) return false;
     const d = Math.sqrt(d2);
     // D118: a guard busy at the files (his back to the room) does not feel the hero close behind him — he can be crept
@@ -349,7 +349,7 @@ export class HumanAISystem {
    */
   _spotRate(e, p) {
     const V = e.type.view, ai = e.ai, dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy);
-    const R = V.range * (p.stance === 'crouch' ? SNEAK.rangeMult : 1) * this._sightMult(p);
+    const R = V.range * (p.stance === 'crouch' ? SNEAK.rangeMult : 1) * this._sightMult(p, e);
     const k = clamp01((d - V.near) / Math.max(1, R - V.near));
     const half = (V.fov * Math.PI) / 360, a = Math.abs(angDiff(Math.atan2(dy, dx), e.faceAngle));
     const periph = d > V.near && a > SPOT.periphFrom * half ? SPOT.periphMult : 1;
@@ -415,8 +415,10 @@ export class HumanAISystem {
   _sniper(e, p, dt, time) {
     const S = e.type.sniper, ai = e.ai, g = e.gun;
     e.vx = 0; e.vy = 0;
+    if (e.harmless) { ai.aim = 0; ai.sees = false; return; } // D210: a boss between his phases
     const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy);
     const sees = e.active && p.alive && d <= e.type.view.range
+      && (!e.needsLight || p.litUntil > time) // D210: Elliot on the gallery — only what the lighthouse's beam shows him
       && this.world.clear(e.x, e.y, p.x, p.y, e.elev > 0 ? this._over.set(e.x, e.y, e.elev + AIM_HEIGHT, p.x, p.y, AIM_HEIGHT, COVER_NEAR.reach) : null, p.lowProfile ? BLOCK.SIGHT | BLOCK.LOW : BLOCK.SIGHT); // (D168: from up high — over the low props; D173: not over the cover he hugs)
     ai.sees = sees;
     if (sees) {
@@ -597,7 +599,7 @@ export class HumanAISystem {
   }
 
   /** D165: the blizzard's sight factor for a target there (1 under a roof / no blizzard). */
-  _sightMult(p) { const W = this.weather; return W && W.open(p.x, p.y) ? W.sight : 1; }
+  _sightMult(p, e = null) { const W = this.weather; return W && !(e && e.thermal) && W.open(p.x, p.y) ? W.sight : 1; } // (D210: a thermal sight — the dark is nothing to it)
 
   /** A shot / blast heard at (x, y) with this loudness (units). */
   hear(enemies, x, y, noise, time) {
@@ -806,11 +808,12 @@ export class HumanAISystem {
     } else { ai.progressAt = time; ai.progressX = e.x; ai.progressY = e.y; }
 
     const x0 = e.x, y0 = e.y;
+    if (e.holdStill) speed = 0; // D210: a boss open after his burst — he stands and reloads
     if (speed > 0 && this.groundMult) speed *= this.groundMult(e.x, e.y); // D165: deep snow
     if (speed > 0) this.world.move(e, mx * speed * dt, my * speed * dt, ((e.spawnIdx ?? e.id) & 1) ? 1 : -1, null, BLOCK.MOVE);
     e.vx = dt > 0 ? (e.x - x0) / dt : 0;
     e.vy = dt > 0 ? (e.y - y0) / dt : 0;
-    const da = angDiff(face, e.faceAngle), maxTurn = turn * dt;
+    const da = angDiff(face, e.faceAngle), maxTurn = turn * dt * (e.turnMult ?? 1); // (D210: a boss turns slowly — he can be circled)
     e.faceAngle += Math.abs(da) <= maxTurn ? da : Math.sign(da) * maxTurn;
   }
 

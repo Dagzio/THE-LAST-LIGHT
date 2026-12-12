@@ -100,6 +100,12 @@ export class ProjectileSystem {
         this._blocked(p, hitT);
         return;
       }
+      // D210: a boss behind his cover (Elliot on the gallery until his shot is made) — the round stops on it
+      if (hit.shielded) {
+        this.events.emit('bossShielded', hit, time);
+        this._blocked(p, hitT);
+        return;
+      }
       const stats = p.stats || this.getWeaponStats(p.weaponId);
       // D161: behind armoured glass (the sniper's cab) — only the weapons listed get through; the others stop on it
       if (hit.onlyBy && !hit.onlyBy.includes(stats.id) && !hit.onlyBy.includes(stats.cls)) { // (D168: its class too — the DMR, the AM-50)

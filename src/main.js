@@ -76,6 +76,7 @@ function wireCombatSounds(events, game) {
     else if (beat && (!live || frac >= HEARTBEAT.to)) { beat.stop(HEARTBEAT.fade); beat = null; }
   });
   events.on('grenadeThrow', () => Sfx.play('throw'));
+  events.on('radio', () => Sfx.play('radio', 1.12, { gain: 0.4, voices: 1 })); // D210: a line on the air (no pause) — the radio's click, quieter
   // (D150: the stairs' black fade follows the run — ui/HUD.js)
   events.on('grenadeBlast', () => Sfx.play('boom'));
   // D199 (user files): the guards' attention — a first glimpse (whoosh low), spotted (whoosh), the search for him begins

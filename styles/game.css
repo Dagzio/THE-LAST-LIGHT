@@ -1673,6 +1673,45 @@ body.paused .act-grenade.armed, body.paused .grenade-neon.armed { animation-play
 .ctx-gun[hidden] { display: none; }
 @keyframes objPop { 0% { transform: scale(1.12); filter: brightness(1.7); } 100% { transform: none; filter: none; } }
 body.map-over .hud-objective { display: none; }
+/* D210: a boss's bar (his name, his health, the phases' ticks, "open" / "in cover") and the upload's bar — under the objective */
+.boss-bar, .upload-bar {
+  display: none;
+  align-items: center;
+  gap: calc(8px * var(--fs));
+  padding: calc(3px * var(--fs)) calc(10px * var(--fs));
+  font: 800 calc(13px * var(--fs)) / 1.2 var(--font-display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #f1e6cf;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.8);
+  background: rgba(9, 11, 15, 0.72);
+  white-space: nowrap;
+}
+.boss-bar.on, .upload-bar.on { display: flex; }
+body.map-over .boss-bar, body.map-over .upload-bar { display: none; }
+.boss-track, .upload-track { position: relative; display: block; height: calc(14px * var(--fs)); background: rgba(0, 0, 0, 0.7); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); }
+.boss-track { width: min(calc(340px * var(--fs)), 38vw); }
+.upload-track { width: min(calc(220px * var(--fs)), 26vw); }
+.boss-fill, .upload-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; }
+.boss-fill { background: linear-gradient(180deg, #e2523a, #a3261c); transition: width 0.15s linear; }
+.boss-marks i { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #f1e6cf; }
+/* (its word — "open" / "in cover" — is written on the bar itself: the bar's length never changes) */
+.boss-note { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(11px * var(--fs)); font-style: normal; letter-spacing: 0.14em; color: #e6ebf0; }
+.boss-bar[data-state="open"] .boss-note { color: #fff3c4; }
+.boss-bar[data-state="open"] .boss-track { box-shadow: inset 0 0 0 1px #ffcf3a, 0 0 10px rgba(255, 207, 58, 0.6); }
+.boss-bar[data-state="shield"] .boss-fill { background: linear-gradient(180deg, #7d858f, #4b525b); }
+.upload-fill { background: linear-gradient(180deg, #6fb7e6, #2f6fa3); }
+.upload-bar.late .upload-fill { background: linear-gradient(180deg, #ffb347, #d0691c); }
+.upload-bar.fast .upload-fill { background: linear-gradient(180deg, #ff6a4d, #c22a1c); }
+.upload-bar.fast { animation: uploadFast 0.5s steps(2) infinite; }
+@keyframes uploadFast { 50% { background: rgba(120, 20, 14, 0.8); } }
+.upload-pct { min-width: 3.2em; text-align: right; }
+/* D210: a line on the air (no pause) — the speaker's face in the call card's round frame */
+.intro-face { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: 50% 12%; }
+.intro-face[hidden] { display: none; }
+.intro-face:not([hidden]) + svg { display: none; }
+.intro-card.radio .intro-title { display: none; }
+.intro-card.radio .intro-ico { width: calc(56px * var(--fs)); height: calc(56px * var(--fs)); }
 /* the phone-call card: same paper card as the old intro cards, a phone icon */
 .call-card .intro-ico svg { fill: #ffd27a; stroke: none; }
 /* arrow towards an off-screen objective */

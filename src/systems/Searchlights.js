@@ -10,6 +10,10 @@
 //                  between), nearer when he sneaks (STEALTH.missionSneak) — fills its meter in `spot` s (faster close);
 //                  full → the level's alarm (once); while an objective's `spotFail` is on (the alarm already up) — that
 //                  failure. Drawn as a guard's cone (render3d/StealthOverlay.js: `cameras`).
+//   kind 'beam'  — D210 (the lighthouse, level 13): its circle goes round the tower (x, y) at `reach`, a turn in `period`
+//                  s (several of them at different reaches make the beam's streak); the hero in it, the tower in plain
+//                  sight (no rock between) — lit for `hold` s more: the sniper on the gallery (`needsLight`) sees him.
+// D210: `inDark` — it still works once the level's generator is cut (level.dark); without it — dead in the dark.
 // `during` — the objectives it works in (none: always). Shelters: level.shelters (rects — awnings, the stair huts),
 // where the light does not see. Pure simulation on the game clock; the renderer draws `list` (x, y, r, on, hot).
 import { BLOCK } from './Collision.js';
@@ -36,6 +40,7 @@ export class Searchlights {
   }
 
   _active(L) {
+    if (this.tasks.dark && !L.def.inDark) return false; // D210: the generator cut — the lamps and the cameras are dead
     const o = this.tasks.objective, d = L.def.during;
     return !d || (!!o && d.includes(o.id));
   }
@@ -53,13 +58,22 @@ export class Searchlights {
       L.on = this._active(L) && !run.over;
       if (!L.on) { L.exposure = 0; L.hot = 0; continue; }
       if (D.kind === 'heli') this._fly(L, dt, time);
-      else {
+      else if (D.kind === 'beam') { // D210: the lighthouse's beam — round and round its tower
+        const a = D.from + (time / D.period) * Math.PI * 2 * (D.dir || 1);
+        L.x = D.x + Math.cos(a) * D.reach; L.y = D.y + Math.sin(a) * D.reach;
+      } else {
         // a tower's lamp: a smooth swing between `from` and `to` (radians), `period` s for there and back
         const k = 0.5 - 0.5 * Math.cos((time / D.period) * Math.PI * 2);
         const a = D.from + (D.to - D.from) * k;
         L.x = D.x + Math.cos(a) * D.reach; L.y = D.y + Math.sin(a) * D.reach;
       }
-      const inLight = p.alive && !p.ghost && Math.hypot(p.x - L.x, p.y - L.y) <= L.r && !this._sheltered(p.x, p.y);
+      const inLight = p.alive && !p.ghost && Math.hypot(p.x - L.x, p.y - L.y) <= L.r && !this._sheltered(p.x, p.y)
+        && (D.kind !== 'beam' || run.levelWorld.world.clear(D.x, D.y, p.x, p.y, null, BLOCK.SIGHT)); // (the beam: a rock's shadow hides him)
+      if (D.kind === 'beam') { // lit — the man on the gallery sees him (HumanAISystem: `needsLight`); no alarm of its own
+        if (inLight) p.litUntil = time + (D.hold ?? 0.45);
+        L.hot = inLight ? 1 : 0;
+        continue;
+      }
       L.exposure = inLight ? L.exposure + dt : Math.max(0, L.exposure - dt * 1.5);
       L.hot = Math.min(1, L.exposure / D.spot);
       if (D.kind === 'heli') {

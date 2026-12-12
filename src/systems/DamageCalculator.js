@@ -48,6 +48,9 @@ export function hitDirectionMult(e, vx, vy) {
   const v = Math.hypot(vx, vy);
   if (!(v > 0) || !Number.isFinite(e.faceAngle)) return 1;
   const c = -(Math.cos(e.faceAngle) * vx + Math.sin(e.faceAngle) * vy) / v; // cos(facing, direction to the shooter)
+  // D210: a boss's guard (data/bosses.js) — his armour in front (not while he is open), more from the side and the back
+  const G = e.guard;
+  if (G) return c >= D.frontCos ? (e.exposed ? 1 : G.front) : c > D.backCos ? G.side : G.back;
   if (c >= D.frontCos) return 1;
   return c > D.backCos ? D.sideMult : D.backMult;
 }

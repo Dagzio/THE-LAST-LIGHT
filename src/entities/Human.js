@@ -136,6 +136,8 @@ export class Human {
   applyDamage(amount, time) {
     if (!this.alive || !(amount > 0) || !Number.isFinite(amount)) return false;
     if (this.tied) return false; // (D160: a tied captive is never hurt — a stray round would leave no one to question)
+    // D210: a boss never falls below the end of his phase (`hpFloor` — systems/Boss.js ends it there)
+    if (this.hpFloor > 0 && this.hp - amount < this.hpFloor) { this.hp = this.hpFloor; this.lastHitAt = time; return false; }
     this.hp -= amount;
     this.lastHitAt = time;
     if (this.hp <= 0) {

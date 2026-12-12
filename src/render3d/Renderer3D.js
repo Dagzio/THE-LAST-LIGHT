@@ -8,6 +8,7 @@ import { createRenderGuard, cpuCanvas } from './render-guard.js';
 import { createMaterials } from './materials.js';
 import { buildOfficeScene, officeMaterials, preloadOfficeTextures, setOfficeAnisotropy, zoneElev, sceneAreaAt, sceneOutdoor } from './OfficeScene.js';
 import { LevelFx } from './LevelFx.js';
+import { HazardFx } from './HazardFx.js'; // D210
 import { Rain } from './Rain.js';
 import { preloadPropModels, bakeImpostors } from './propModels3d.js';
 import { preloadTreeCrown } from './trainingTree.js';
@@ -688,6 +689,7 @@ export class Renderer3D {
     this.scene.add(this.bullets, this.reticle, this.aimDots, this.aimRing, this.grenadeMesh, ...this.blastRings, this.hpBack, this.hpFill,
       this.iconAlert, this.iconCombat, this.iconArmor, this.iconTied, this.heroRing, this.objMarker, this.objRing, this.reachRing, this.hlBars, this.hlRings, this.hlArrows, this.pools, this.blobs, this.particles);
     this.fx = new LevelFx(this.scene); // D148: torches, searchlights, the sniper's laser
+    this.hazardFx = new HazardFx(this.scene); // D210: the sea's wave, the steam jets
     this.rain = new Rain(this.scene);  // D151: Marseille's rain over the open air
   }
 
@@ -873,9 +875,12 @@ export class Renderer3D {
         if (v.root.visible) { const k = 1 + 0.18 * Math.sin(time * 4 + i) + (d < 70 ? 0.25 : 0); v.dot.scale.setScalar(k); v.dot.position.y = (v.def.h || 48) + Math.sin(time * 2.4 + i) * 1.5; }
       }
       if (v.charge) { // D165: planted — the charge stays, its light flashing
-        v.charge.visible = !!st.planted && !v.def.bug; // (D205, user: no blinking bug once it is in — hidden, as a bug is)
-        v.dot.visible = !st.planted;
-        if (st.planted) {
+        v.charge.visible = (v.def.armed ? !st.planted : !!st.planted) && !v.def.bug; // (D205, user: no blinking bug once it is in — hidden, as a bug is; D210: a charge to be defused — there until it is)
+        v.dot.visible = !st.planted && !(v.def.armed && st.taken); // (an armed one waiting for its task: the charge alone, no dot)
+        if (v.def.armed) { // D210: set by the enemy — seen from the level's start, blinking, until it is defused
+          v.root.visible = !st.planted && this._pickupShown(v.def);
+          if (v.root.visible) { const on = ((time + i * 0.37) % TASKS.plant.blink) < 0.16; for (const q of v.charge.userData.blink) q.visible = on; }
+        } else if (st.planted) {
           v.root.visible = true;
           const on = ((time - (st.plantedAt || 0)) % TASKS.plant.blink) < 0.16;
           for (const b of v.charge.userData.blink) b.visible = on;
@@ -1521,6 +1526,8 @@ export class Renderer3D {
       let vis = this._onScreen(ex, ey) && this._shown(ex, ey); // (D149: his floor's; D203: his scene's)
       if (vis && e.vehicle && this.chaseVis && !this.chaseVis.views.has(e.id)) vis = false; // D200 (the audit CH-03: a gunner hung in the air while his SUV's picture still loaded)
       if (vis && e.vehicle && !e.alive) vis = false; // D204 (user: a rider / a gunner shot — gone at once, no fall)
+      if (vis && e.hidden) vis = false; // D210: a boss unseen in the dark (systems/Boss.js: what shows him)
+      if (e.boss && v.gunFor !== e.gun.stats.id) { v.gunFor = e.gun.stats.id; v.setGun(gunModelOf(v.gunFor)); } // D210: his phase's gun
       v.group.visible = vis;
       if (v.outline) v.outline.visible = e.alive && !!e.active; // D203: the sniper's outline while he is awake
       if (!e.alive && pools < MAX_POOLS && vis) {
@@ -1583,7 +1590,7 @@ export class Renderer3D {
       // D161 (user, the audit: a 45 HP man and a 230 HP one looked alike until hit): an armoured one shows his bar in a
       // fight too, a shield badge at its left end
       const armored = e.type.armor > 0, fighting = ai.mode === 'combat' || ai.mode === 'assault';
-      if ((e.hp < e.maxHp || (armored && fighting)) && bars < MAX_BARS) {
+      if (!e.boss /* D210: his bar is the HUD's */ && (e.hp < e.maxHp || (armored && fighting)) && bars < MAX_BARS) {
         const bw = 30, fill = Math.max(0, e.hp / e.maxHp), bz = ey - 4;
         P.set(ex, top + 4, bz); S.set(bw + 2, 4.5, 1); M.compose(P, FACE_CAM, S); this.hpBack.setMatrixAt(bars, M);
         P.set(ex - (bw * (1 - fill)) / 2, top + 4.3, bz + 0.2); S.set(Math.max(0.01, bw * fill), 3, 1); M.compose(P, FACE_CAM, S); this.hpFill.setMatrixAt(bars, M);
@@ -1621,11 +1628,14 @@ export class Renderer3D {
     if (this.chasePosts && run.chase) this.chasePosts.sync(run, time, FACE_CAM); // D205
     if (this.chaseVis && run.chase) this.chaseVis.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, { x: this._lx(run.chase), y: this._ly(run.chase) }, FACE_CAM, this.alpha); // D177 (D186: the in-between for the traffic's turn)
     this.fx.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, (x, y) => this._onScreen(x, y, 120) && this._shown(x, y), /* (D203: his scene's) */ (x, y) => this._elevAt(run, x, y), FACE_CAM, { x: hx, y: hy }, this.rig, this.camera); // (D151: the helicopter in the view's corner)
+    this.hazardFx.sync(run, time); // D210
     if (this.rain) this.rain.sync(time, this.rig.x, this.rig.y, this.camera.projectionMatrix.elements[5] * this.renderer.domElement.height * 0.5); // D151 (D165: the flakes' px scale)
     if (this.areaLight) { const ar = this._areaAt(p.x, p.y); if (ar !== this._litArea) { this._litArea = ar; this._applyLight({ ...this.baseLight, ...(this.areaLight[ar] || {}) }); } } // D176
     // D165: the blackout scene — the level's light goes out (the picture's exposure), the HUD stays as it is
-    const bo = run.mode && run.mode.blackoutFade ? run.mode.blackoutFade() : 0;
-    if (this.levelExposure) this.renderer.toneMappingExposure = this.levelExposure * (1 - bo);
+    // D210: the level's own dark (its generator cut — a flash of lightning lifts it and whitens the picture a moment)
+    const fl = run.mode && run.mode.flash ? run.mode.flash() : 0;
+    const bo = Math.max(run.mode && run.mode.blackoutFade ? run.mode.blackoutFade() : 0, (run.mode && run.mode.darkness ? run.mode.darkness() : 0) * (1 - fl));
+    if (this.levelExposure) this.renderer.toneMappingExposure = this.levelExposure * (1 - bo) * (1 + 0.85 * fl);
 
     // ---- level: doors, pickups, objective
     this.office.update(run);

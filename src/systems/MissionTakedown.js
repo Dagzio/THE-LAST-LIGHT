@@ -30,6 +30,14 @@ export class MissionTakedown {
   timeScale(time) { return this.tasks ? this.tasks.timeScale(time) : 1; }
   /** D165: the blackout scene's darkness of the screen (0…1). */
   blackoutFade() { return this.tasks ? this.tasks.blackoutFade() : 0; }
+  /** D210: the level's own darkness (the generator cut), a lightning flash's brightness — 0…1 (the picture). */
+  darkness() { return this.tasks ? this.tasks.darkness() : 0; }
+  flash() { return this.tasks ? this.tasks.flash() : 0; }
+  /** D210: the boss's bar / the upload's bar for the HUD, or null. */
+  bossView() { return this.tasks ? this.tasks.bossView() : null; }
+  uploadView() { return this.tasks ? this.tasks.uploadView() : null; }
+  /** D210: the sea's waves and the steam jets (render3d/HazardFx.js), or null. */
+  get hazards() { return this.tasks ? this.tasks.hazards : null; }
   /** D165: the objective's count running out (red in the HUD). */
   objectiveUrgent() { return !!this.tasks && this.tasks.objectiveUrgent(); }
   /** D165: the hero's prints in deep snow (the renderer), or null. */
@@ -69,7 +77,7 @@ export class MissionTakedown {
     }
     const e = this._findTakedown();
     // D159 (user: the man to be taken alive is not knocked out from behind — he is tied up: MissionTasks personTarget)
-    this.takedownTarget = e && !e.captured && !e.capture && !e.protect && !e.tail && !e.civilian && !e.ai.aware && e.ai.mode !== 'search' && !e.ai.investigate && !(e.ai.suspicion > 0.3) ? e : null;
+    this.takedownTarget = e && !e.captured && !e.capture && !e.protect && !e.tail && !e.civilian && !e.noTakedown /* D210: a boss */ && !e.ai.aware && e.ai.mode !== 'search' && !e.ai.investigate && !(e.ai.suspicion > 0.3) ? e : null;
     if (this.takedownTarget) {
       const viaE = !run.interactTarget && input.consumePressed('interact'); // (touch: the context button; as in stealth)
       if (input.consumePressed('takedown') || viaE) this._startTakedown(this.takedownTarget, time);

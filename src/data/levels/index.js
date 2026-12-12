@@ -13,11 +13,12 @@ import { CHASE } from './chase.js';
 import { VILLA } from './villa.js';
 import { LAB } from './lab.js';
 import { EE_PROTO4, EE_PROTO5 } from './eeProto.js';
+import { FINAL_PROTO11, FINAL_PROTO12, FINAL_PROTO13 } from './finalProto.js'; // D210: the finale's mock-ups
 
 // D88: the training ground first (always open), then the office
 export const LEVELS = [TRAINING, OFFICE, FLAT, TERMINAL, FACTORY, MANSION, BAZAAR, STATION, CHASE, VILLA, LAB]; // D148: + Marseille levels 2–3; D169 / D170: + Eastern Europe levels 4–5; D176: + Istanbul level 6; D177: + level 8; D185: + level 7 (the station); D197 / D198: + the Alps' levels 9–10 (the villa, the lab)
 
 /** D165: grey mock-ups to play new mechanics on (never in the campaign: a cheat build opens them by ?dev=<id>). */
-export const DEV_LEVELS = [EE_PROTO4, EE_PROTO5];
+export const DEV_LEVELS = [EE_PROTO4, EE_PROTO5, FINAL_PROTO11, FINAL_PROTO12, FINAL_PROTO13];
 
 export const getLevel = (id) => LEVELS.find((l) => l.id === id) || DEV_LEVELS.find((l) => l.id === id) || null;
