@@ -37,6 +37,14 @@ const _q3 = new THREE.Quaternion();
 const _tw = new THREE.Quaternion(), _ta = new THREE.Vector3(), _tb = new THREE.Vector3(), _tc = new THREE.Vector3(), _td = new THREE.Vector3();
 const _te = new THREE.Vector3(), _tf = new THREE.Vector3(), _tg = new THREE.Vector3(), _th = new THREE.Vector3(), _ti = new THREE.Vector3();
 const X_AXIS = new THREE.Vector3(1, 0, 0);
+// D212 (user: riders must sit on their bikes properly): the rider's pose's own scratch (the IK helpers reuse the ones above)
+const _ra = new THREE.Vector3(), _rb = new THREE.Vector3(), _rc = new THREE.Vector3(), _rd = new THREE.Vector3(), _re = new THREE.Vector3();
+const _rf = new THREE.Vector3(), _rh = new THREE.Vector3(), _ri = new THREE.Vector3(), _rj = new THREE.Vector3(), _rk = new THREE.Vector3();
+const _rg = new THREE.Quaternion(), _rw = new THREE.Quaternion(), _rp = new THREE.Quaternion(), _rq = new THREE.Quaternion();
+const _lq = new THREE.Quaternion(), _la = new THREE.Quaternion(), _lb = new THREE.Quaternion(); // (a limb: its parent's world turn, its two bones')
+const RIDE_SIDES = [['Left', -1], ['Right', 1]]; // (a side's bones, its sign across the bike: + = its right)
+const RIDE_Q = [0, 1, 2, 3, 4, 5].map(() => new THREE.Quaternion()); // (the world turns of the pelvis, the spine's bones, the neck, the head)
+let _cb = null, _cq = null; // (the chain so far: the bone last put from the rest pose, its world turn)
 let TIE_GEO = null, TIE_MAT = null;
 const FOOTFALLS = [0.25, 0.75]; // D90: gait phases where a foot comes down (0 = the left foot's mid-swing)
 const RAD2DEG = 180 / Math.PI, DEG2RAD = Math.PI / 180;
@@ -287,6 +295,32 @@ export class HumanTemplate {
     out.carry = { pos: cp, quat: cq };
     restore();
     return out;
+  }
+
+  /**
+   * D212 (user: riders must sit on their bikes properly): a set's gun in the LEFT hand held as the right one holds it
+   * (a rider fires from the hand on the car's side, the other keeps the handlebar) — the right hand's mount mirrored
+   * across the body in the rest pose: the body is the same on both sides, whatever the two hands' own bone axes are.
+   * → { pos, quat } local to LeftHand (made once).
+   */
+  leftMount(set) {
+    const m = this.mounts[set], R = this.bones.get('RightHand'), L = this.bones.get('LeftHand');
+    if (!m || !R || !L) return null;
+    if (!m.left) {
+      this.root.updateMatrixWorld(true);
+      const one = new THREE.Vector3(1, 1, 1), gun = new THREE.Matrix4().compose(m.pos, m.quat, one).premultiply(R.matrixWorld);
+      const x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3(), p = new THREE.Vector3().setFromMatrixPosition(gun);
+      gun.extractBasis(x, y, z);
+      x.normalize(); y.normalize();
+      x.x = -x.x; y.x = -y.x; p.x = -p.x; // (the barrel, the gun's up and its place mirrored; its side follows them — the gun itself is not mirrored)
+      z.crossVectors(x, y);
+      const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+      const local = L.matrixWorld.clone().invert().multiply(new THREE.Matrix4().compose(p, q, one));
+      const lp = new THREE.Vector3(), lq = new THREE.Quaternion();
+      local.decompose(lp, lq, new THREE.Vector3());
+      m.left = { pos: lp, quat: lq };
+    }
+    return m.left;
   }
 
   /** Muzzle of a gun (tip { x along the barrel, y up } in its baked frame) in the character frame, aim-compensated. */
@@ -1165,6 +1199,149 @@ export class HumanView {
     if (Math.abs(off) > max) off = Math.sign(off) * max;
     this.legYaw = gY + off; this.lastBodyYaw = gY; this.legQuiet = 0;
     if (Math.abs(off) > 1e-4) { this._rotateWorld(hips, UPW, off); this._rotateWorld(spine, UPW, -off); }
+  }
+
+  /**
+   * D212 (user: riders must sit on their bikes properly — he knelt in the seat with a knee through the frame and a boot
+   * in the rear wheel, bolt upright, both hands on the pistol, none near the handlebar; aiming back he turned round on
+   * the seat, legs and all): astride a bike. Called by the renderer once the model's group is put on the bike's own
+   * ground point and turned as the bike is (+x its nose, +z its right): the whole pose is made here, after the clips, in
+   * that frame — glued to the bike however it turns. From the rig's rest pose (nothing of the clips' legs or stance is
+   * left: no step, no sway): the hips pinned over the seat, the pelvis and the spine leant forward (more and more up
+   * the back), the thighs forward along the tank with the knees bent and out, the feet on the pegs, a hand on each
+   * grip of the handlebar (two-bone IK). Aiming, the hand on the aim's side holds the pistol out along it (`aim` rad
+   * off the bike's nose, + = to his right; behind him — as far as he can turn), the chest and the head turned part of
+   * the way; the other hand keeps the handlebar. The aim gone over to his other side, the arm comes down onto its grip
+   * and the gun changes hands. Reloading (the aim's weight of `update`), both hands are on the handlebar.
+   * @param {object} S TASKS.chase.rider  @param {number} shotAge s since his last shot  @param {number} hitAge …hit
+   */
+  rideBike(S, aim, shotAge = Infinity, hitAge = Infinity) {
+    const tpl = this.tpl, H = HUMAN_ANIM, AM = S.aim, TW = S.twist, HD = S.head, s = tpl.height / 56, rest = tpl.rest.local;
+    const B = (n) => this.bones.get(n), hips = B('Hips');
+    this.legSeq = null; this.turnStepping = false; this.legQuiet = 0;
+    this.legYaw = this.lastBodyYaw = this.group.rotation.y;
+    if (!hips) return;
+    // ---- which hand has the gun, how far up it is, where it points (eased; presentation only)
+    const a = wrapA(Number.isFinite(aim) ? aim : 0), rate = Math.min(1, this.legsDt * AM.rate);
+    if (this.rideSide === undefined) { this.rideSide = a < 0 ? -1 : 1; this.rideUp = 0; this.rideAim = Math.min(AM.max, Math.abs(a)); }
+    const want = Math.abs(Math.sin(a)) > AM.swap ? (a < 0 ? -1 : 1) : this.rideSide; // (near his front / his back: the hand it is in)
+    this.rideUp += ((want === this.rideSide && this.gun ? this.w.aim : 0) - this.rideUp) * rate;
+    if (want !== this.rideSide && this.rideUp < 0.06) this.rideSide = want; // (the arm is down on its grip: the other one takes the gun)
+    else if (want === this.rideSide) this.rideAim += (Math.min(AM.max, Math.max(0, a * want)) - this.rideAim) * rate;
+    const sg = this.rideSide, up = smooth(0, 1, this.rideUp);
+    const g = this.gun, gunHand = sg < 0 ? this.leftHand : this.hand;
+    if (g && gunHand && g.parent !== gunHand) {
+      const t = sg < 0 ? tpl.leftMount(this.set) : tpl.mounts[this.set];
+      if (t) { gunHand.add(g); g.position.copy(t.pos); g.quaternion.copy(t.quat); }
+    }
+    // ---- the bike's frame (the group's); the hips onto the seat (the model moved in its group by what they are off it)
+    this.wrap.position.set(0, 0, 0);
+    hips.updateWorldMatrix(true, false);
+    const gq = this.group.getWorldQuaternion(_rg), wq = _rw.copy(gq).multiply(this.wrap.quaternion); // (the model's own turn in the world)
+    hips.parent.matrixWorld.decompose(_ra, _lq, _rb);
+    this.group.worldToLocal(_ra.setFromMatrixPosition(hips.matrixWorld));
+    this.wrap.position.set(S.hips[0] * s - _ra.x, S.hips[1] * s - _ra.y, -_ra.z);
+    // ---- the pelvis, the spine and the head put from the rest pose: leant forward, turned to the aim
+    const flinch = hitAge >= 0 && hitAge < H.hitTime ? Math.sin((hitAge / H.hitTime) * Math.PI) : 0;
+    const lean = S.lean - S.flinch * flinch;
+    const twist = sg * Math.min(TW.max, this.rideAim * TW.gain) * up; // (+ = to his right)
+    const look = sg * Math.min(HD.max, this.rideAim * HD.turn) * up;
+    _cb = hips.parent; _cq = _lq;
+    this._fromRest(hips, wq, -lean * S.spine[0], 0, false, RIDE_Q[0]);
+    this._fromRest(B('Spine'), wq, -lean * S.spine[1], -twist * TW.spine[0], false, RIDE_Q[1]);
+    this._fromRest(B('Spine1'), wq, -lean * S.spine[2], -twist * TW.spine[1], false, RIDE_Q[2]);
+    this._fromRest(B('Spine2'), wq, -lean, -twist, false, RIDE_Q[3]);
+    this._fromRest(B('Neck'), wq, -lean * HD.neck, -(twist + look) / 2, true, RIDE_Q[4]);
+    this._fromRest(B('Head'), wq, -HD.pitch, -look, true, RIDE_Q[5]);
+    // ---- the legs: each ankle over its peg, the knee forward and out, the sole level
+    for (const [name, sd] of RIDE_SIDES) {
+      const ul = B(`${name}UpLeg`), ll = B(`${name}Leg`), ft = B(`${name}Foot`), toe = B(`${name}ToeBase`);
+      if (!ul || !ll || !ft) continue;
+      ul.quaternion.copy(rest.get(ul.name)); ll.quaternion.copy(rest.get(ll.name)); ft.quaternion.copy(rest.get(ft.name));
+      const sc = this._limbRoot(ul);
+      if (!this._limb(ul, ll, ft, sc, this.group.localToWorld(_rb.set(S.foot[0] * s, S.foot[1] * s, sd * S.foot[2] * s)), _rc.set(S.knee[0], S.knee[1], sd * S.knee[2]).applyQuaternion(gq)) || !toe) continue;
+      _rp.copy(_lb).multiply(ft.quaternion); // (the foot's world turn: its line — ankle → toes — onto the sole's level one)
+      _rp.premultiply(_q3.setFromUnitVectors(_ri.copy(toe.position).normalize().applyQuaternion(_rp), _rd.set(S.toe[0], S.toe[1], sd * S.toe[2]).normalize().applyQuaternion(gq)));
+      ft.quaternion.copy(_lb).invert().multiply(_rp);
+    }
+    // ---- the arms: a wrist over each grip; the gun hand's — held out from its shoulder along the aim
+    const kick = shotAge >= 0 && shotAge < H.recoilTime ? (1 - shotAge / H.recoilTime) ** 2 : 0;
+    for (const [name, sd] of RIDE_SIDES) {
+      const ua = B(`${name}Arm`), fa = B(`${name}ForeArm`), hd = sd < 0 ? this.leftHand : this.hand;
+      if (!ua || !fa || !hd) continue;
+      ua.quaternion.copy(rest.get(ua.name)); fa.quaternion.copy(rest.get(fa.name)); hd.quaternion.copy(rest.get(hd.name));
+      const sc = this._limbRoot(ua), out = sd === sg && g ? up : 0;
+      const T = this.group.localToWorld(_rb.set(S.grip[0] * s, S.grip[1] * s, sd * S.grip[2] * s));
+      const D = _rd.set(Math.cos(this.rideAim), 0, Math.sin(this.rideAim) * sg).applyQuaternion(gq), upv = _rj.set(0, 1, 0).applyQuaternion(gq);
+      if (out > 0.001) T.lerp(_ri.copy(_re).addScaledVector(D, (fa.position.length() + hd.position.length()) * sc * AM.reach).addScaledVector(upv, (AM.up + kick) * s), out);
+      if (!this._limb(ua, fa, hd, sc, T, _rc.set(S.elbow[0], S.elbow[1], sd * S.elbow[2]).applyQuaternion(gq)) || out <= 0.001) continue;
+      // the pistol's barrel along the aim (a shot kicks it up), the gun upright: the arm rolled about its own line
+      // (shoulder → wrist, `_rf`) to it, the wrist takes the rest
+      D.addScaledVector(upv, Math.tan(H.recoilPistol * kick)).normalize();
+      const sideV = _rk.crossVectors(D, upv).normalize(), up2 = _ri.crossVectors(sideV, D);
+      const hq = _rp.setFromRotationMatrix(_m.makeBasis(D, up2, sideV)).multiply(_rq.copy(g.quaternion).invert()); // the hand's turn that holds it so
+      const cur = _rq.copy(_lb).multiply(hd.quaternion);                                                            // …its turn now
+      _q.copy(hq).multiply(_q2.copy(cur).invert());
+      _q3.setFromAxisAngle(_rf, wrapA(2 * Math.atan2(_q.x * _rf.x + _q.y * _rf.y + _q.z * _rf.z, _q.w)) * out);
+      _la.premultiply(_q3); _lb.premultiply(_q3); cur.premultiply(_q3);
+      ua.quaternion.copy(_lq).invert().multiply(_la);
+      hd.quaternion.copy(_lb).invert().multiply(cur.slerp(hq, out));
+    }
+  }
+
+  /**
+   * D212: a bone put from the rig's rest pose, turned in the model's frame (`wq` — its turn in the world; +z his front,
+   * +x his left) about its side by `pitch` (− = forward) and about its up by `yaw` (− = to his right): the yaw first
+   * (a spine bone turns about the back's own leant line); `level` — the pitch first (the head turned stays level).
+   * Its world turn goes to `out`; its parent's is the last bone's put so (`_cb`, `_cq` — the chain up the back: no
+   * matrices then), else asked of the scene.
+   */
+  _fromRest(bone, wq, pitch, yaw, level, out) {
+    const r = bone && this.tpl.rest.world.get(bone.name);
+    if (!r) return;
+    _rq.setFromAxisAngle(X_AXIS, -pitch); _rp.setFromAxisAngle(UPW, yaw);
+    out.copy(wq).multiply(level ? _rp : _rq).multiply(level ? _rq : _rp).multiply(r);
+    bone.quaternion.copy(bone.parent === _cb ? _cq : bone.parent.getWorldQuaternion(_q2)).invert().multiply(out);
+    _cb = bone; _cq = out;
+  }
+
+  /** D212: a limb's root — its place in the world (→ `_re`), its parent's world turn (→ `_lq`); → the world's scale of its bones. */
+  _limbRoot(UA) {
+    const P = UA.parent;
+    P.updateWorldMatrix(true, false);
+    P.matrixWorld.decompose(_re, _lq, _rf);
+    _re.copy(UA.position).applyMatrix4(P.matrixWorld);
+    return _rf.x;
+  }
+
+  /**
+   * D212: two-bone IK with a pole, by the bones' own turns (no world matrices: a rider's four limbs every frame) — the
+   * end of A → B → C (thigh → shin → foot, arm → forearm → hand) onto the world point T (as near as the limb reaches),
+   * the joint B bent towards the world direction `pole`. After `_limbRoot(UA)` (the root's place `_re`, its parent's
+   * turn `_lq`, the scale `sc`). → false: nothing to do; else the world turns of A (`_la`) and B (`_lb`), the limb's
+   * line root → end (`_rf`).
+   */
+  _limb(UA, FA, H, sc, T, pole) {
+    const a = FA.position.length() * sc, b = H.position.length() * sc;
+    const u = _rf.copy(T).sub(_re), d0 = u.length();
+    if (d0 < 1e-4 || a < 1e-6 || b < 1e-6) return false;
+    u.multiplyScalar(1 / d0);
+    const d = Math.min(a + b - 1e-3, Math.max(Math.abs(a - b) + 1e-3, d0));
+    const ca = Math.min(1, Math.max(-1, (a * a + d * d - b * b) / (2 * a * d)));
+    const p = _rh.copy(pole).addScaledVector(u, -pole.dot(u));
+    if (p.lengthSq() < 1e-8) p.set(u.y, -u.x, 0).addScaledVector(u, -p.dot(u)); // (the pole along the limb: any way across it)
+    p.normalize();
+    const K = _ri.copy(u).multiplyScalar(a * ca).addScaledVector(p, a * Math.sqrt(1 - ca * ca)); // the joint, from the root
+    const E = _rk.copy(u).multiplyScalar(d).sub(K).normalize();                                  // …the end's way from the joint
+    K.normalize();
+    // each bone's line (to the next one's place in it) onto its way
+    _la.copy(_lq).multiply(UA.quaternion);
+    _la.premultiply(_q3.setFromUnitVectors(_rh.copy(FA.position).normalize().applyQuaternion(_la), K));
+    _lb.copy(_la).multiply(FA.quaternion);
+    _lb.premultiply(_q3.setFromUnitVectors(_rh.copy(H.position).normalize().applyQuaternion(_lb), E));
+    UA.quaternion.copy(_lq).invert().multiply(_la);
+    FA.quaternion.copy(_la).invert().multiply(_lb);
+    return true;
   }
 
   /** D124: two steps begin — by the turn clip (the enemies / crouched) or from the stance (the hero). */

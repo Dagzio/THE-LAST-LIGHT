@@ -598,6 +598,38 @@ const BUILD = {
     const zb = (z0, y0, z1, y1, x) => b.box('metal', 2, Math.hypot(z1 - z0, y1 - y0), 2, x, y0, z0, { rx: Math.atan2(z1 - z0, y1 - y0) });
     for (const s of [-1, 1]) { xb(-W, 4, W, H - 12, s * D); xb(W, 4, -W, H - 12, s * D); zb(-D, 4, D, H - 12, s * W); zb(D, 4, -D, H - 12, s * W); }
   },
+  // D212 (the oil platform, levels 11–12 — the user's references show them, no picture of the catalogue can stand for
+  // them): a leg of the platform — a riveted steel column (`h` its height above its foot) with its flanges and a ladder's
+  // hoops; a stair's slanted hand rail in safety yellow (`w` the flight's run, `rise` its height, `flip` — its head at
+  // the −x end); a brace — a steel tube between two legs (`w` long, turned by its `yaw`)
+  tp_leg(b, p) {
+    const H = p.h || 220, R = 56;
+    b.cyl('rustSteel', R, R, H, 0, 0, 0, 22);
+    for (let y = 14; y < H - 6; y += 62) b.cyl('rustDark', R + 5, R + 5, 6, 0, y, 0, 22);
+    b.cyl('rustDark', R + 3, R + 3, 5, 0, H - 5, 0, 22).cyl('rustSteel', R - 6, R - 2, 4, 0, H, 0, 22);
+  },
+  tp_stair_rail(b, p) {
+    const L = p.w || 200, rise = p.rise || 60, s = p.flip ? -1 : 1, a = Math.atan2(rise, L) * s, len = Math.hypot(L, rise), RH = 33;
+    const at = (x) => (rise * (s * x + L / 2)) / L; // the tread's height under the rail at x (the head at +x, or at −x flipped)
+    for (let k = 0, n = Math.max(2, Math.round(L / 40)); k <= n; k++) { const x = -L / 2 + (L * k) / n; b.box('safety', 2, RH, 2, x, at(x), 0); }
+    b.box('safety', len, 2.2, 2.2, 0, rise / 2 + RH - 1, 0, { rz: a }).box('safety', len, 1.6, 1.6, 0, rise / 2 + RH * 0.52, 0, { rz: a });
+    b.box('rustDark', len, 6, 3, 0, rise / 2 - 6, 0, { rz: a }); // the stringer under the treads
+  },
+  // D212: the platform's helipad (level 12) — the painted octagon (safety yellow, a white line inside it) and the white H
+  tq_helipad_marks(b) {
+    const R = 340, side = 2 * R * Math.tan(Math.PI / 8);
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4;
+      b.box('safety', side + 6, 0.5, 7, Math.cos(a) * R, 0.35, Math.sin(a) * R, { ry: Math.PI / 2 - a });
+      b.box('paint', (side * (R - 26)) / R, 0.5, 3, Math.cos(a) * (R - 26), 0.35, Math.sin(a) * (R - 26), { ry: Math.PI / 2 - a });
+    }
+    b.box('white', 30, 0.5, 190, -62, 0.4, 0).box('white', 30, 0.5, 190, 62, 0.4, 0).box('white', 96, 0.5, 30, 0, 0.4, 0);
+  },
+  tp_brace(b, p) {
+    const L = p.w || 400;
+    b.cyl('rustSteel', 8, 8, L, -L / 2, 0, 0, 10, { rz: -Math.PI / 2 });
+    for (const x of [-L / 2 + 10, L / 2 - 10]) b.cyl('rustDark', 11, 11, 8, x - 4, 0, 0, 10, { rz: -Math.PI / 2 });
+  },
   // D200 (the audit BZ-09: the bazaar's gate — two plain pylons with nothing between them; L06-1: a carved stone portal
   // with a pointed arch): the arch between the pylons' inner faces (local x ±39; the pylons ±39…±79, 140 high), its
   // spandrels filled up to the lintel, the lintel across both pylons with its band of blue tiles, the archivolt's

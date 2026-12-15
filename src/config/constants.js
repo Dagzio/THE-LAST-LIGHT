@@ -12,7 +12,7 @@ export const DEBUG_MODELS = false; // D110: the viewer in the main menu; D127 (u
  */
 export const CHEATS = true;
 
-export const BUILD_VERSION = '0.66.0-d210';
+export const BUILD_VERSION = '0.67.0-d212';
 
 /** Prefix for every localStorage key of the game (H5 §9). KILL LIST (D78): its own prefix, a new profile schema. */
 export const STORAGE_PREFIX = 'kl.';

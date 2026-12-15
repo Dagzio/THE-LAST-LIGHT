@@ -92,6 +92,16 @@ const FLOORS = {
   av_asphalt: ['alps/road_asphalt.webp', 120], av_slush: ['alps/snow_icy_slush.webp', 90], av_garage: ['alps/garage_floor_concrete.webp', 120],
   av_rock: ['alps/alpine_rock.webp', 120], av_gravel: ['alps/crushed_gravel.webp', 60], av_lab: ['alps/lab_floor_gray.webp', 108],
   av_helipad: ['alps/helipad_concrete.webp', 120], av_grating: ['alps/steel_slot_grating.webp', 36], av_steel: ['alps/brushed_stainless_steel.webp', 36],
+  // D212: the oil platform "Triton" (levels 11–12) — the user's surfaces (NEW/Oil platform/textures): the catwalks' bar
+  // grating, the stairs' ribbed tread, the landings' checker plate, the decks' graphite plate, the generator hall's
+  // floor panels, the living block's sealed floor and the gym's rubber tiles, the helipad's non-skid coat and its white
+  // paint, the sea and its foam
+  tp_grating: ['platform/triton_steel_bar_grating.webp', 30], tp_tread: ['platform/triton_ribbed_steel_tread.webp', 30],
+  tp_checker: ['platform/triton_steel_checker_plate.webp', 30], tp_deck: ['platform/triton_exterior_deck_plate.webp', 120],
+  tp_genfloor: ['platform/triton_generator_floor.webp', 60], tp_quarters: ['platform/triton_quarters_floor.webp', 60],
+  tp_gym: ['platform/triton_gym_rubber_tile.webp', 30], tp_helipad: ['platform/triton_helipad_nonskid.webp', 120],
+  tp_white: ['platform/triton_helipad_white_paint.webp', 60], tp_sea: ['platform/triton_open_seawater.webp', 240],
+  tp_foam: ['platform/triton_sea_foam.webp', 120], tp_yellow: ['platform/triton_safety_yellow_paint.webp', 30],
 };
 const WALLS = {
   ext: ['concrete_blue', 130], int: ['plaster_cool', 110], warm: ['plaster_warm', 110], acoustic: ['acoustic', 80],
@@ -141,9 +151,13 @@ const WALLS = {
   av_rock: ['alps/alpine_rock.webp', 120], av_labwhite: ['alps/lab_wall_off_white.webp', 72], av_labdark: ['alps/lab_wall_graphite.webp', 72],
   av_rockface: ['alps/rock_face_snowy.webp', 120], // D200 (user: the villa's rocks read as walls / tables): a cliff face, snow on its ledges (tools/build-alps-rock-face.py)
   av_soot: ['alps/concrete_soot_darkened.webp', 108], av_charred: ['alps/oak_slats_charred.webp', 72], av_steel: ['alps/brushed_stainless_steel.webp', 36],
+  // D212: the platform — the generator hall's and the stair hut's corrugated cladding, the living block's off-white
+  // bulkheads, the legs' corroded steel, the frames' blue-grey structural steel
+  tp_cladding: ['platform/triton_corrugated_cladding.webp', 60], tp_bulkhead: ['platform/triton_cabin_bulkhead.webp', 72],
+  tp_corroded: ['platform/triton_corroded_steel.webp', 60], tp_steel: ['platform/triton_structural_steel.webp', 60],
 };
 /** D145: a texture of a story location — made on demand (its level only), not with the start-up set. */
-const isLocationTex = (file) => file.startsWith('marseille/') || file.startsWith('europe/') || file.startsWith('istanbul/') || file.startsWith('alps/'); // (D169: Eastern Europe; D176: Istanbul; D197: the Alps)
+const isLocationTex = (file) => file.startsWith('marseille/') || file.startsWith('europe/') || file.startsWith('istanbul/') || file.startsWith('alps/') || file.startsWith('platform/'); // (D212: the platform) // (D169: Eastern Europe; D176: Istanbul; D197: the Alps)
 /** D88: wall styles drawn as a row of the user's sprites instead of a box (collision: data in core/LevelWorld.js). */
 const SPRITE_WALLS = { fence: 'mesh_fence', rail: 'guard_rail', banister: 'mf_balustrade' }; // D148: rail — the roofs' / the watch platform's railing; D149: banister — the stairs' wooden balustrade
 /** D148: low walls — the roofs' parapets, the quay's edge, the ship's bulwark — stand this tall; the rest H. */
@@ -197,6 +211,7 @@ const COLORS = {
   casing: 0x4a2c1a, skirting: 0x3a2618, // D203: the doorways' wooden casings, the rooms' skirting boards (a building's inside)
   walnutDark: 0x3e2618, walnutLight: 0x6e4529, brass: 0xb08a3a, velvet: 0x5a1622, // D205: the auction's set
   wallTopIn: 0x6a5440, wallTopInLight: 0x8a8884, // D205: a building's rooms — the walls' tops warm dark / light grey, not black slabs
+  rustSteel: 0x6e655c, rustDark: 0x403a35, // D212: the platform's legs and braces — weathered structural steel, its darker flanges
 };
 // D148: unlit plain colours (lamp shades, light strips, alarm lamps) — one vertex-coloured unlit mesh
 const UNLIT = { lampShade: 0xffd9a0, alarm: 0xff3a2a, lightstrip: 0xffdcaa, screenGlow: 0xc9d6ea }; // (D205: a lit screen)
@@ -399,17 +414,20 @@ function buildSteps(z, putTex, file, tile) {
   const e = (t) => s.from + (s.to - s.from) * t;
   const base = Math.min(0, s.from, s.to) - 1;
   // (D151: a flight drawn by its prop — the user's oak / steel stair pictures, `flight` on the zone — only its well here)
+  // D212 (the platform's steel stairs over the sea / up to a raised walkway): `side: 'open'` — a flight of treads on its
+  // stringers, the air under it (not a solid block of steps down to the ground)
+  const open = z.side === 'open';
   for (let i = 0; i < (z.flight ? 0 : n); i++) {
     const a = i / n, b = (i + 1) / n, top = Math.max(base + 0.6, e((a + b) / 2) + (s.to > s.from ? (s.to - s.from) / n / 2 : (s.from - s.to) / n / 2));
     const sx0 = alongX ? x0 + (x1 - x0) * a : x0, sx1 = alongX ? x0 + (x1 - x0) * b : x1;
     const sz0 = alongX ? y0 : y0 + (y1 - y0) * a, sz1 = alongX ? y1 : y0 + (y1 - y0) * b;
-    const h = top - base, w = sx1 - sx0, d = sz1 - sz0, g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
+    const h = open ? 4 : top - base, w = sx1 - sx0, d = sz1 - sz0, g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
     const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
     for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const j = f * 4 + k; uv.setXY(j, uv.getX(j) * dims[f][0] / tile, uv.getY(j) * dims[f][1] / tile); }
-    g.translate((sx0 + sx1) / 2, base + h / 2, (sz0 + sz1) / 2);
+    g.translate((sx0 + sx1) / 2, open ? top - h / 2 : base + h / 2, (sz0 + sz1) / 2);
     putTex('floorArr', file, `floor_${z.floor}`, g.toNonIndexed());
   }
-  if (base >= -1) return;
+  if (base >= -1 || open) return; // (D212: an open flight hangs over the sea — no well round it)
   // the stairwell's four sides, from its bottom up to the floor, facing in
   const side = WALLS[z.side] ? z.side : 'plaster', [sf, st] = WALLS[side], depth = -base;
   for (const [cx, cz, len, ry] of [[(x0 + x1) / 2, y0, x1 - x0, 0], [(x0 + x1) / 2, y1, x1 - x0, Math.PI], [x0, (y0 + y1) / 2, y1 - y0, Math.PI / 2], [x1, (y0 + y1) / 2, y1 - y0, -Math.PI / 2]]) {
@@ -595,8 +613,8 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
     if (z.noFloor) continue; // D173: a room inside another's floor (the plant's glass office)
     if (z.steps) { buildSteps(z, putTex, file, tile); continue; } // D148: a stair up to a platform
     putTex('floorArr', file, `floor_${key}`, floorRect(x0, y0, x1, y1, tile, z.elev || 0));
-    if (z.elev > 0 && z.side === 'open') { // D200 (the audit TE-10: the watch platform read as a solid block): a deck on legs — only its slab here (its legs: a prop)
-      const g = new THREE.BoxGeometry(x1 - x0, 5, y1 - y0); g.translate((x0 + x1) / 2, z.elev - 5.4, (y0 + y1) / 2); put('metalDark', g.toNonIndexed());
+    if (z.side === 'open') { // D200 (the audit TE-10: the watch platform read as a solid block): a deck on legs — only its slab here (its legs: a prop); D212: a catwalk over the sea too (at 0: the ground lies below it — level.scenes.outY)
+      const g = new THREE.BoxGeometry(x1 - x0, 5, y1 - y0); g.translate((x0 + x1) / 2, (z.elev || 0) - 5.4, (y0 + y1) / 2); put('metalDark', g.toNonIndexed());
     } else if (z.elev > 0) { // D148: a raised platform — its sides down to the ground (the side style's texture)
       const side = WALLS[z.side] ? z.side : 'painted_steel', [sf, st] = WALLS[side];
       const g = new THREE.BoxGeometry(x1 - x0, z.elev - 0.4, y1 - y0), uv = g.attributes.uv;
@@ -613,7 +631,9 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
   // D149: a flight going down sinks into its stairwell — the surroundings go below its bottom (else they hide its treads)
   let pit = 0;
   for (const z of level.zones) if (z.steps) pit = Math.min(pit, z.steps.from, z.steps.to);
-  const outY = Math.min(outKey ? -0.6 : -2, pit < 0 ? pit - 4 : 0);
+  // D212 (the platform over the sea): `outY` — the ground round the level lies that far below its floors (the sea under
+  // the deck and the catwalks; per scene: level.scenes.outY[area])
+  const outY = Number.isFinite(level.outY) ? level.outY : Math.min(outKey ? -0.6 : -2, pit < 0 ? pit - 4 : 0);
   for (const B of level.blocks || []) buildBlock(B, putTex, outY); // D157: the houses round the level
   if (!level.noGround) { // (D203: a scene inside a building — nothing round its walls: the street is gone)
     const outRect = floorRect(-pad, -pad, level.width + pad, level.height + pad, outKey ? FLOORS[outKey][1] : 100, outY);
@@ -1235,6 +1255,7 @@ function sceneLevel(level, area) {
     roofs: out ? [...(level.roofs || []), ...shells] : [],
     noGround: !out,
     sceneInside: !out,
+    outY: level.scenes && level.scenes.outY && Number.isFinite(level.scenes.outY[area]) ? level.scenes.outY[area] : level.outY, // D212
   };
 }
 

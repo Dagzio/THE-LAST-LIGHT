@@ -22,7 +22,9 @@
 }
 body.paused .paused-stamp { display: inline-block; }
 
-/* Rotate blocker: shown only via body.rotate-blocked set by OrientationGuard (one condition, PITFALLS 48). Image only. */
+/* Rotate blocker (image only). D212 (GitLab #4: no rotate screen in Samsung Internet): shown only by the class the
+   inline script in index.html's <head> puts on <html> — "a phone / tablet held upright", decided in JS by several signs
+   (one condition, PITFALLS 47a / 48; never an @media with hover / pointer here), from the first frame. */
 #orientation-blocker {
   display: none;
   position: fixed;
@@ -33,7 +35,7 @@ body.paused .paused-stamp { display: inline-block; }
   justify-content: center;
 }
 #orientation-blocker img { width: min(70vw, 340px); height: auto; }
-body.rotate-blocked #orientation-blocker { display: flex; }
+html.rotate-block #orientation-blocker { display: flex; }
 
 #debugOverlay {
   position: fixed;
@@ -1904,6 +1906,11 @@ body.dlg-open #screen-game .hud-player, body.dlg-open #screen-game .touch-contro
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); animation: tutTag 1s ease-in-out infinite;
 }
 @keyframes tutTag { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+/* D212 (GitLab #2: a yellow "F" over "E · SWAP"): the takedown lesson lights the context prompt (HUD.js TUT_UI.takedown),
+   but that prompt is shared — the same element offers a gun, a search, a door ("E"). The lesson's tag and glow show
+   only while it is the takedown's own prompt (.takedown: its key is F) — a tag never contradicts the key under it */
+.ctx-prompt.tut-focus:not(.takedown) { outline: 0; animation: none; }
+.ctx-prompt:not(.takedown) > .tut-tag { display: none; }
 
 /* ===== D91 (user: the mobile version — nothing overlaps, everything readable and playable). H5 05-MOBILE-POLISH:
    nothing under 12 px, buttons ≥ 40–44 px tall. ===== */
@@ -1953,8 +1960,11 @@ body.dlg-open .obj-arrow { display: none; }
    H5 — buttons 44 px, text 14 px. On low screens the buttons go up into the frame picture's empty strip above the panel
    (SKIP over the name plate's left, NEXT at the right — the sides never swap), the whole panel is the line's */
 body.touch .dlg-btn { min-height: 44px; }
+/* D212 (GitLab #5: on a phone the buttons hung high above the window — at the very top of that empty strip, 26–44 px
+   over the name plate / the panel): they stand right on the window now — their bottom 4 px above the name plate's top
+   (33.4 % of the frame picture's height; the panel's own edge is at 40.9 %). Still 44 px tall, the same sides */
 @media (max-height: 500px) {
-  .dlg-btns { top: 0; bottom: auto; left: 6%; right: 6%; height: 44px; } /* (≥ 30 px off the screen's edges) */
+  .dlg-btns { top: auto; bottom: calc(66.6% + 4px); left: 6%; right: 6%; height: 44px; } /* (≥ 30 px off the screen's edges) */
   .dlg-btn { min-height: 44px; font-size: 14px; padding: 0 14px; }
   .dlg-text { top: 48%; bottom: 10%; font-size: 14px; line-height: 1.22; }
   .dlg-name { font-size: 14px; }

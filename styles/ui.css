@@ -138,6 +138,12 @@
   --logo-w: min(calc(560px * var(--fs)), calc(100vw - 2 * var(--logo-side)), calc(26dvh * 2.83));
   --logo-h: calc(var(--logo-w) / 2.83);
 }
+/* D212 (GitLab #1: no logo on the loading screen of a phone): held upright (360 px wide, and no rotate screen came up —
+   #4) the room between the corner buttons is negative (100vw − 2 × side < 0) and the logo was 0 px wide. The splash has
+   no corner buttons to keep clear of: there the side never takes more than 30 % of the width — only a narrow window
+   changes (a phone held landscape and a PC window 680 px wide or more keep the logo they had; boot.js still caps it by
+   the picture — --splash-logo-max) */
+#screen-splash { --logo-side: min(calc(var(--safe-r) + 2 * var(--ring) + var(--gap) + 16px), 30vw); }
 /* ≤ 320 px high: a smaller logo so the three 48 px menu items fit under it */
 @media (max-height: 320px) {
   #screen-menu, #screen-splash { --logo-w: min(calc(560px * var(--fs)), calc(100vw - 2 * var(--logo-side)), calc(21dvh * 2.83)); }
@@ -456,9 +462,12 @@
 .lang-item:active { transform: translateY(2px); }
 
 /* Credits: logo + close only */
+/* D212 (GitLab #6: "the Qplaze logo is very big" — 396 px of an 844 px phone screen, the popup 640 × 267): the logo
+   300 px on a PC, 240 px on a phone (the H5 reference game's size), the panel just round it — the close button in its
+   corner stays clear of the logo (≥ 70 px of panel on each side of it) */
 .credits-panel {
   position: relative;
-  width: min(640px, 100%);
+  width: min(460px, 100%);
   max-height: 100%;
   /* equal top / bottom room (the close button sits in the corner), light frame (D46) */
   padding: calc(var(--pad) + var(--close) * 0.5) var(--pad);
@@ -470,7 +479,11 @@
 }
 .credits-panel .ring-close { position: absolute; top: 16px; right: 16px; margin: 0; }
 /* optical centre: a logo reads centred a little above the geometric middle */
-.credits-logo { width: min(440px, 70%); max-height: 50vh; object-fit: contain; translate: 0 6%; } /* D61: a little lower (was −6 %) */
+.credits-logo { width: min(300px, 100%); max-height: 50vh; object-fit: contain; translate: 0 6%; } /* D61: a little lower (was −6 %); D212: 440 → 300 */
+@media (max-height: 500px) {
+  .credits-panel { width: min(380px, 100%); }
+  .credits-logo { width: min(240px, 100%); }
+}
 
 /* Confirmation */
 .confirm-panel {

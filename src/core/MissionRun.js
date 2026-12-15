@@ -476,7 +476,8 @@ export class MissionRun {
     if (best && best.def.kind === 'crate' && !this.level.manualCrates && !this.over && !this.swapsGun(best.item)) this.interact(time); // (D167: a swap — by E)
     // D85: what a dead enemy carried (the supervisor's key card) is taken by walking over his body; D88: his rounds too
     // D167 (user): his gun — standing on him: the same gun as the hero's gives its rounds by itself, another one is
-    // offered (E: taken, swapped — the hero's own one left on the body, to be swapped back while he lies there)
+    // offered (E: taken, swapped — the hero's own one left on the body, to be swapped back while he lies there;
+    // D212: its spare rounds are taken as well when a carried gun fires them)
     let gunAt = null, gunD = Infinity;
     for (const e of this.enemies) {
       if (e.alive || (!e.carries && !e.drop)) continue;
@@ -487,7 +488,14 @@ export class MissionRun {
         const take = Math.max(0, Math.min(e.drop.reserve, (W.reserveMax ?? Infinity) - w.reserve));
         if (take > 0) { w.reserve += take; e.drop.reserve -= take; this.events.emit('ammoPickup', W.ammo, take, e.drop.id); }
         if (e.drop.reserve <= 0) e.drop = null; // (what does not fit stays on him)
-      } else if (e.drop && dd < gunD) { gunD = dd; gunAt = e; }
+      } else if (e.drop) {
+        // D212 (GitLab #2: "no rounds from the bodies" — only the very same gun gave them): another gun's spare rounds
+        // go by themselves into the carried gun of their class (giveAmmo: up to its reserveMax, what does not fit stays
+        // with the gun); the gun itself is still only offered (E · TAKE / SWAP)
+        const DW = WEAPONS[e.drop.id];
+        if (DW && e.drop.reserve > 0) e.drop.reserve -= this.giveAmmo(DW.ammo, e.drop.reserve);
+        if (dd < gunD) { gunD = dd; gunAt = e; }
+      }
       if (!e.carries || dd > INTERACT.pickupRadius + p.radius + 6) continue;
       if (e.carries === 'keycard') this.has.keycard = true;
       else if (e.carries in this.has) this.has[e.carries] = true; // D148: a story item (the liquidation order)

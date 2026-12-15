@@ -254,14 +254,15 @@ export class Game {
 
   /**
    * D126 (user): the results' MAIN MENU button leads to level select (not the main menu) — after a victory the next
-   * level selected, after a defeat the same one.
+   * level selected (D212: the newest open one), after a defeat the same one.
    */
   resultToMapSelect() {
     if (!this.sm.mapOver || !this.run) return false;
-    const next = this.run.victory ? nextLevelId(this.run.mapId) : null;
-    if (!this.exitToMapSelect()) return false;
-    if (next && this.isMapUnlocked(next)) this.selectedMapId = next;
-    return true;
+    // D212 (GitLab #3: after a victory level select showed the level just completed): the next level was selected only
+    // AFTER the screen had changed — the carousel is built on that change and had read the old one. The level is now
+    // chosen before the change; after a victory it is the newest open level not completed yet (H5 §11: the last opened
+    // level, not the last played — all completed: the last one), after a defeat the same one
+    return this.exitToMapSelect(this.run.victory ? defaultLevelSelection(this.progress.profile) : this.mapId);
   }
 
   /** Read-only summary of the finished level for the results screen (recording happened once already). */
@@ -375,9 +376,11 @@ export class Game {
     return this.sm.set(STATES.MAIN_MENU);
   }
 
-  /** Pause → EXIT (confirmed): leave the level straight to level select, the same level stays selected. */
-  exitToMapSelect() {
-    const id = this.mapId;
+  /**
+   * Pause → EXIT (confirmed): leave the level straight to level select, the same level stays selected (D212: `id` —
+   * the level to select there instead, set before the screen changes).
+   */
+  exitToMapSelect(id = this.mapId) {
     if (!this.exitToMenu()) return false;
     this.selectedMapId = id && this.isMapUnlocked(id) ? id : defaultLevelSelection(this.progress.profile);
     return this.sm.set(STATES.MAP_SELECT);

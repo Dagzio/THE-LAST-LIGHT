@@ -19,6 +19,7 @@ import { OFFICE_BUILDS } from './officeBuilds.js';
 import { sceneTexture } from './OfficeScene.js';
 import { VEHICLE_HULLS } from '../data/vehicleHulls.js';
 import { buildSedan, SEDAN_SIZE, SEDAN_WHEEL } from './ChaseCar.js';
+import { TASKS } from '../data/tasks.js';
 
 const SKIDS = 700, SMOKE = 140, GLOW = 160, CONES = 40, SPARKS = 120;
 const P = new THREE.Vector3(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), C = new THREE.Color();
@@ -91,6 +92,10 @@ export class ChaseVehicles {
    * A bike (its length along +x, 66 long — a real one ~2 m): D181 (the audit: a black brick on fat toy wheels) — a red
    * tank and frame, a black seat, the engine block, a fork and the handlebar, thin tyres on grey rims, the head / tail
    * lights.
+   * D212 (user: riders must sit on their bikes properly): the handlebar where the rider's hands reach it
+   * (TASKS.chase.rider `grip` — it stood on an upright fork at the very nose, 32 ahead of the seat's middle: his arms
+   * are 13 long) on a raked fork from the front axle, the tank ending behind that fork, the headlight on it; the pegs
+   * under his feet (`foot`).
    */
   _bike() {
     if (!this._bikeGeo) {
@@ -100,14 +105,18 @@ export class ChaseVehicles {
         col(new THREE.CylinderGeometry(10, 10, 3.2, 18).rotateX(Math.PI / 2).translate(x, 10, 0).toNonIndexed(), 0x17181b); // the tyre
         col(new THREE.CylinderGeometry(6.2, 6.2, 3.8, 14).rotateX(Math.PI / 2).translate(x, 10, 0).toNonIndexed(), 0xa9afb8); // the rim
       }
-      B(30, 9, 11, 4, 24, 0, 0x9c2027);      // the tank
+      const RD = TASKS.chase.rider, bx = RD.grip[0] + RD.palm[0], by = RD.grip[1] - RD.palm[1], fl = Math.hypot(bx - 24, by - 10);
+      const forkX = (y) => 24 + ((bx - 24) * (y - 10)) / (by - 10); // (the fork's line: the front axle → the handlebar)
+      const tankTo = forkX(28.5) - 2;
+      B(tankTo + 11, 9, 11, (tankTo - 11) / 2, 24, 0, 0x9c2027); // the tank (D212: its front behind the fork)
       B(40, 4, 6, 0, 17, 0, 0x7d1a20);       // the frame under it
       B(17, 11, 10, -1, 12, 0, 0x5c6168);    // the engine
       B(20, 4.5, 11, -13, 29, 0, 0x1d1e21);  // the seat
       B(10, 3, 9, -22, 24, 0, 0x9c2027);     // the tail
-      for (const z of [-4, 4]) B(2.4, 18, 2.4, 22, 19, z, 0xb7bdc6); // the fork
-      B(3, 3, 26, 19, 33, 0, 0x2a2c30);      // the handlebar
-      B(2, 5, 7, 29, 27, 0, 0xfff1c2);       // the headlight
+      for (const z of [-4, 4]) col(new THREE.BoxGeometry(2.4, fl, 2.4).rotateZ(Math.atan2(24 - bx, by - 10)).translate((24 + bx) / 2, (10 + by) / 2, z).toNonIndexed(), 0xb7bdc6); // the fork (D212: raked)
+      B(3, 3, 2 * RD.grip[2] + 5, bx, by, 0, 0x2a2c30); // the handlebar (D212: under his hands)
+      B(2, 5, 7, forkX(30) + 3.4, 30, 0, 0xfff1c2); // the headlight (D212: on the fork)
+      B(2.4, 1.4, 2 * RD.foot[2] + 4, RD.foot[0] + 2.2, RD.foot[1] - RD.sole - 0.7, 0, 0x2a2c30); // D212: the pegs
       B(1.6, 3, 7, -27.5, 26, 0, 0xff3b30);  // the tail light
       this._bikeGeo = mergeGeos(parts);
       this._bikeMat = new THREE.MeshLambertMaterial({ vertexColors: true });

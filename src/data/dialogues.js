@@ -116,6 +116,11 @@ export const DIALOGUES = {
   'lb.fire': [H('dlg.lb.14')],                                             // upstairs: the villa on fire
   'lb.pad': [H('dlg.lb.15')],                                              // the terrace: the helipad held
   'lb.end': [E('dlg.lb.16'), H('dlg.lb.17'), MI('dlg.lb.18')],             // the key moment: Elliot to Lyra; Mirek
+  // ---- D212: the oil platform, levels 11–12 (STORY_DESIGN_D133.md §6) — the rest of their words go on the air without a
+  // pause (the objectives' `say`: Elliot on the loudspeakers, Lyra)
+  'pf.start': [H('dlg.pf.1'), K('dlg.pf.2'), H('dlg.pf.3'), K('dlg.pf.4')],   // the trap: the mined legs, the team in the air
+  'qt.start': [H('dlg.qt.1'), K('dlg.qt.2'), H('dlg.qt.3'), K('dlg.qt.4')],   // the team pinned in the mess hall: loud
+  'qt.diary': [K('dlg.qt.5'), H('dlg.qt.6'), K('dlg.qt.7'), H('dlg.qt.8'), K('dlg.qt.9'), H('dlg.qt.10')], // the key moment: Lyra reads his diary with Kane
   // ---- office · stealth
   'stealth.start': [H('dlg.ss.1'), K('dlg.ss.2'), H('dlg.ss.3'), H('dlg.ss.4'), K('dlg.ss.5')],
   'stealth.keycard': [K('dlg.sk.1'), H('dlg.sk.2')],
@@ -168,6 +173,7 @@ export const LEVEL_DIALOGUES = {
   chase: { mission: { start: 'ch.start' } }, // D177
   villa: { mission: { start: 'vl.start' } }, // D197
   lab: { mission: { start: 'lb.start' } }, // D198
+  platform: { mission: { start: 'pf.start' } }, quarters: { mission: { start: 'qt.start' } }, // D212
 };
 
 /** Letters per second of the typed text (fast — the user asked for a quick typewriter). */

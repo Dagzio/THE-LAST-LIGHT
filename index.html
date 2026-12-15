@@ -9,11 +9,73 @@
   <link rel="apple-touch-icon" sizes="180x180" href="assets/graphics/apple-touch-icon.png">
   <link rel="preload" as="image" href="assets/graphics/logo.webp" type="image/webp">
   <link rel="preload" as="image" href="assets/graphics/splash.webp" type="image/webp">
+  <link rel="preload" as="image" href="assets/ui/Orientation.png">
   <link rel="stylesheet" href="styles/base.css">
   <link rel="stylesheet" href="styles/ui.css">
   <link rel="stylesheet" href="styles/game.css">
+  <!-- D212 (GitLab #4: no rotate screen on a phone): H5 vanilla.md §8.1–8.2. The phone used to be told from a PC by
+       `(hover: none) and (pointer: coarse)` alone — Samsung Internet reports hover: hover on a touch screen, so the
+       rotate screen never came up there. Phone or PC is decided here, once, by several signs; the rotate screen is
+       shown by a class on <html> from the first frame, long before the game's scripts are loaded. Those only hook the
+       pause and the sound (src/platform/OrientationGuard.js → ROTATE.hook). Kept inline, right after the style sheets. -->
+  <script id="deviceGuard">
+    (function () {
+      function isHandheld() {
+        var nav = navigator, ua = nav.userAgent || '';
+        var mq = function (q) { try { return matchMedia(q).matches; } catch (e) { return false; } };
+        try {
+          if (nav.userAgentData && nav.userAgentData.mobile === true) return true;      // the browser says "mobile" itself
+          if (/Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle|PlayBook|webOS|IEMobile|Opera Mini|HarmonyOS|KaiOS/i.test(ua)) return true;
+          if (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1) return true;       // iPadOS calls itself a Mac
+          if (mq('(hover: none) and (pointer: coarse)')) return true;                   // an honest browser
+          var touch = nav.maxTouchPoints > 0 || 'ontouchstart' in window;
+          if (!touch) return false;                                                     // no touch screen = a PC
+          // a phone / tablet asking for the "desktop site" (a PC's user agent):
+          if (mq('(any-pointer: coarse)') && !mq('(any-pointer: fine)')) return true;   // no mouse / touchpad at all
+          var side = Math.min(screen.width || 0, screen.height || 0);                   // CSS px
+          return side > 0 && side <= 600;                                               // a touch screen the size of a phone
+        } catch (e) { return false; }
+      }
+      var HANDHELD = isHandheld();                               // one answer for the whole game, never asked again
+      var root = document.documentElement;
+      root.classList.add(HANDHELD ? 'handheld' : 'desktop');
+      var ROTATE = { blocked: false, hook: null, timers: [] };   // hook(blocked) — set by the game: the pause / the sound
+      function wrongSide() {                                     // a landscape game: the window taller than wide
+        var vv = window.visualViewport;
+        var w = window.innerWidth || root.clientWidth || (vv && vv.width) || 0, h = window.innerHeight || root.clientHeight || (vv && vv.height) || 0;
+        return w > 0 && h > 0 && h > w;
+      }
+      function syncRotate() {
+        var b = !!(HANDHELD && wrongSide());
+        root.classList.toggle('rotate-block', b);
+        if (b === ROTATE.blocked) return;
+        ROTATE.blocked = b;
+        if (ROTATE.hook) ROTATE.hook(b);
+      }
+      // browsers send different events on a turn and some report the new size late → every event + a few checks after it
+      function checkRotate() {
+        syncRotate();
+        ROTATE.timers.forEach(clearTimeout);
+        ROTATE.timers = [120, 400, 1000].map(function (ms) { return setTimeout(syncRotate, ms); });
+      }
+      window.addEventListener('resize', checkRotate);
+      window.addEventListener('orientationchange', checkRotate);
+      window.addEventListener('pageshow', checkRotate);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) checkRotate(); });
+      document.addEventListener('fullscreenchange', checkRotate);
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', checkRotate);
+      try { screen.orientation.addEventListener('change', checkRotate); } catch (e) {}
+      try { matchMedia('(orientation: portrait)').addEventListener('change', checkRotate); } catch (e) {}
+      checkRotate();
+      window.HANDHELD = HANDHELD;
+      window.ROTATE = ROTATE;
+    })();
+  </script>
 </head>
 <body data-screen="splash">
+  <!-- ===== Rotate your phone (H5 §13): image only. First in <body> (D212): on screen before anything else ===== -->
+  <div id="orientation-blocker"><img src="assets/ui/Orientation.png" width="677" height="403" alt="" draggable="false"></div>
+
   <!-- Menu input surface (Canvas 2D) and the map run (three.js WebGL, top-down 3D). Every screen below is a DOM overlay. -->
   <canvas id="world" class="game-canvas"></canvas>
   <canvas id="world3d" class="game-canvas"></canvas>
@@ -398,9 +460,6 @@
       </div>
     </div>
   </div>
-
-  <!-- ===== Rotate your phone (H5 §13): image only ===== -->
-  <div id="orientation-blocker"><img src="assets/ui/Orientation.png" alt="" draggable="false"></div>
 
   <div id="debugOverlay" hidden></div>
 

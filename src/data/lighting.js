@@ -93,6 +93,14 @@ export const PROP_LIGHTS = { // (D205: exported — the chase's knockable lamps 
   av_road_bollard_on: [['lamp', 0, 0, 0.55, 0.5]], av_garage_blue_strip_on: [['cool', 10, 0, 1.2, 0.6]], av_pool_recessed_light_on: [['screen', 0, 0, 0.8, 0.8]],
   // (the audit LB-06: the lab's light bars and its racks' LEDs)
   al_lab_horizontal_light_on: [['cool', 10, 0, 1.6, 0.6]], al_lab_vertical_light_on: [['cool', 8, 0, 0.6, 1.2]], al_server_rack_on: [['rack', 16, 0, 1, 1]],
+  // D212: the oil platform — its work lamps and bollard lamps (warm sodium), the rails' cold deck lights and strip
+  // lights, the red obstruction beacons on the legs and the rails; the living block's strips, the helipad's lights
+  tp_work_lamp_on: [['lamp', 0, 0, 0.8, 0.8]], tp_short_lamp_on: [['lamp', 0, 0, 0.9, 0.9]], tp_tall_lamp_on: [['lamp', 0, 0, 1.2, 1.2]],
+  tp_deck_light_on: [['cool', 26, 0, 1.2, 1.0]], tp_rail_light_on: [['cool', 14, 0, 0.6, 0.6]], tp_strip_light_on: [['cool', 18, 0, 1.4, 0.8]],
+  tp_door_light_on: [['lamp', 18, 0, 0.9, 0.8]], tp_post_beacon_on: [['red', 0, 0, 0.7, 0.7]], tp_column_beacon_on: [['red', 14, 0, 0.9, 0.9]],
+  tq_interior_strip_on: [['cool', 26, 0, 1.5, 0.9]], tq_desk_lamp_on: [['desk', 0, 0, 1.2, 1.2]], tq_exam_lamp_on: [['cool', 20, 0, 0.9, 0.9]],
+  tq_beacon_post_on: [['red', 0, 0, 0.7, 0.7]], tq_inset_pad_light_on: [['lamp', 0, 0, 0.7, 0.7]], tq_rail_floodlight_on: [['flood', 60, 0, 0.6, 0.6]],
+  tq_twin_worklight_on: [['flood', 40, 0, 0.7, 0.7]], tq_server_container_open: [['rack', 46, 0, 2.0, 1.2]],
 };
 
 /**
@@ -114,6 +122,12 @@ export const LAMP_GLOWS = {
   ee_highbay: [0, 0, 100, 26, 'ceiling'], // D200 (the audit FA-06): the plant hall's high-bay lamps over its pools
   // D200 (the audit MA-08: the mansion's lanterns lit the ground but their heads were black): their glows
   em_wall_lantern_on: [7, 0, 58, 20, 'lamp'], em_pier_lantern_on: [0, 0, 8, 18, 'lamp'], em_garden_lamp_on: [0, 0, 46, 22, 'lamp', true],
+  // D212: the platform's lamps glow at their heads (the wet deck mirrors the standing ones)
+  tp_work_lamp_on: [0, 0, 8, 16, 'lamp', true], tp_short_lamp_on: [0, 0, 19, 18, 'lamp', true], tp_tall_lamp_on: [0, 0, 49, 24, 'lamp', true],
+  tp_deck_light_on: [0, 0, 42, 24, 'cool', true], tp_rail_light_on: [2, 0, 28, 12, 'cool'], tp_post_beacon_on: [0, 0, 34, 16, 'red', true],
+  tp_column_beacon_on: [4, 0, 8, 18, 'red'], tp_door_light_on: [3, 0, 3, 14, 'lamp'],
+  tq_beacon_post_on: [0, 0, 42, 16, 'red', true], tq_inset_pad_light_on: [0, 0, 3, 14, 'lamp'], tq_twin_worklight_on: [4, 0, 72, 30, 'flood', true],
+  tq_rail_floodlight_on: [4, 0, 3, 16, 'flood'],
 };
 
 /**

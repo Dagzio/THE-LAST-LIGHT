@@ -127,6 +127,34 @@ export const TASKS = {
     // window (`hipSide` to the right, `hip` up), his body leant out from them (`hipUp` — the hips' height in his model) —
     // his shoulders, head and arms out of the window, his legs inside under the roof; `side` — where he aims and is hit
     seat: { fwd: 4, side: 29, hipSide: 18, hip: 23, hipUp: 30, lean: 0.78 },
+    // D212 (user: riders must sit on their bikes properly — he knelt in the seat, his legs through the frame, both
+    // hands on the pistol, none near the handlebar): a chaser astride his bike. Places in the bike's own frame — units
+    // for a man 56 tall: [forward of the bike's middle, up from the road, out to a side]; turns in rad.
+    // render3d/humans.js `rideBike` makes the pose from them, render3d/ChaseVehicles.js `_bike` puts the handlebar and
+    // the pegs where his hands and feet are (his arms are 13 long: the bar stood 32 ahead of the seat's middle)
+    rider: {
+      hips: [-6, 34.6],          // his hips over the seat (its top 31 up), by the tank
+      lean: 0.74,                // the chest leant forward to the handlebar…
+      spine: [0.3, 0.55, 0.8],   // …this part of it in the pelvis, the first and the second spine bones (a rounded back)
+      foot: [-4.5, 20, 7.6],     // an ankle over its peg (under the hips: the thighs lie forward, the knees well bent)
+      sole: 4.1,                 // …the peg's top this far under it
+      knee: [1, 0.3, 0.3],       // the knees' way: forward, a little up and out (they hold the tank)
+      toe: [1, -0.75, 0.15],     // the foot's line (ankle → toes): its sole level
+      grip: [9.4, 40.4, 8.6],    // a wrist over the handlebar's grip
+      palm: [1.6, 2.2],          // …the bar under the palm: forward of the wrist, below it
+      elbow: [-0.3, -1, 0.75],   // the elbows' way: down and out
+      // the gun hand — the one on the aim's side (the other keeps the handlebar); reloading, it is back on its grip
+      aim: {
+        max: 2.8,                // how far round from the bike's nose it aims (behind him — as far as he can turn)
+        swap: 0.25,              // the aim this clear of his front / his back (its sine) to the other side: the gun changes hands
+        rate: 10,                // 1/s: the arm raised / lowered, the aim followed
+        reach: 0.95,             // of the arm's length: held out from the shoulder
+        up: 1.5,                 // units: the gun's hand over the shoulder's height
+      },
+      twist: { gain: 0.45, max: 0.85, spine: [0.3, 0.65] }, // the chest turned to the aim: × the aim, at most; the part of it in the two spine bones below
+      head: { turn: 0.85, max: 1.25, neck: 0.5, pitch: 0.1 }, // the head to the aim: × it, at most; the neck's part of the lean; the head's nod
+      flinch: 0.28,              // hit: the chest jerked back up by this
+    },
     // D189 (user: "free driving — a realistic car: the speed building up, slides, a light drift") / D190 (user: "it
     // drives on by itself with a dynamic speed — a real car's pick-up, gear changes, slowing; re-check its physics:
     // give it the numbers of a real car, a feel of its weight"): the car is a body on the plane with a real sedan's

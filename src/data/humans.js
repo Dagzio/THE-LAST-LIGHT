@@ -249,43 +249,59 @@ export const HUMAN_TYPES = {
   // D210 (BOSS_D167.md, STORY_DESIGN_D133.md levels 11–13): Elliot's men — the "Shadows" (armour, the best guns, a torch);
   // Varga, their commander (the mini-boss of the platform's helipad); Elliot himself — one man, three types: a phase of
   // his fight puts the next one on him (systems/Boss.js). Their health is the boss's (data/bosses.js), not `hp`.
-  // TODO the user's models (PROMPTS/4: platform-operator / -commander / -elliot): now the cleaners', the machine
-  // gunner's and the security officer's.
+  // D212: the user's models (NEW/enemies/platform-*.glb) — the operator, the juggernaut, the marksman, the commander,
+  // Elliot; no tint (their own colours).
   shadow: {
-    id: 'shadow', nameKey: 'enemy.shadow', model: 'cleaner', weapon: 'enemy_shadow',
+    id: 'shadow', nameKey: 'enemy.shadow', model: 'shadowOp', weapon: 'enemy_shadow',
     hp: 85, armor: 1, radius: 15, scale: 1,
     speed: { patrol: 30, combat: 76 },
     view: { range: 370, fov: 115, near: 85 },
-    reaction: 0.5, keepRange: 260, tint: 0x9097a6, flashlight: true,
+    reaction: 0.5, keepRange: 260, tint: 0xffffff, flashlight: true,
+  },
+  // D212 (level 12's cabins: "Shadows in armour"): the juggernaut — slow, heavy armour, a machine gun; the marksman —
+  // light, keeps his distance, sees further
+  shadowHeavy: {
+    id: 'shadowHeavy', nameKey: 'enemy.shadowHeavy', model: 'shadowHeavy', weapon: 'enemy_heavy',
+    hp: 190, armor: 2, radius: 17, scale: 1.06,
+    speed: { patrol: 24, combat: 50 },
+    view: { range: 360, fov: 110, near: 90 },
+    reaction: 0.55, keepRange: 210, tint: 0xffffff, flashlight: true,
+  },
+  shadowMarksman: {
+    id: 'shadowMarksman', nameKey: 'enemy.shadowMarksman', model: 'shadowMarksman', weapon: 'enemy_shadow',
+    hp: 70, armor: 0, radius: 15, scale: 1,
+    speed: { patrol: 30, combat: 70 },
+    view: { range: 470, fov: 100, near: 80 },
+    reaction: 0.6, keepRange: 380, tint: 0xffffff, flashlight: true,
   },
   varga: {
-    id: 'varga', nameKey: 'boss.varga', model: 'gunner', weapon: 'boss_lmg',
+    id: 'varga', nameKey: 'boss.varga', model: 'varga', weapon: 'boss_lmg',
     hp: 380, armor: 0, radius: 18, scale: 1.16,
     speed: { patrol: 26, combat: 50 },
     view: { range: 700, fov: 360, near: 200 },
-    reaction: 0.6, keepRange: 230, tint: 0xb0b4bc,
+    reaction: 0.6, keepRange: 230, tint: 0xffffff,
   },
   elliotSniper: {
-    id: 'elliotSniper', nameKey: 'boss.elliot', model: 'alpsOfficer', weapon: 'boss_sniper',
+    id: 'elliotSniper', nameKey: 'boss.elliot', model: 'elliot', weapon: 'boss_sniper',
     hp: 760, armor: 0, radius: 15, scale: 1,
     speed: { patrol: 0, combat: 0 },
     view: { range: 1900, fov: 360, near: 0 },
-    reaction: 0, keepRange: 0, tint: 0xc8ccd4,
+    reaction: 0, keepRange: 0, tint: 0xffffff,
     sniper: { aim: 1.2, after: 2.4, lose: 0.7 }, // (the beam lights a spot ~2 s: long enough for his shot)
   },
   elliotHunter: {
-    id: 'elliotHunter', nameKey: 'boss.elliot', model: 'alpsOfficer', weapon: 'boss_smg',
+    id: 'elliotHunter', nameKey: 'boss.elliot', model: 'elliot', weapon: 'boss_smg',
     hp: 760, armor: 0, radius: 15, scale: 1,
     speed: { patrol: 40, combat: 92 },
     view: { range: 200, fov: 360, near: 200 }, // (his thermal sight: all round him, no further)
-    reaction: 0.35, keepRange: 150, tint: 0xc8ccd4,
+    reaction: 0.35, keepRange: 150, tint: 0xffffff,
   },
   elliotLens: {
-    id: 'elliotLens', nameKey: 'boss.elliot', model: 'alpsOfficer', weapon: 'boss_shotgun',
+    id: 'elliotLens', nameKey: 'boss.elliot', model: 'elliot', weapon: 'boss_shotgun',
     hp: 760, armor: 0, radius: 15, scale: 1,
     speed: { patrol: 40, combat: 74 },
     view: { range: 600, fov: 360, near: 200 },
-    reaction: 0.4, keepRange: 250, tint: 0xc8ccd4, // (he keeps the lamp room's width between them: his grenades need the room)
+    reaction: 0.4, keepRange: 250, tint: 0xffffff, // (he keeps the lamp room's width between them: his grenades need the room)
   },
 };
 

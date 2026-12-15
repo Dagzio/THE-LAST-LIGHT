@@ -55,6 +55,14 @@ export const HUMAN_MODELS = {
   alpsOfficer: { file: `${DIR}alps_security_officer.glb`, height: 58, lazy: true },
   alpsResponse: { file: `${DIR}alps_response_guard.glb`, height: 57, lazy: true },
   alpsKane: { file: `${DIR}alps_kane_guard.glb`, height: 58, lazy: true },
+  // D212 (the user's NEW/enemies/platform-*.glb — Tripo's Mixamo rig, textures 4096 → 1024): the platform — Elliot's men,
+  // the "Shadows": the operator (came without a skeleton — the marksman's given to it by tools/rig-from-reference.py),
+  // the juggernaut in heavy armour, the marksman; Varga, their commander; Elliot himself (level 13)
+  shadowOp: { file: `${DIR}platform_operator.glb`, height: 56, lazy: true },
+  shadowHeavy: { file: `${DIR}platform_juggernaut.glb`, height: 59, lazy: true },
+  shadowMarksman: { file: `${DIR}platform_marksman.glb`, height: 56, lazy: true },
+  varga: { file: `${DIR}platform_commander.glb`, height: 58, lazy: true },
+  elliot: { file: `${DIR}platform_elliot.glb`, height: 57, lazy: true },
 };
 
 /** Enemy model of a level (level.enemyModel) — the key of HUMAN_MODELS; the office keeps the default enemy. */

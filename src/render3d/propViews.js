@@ -18,6 +18,8 @@ import { ISTANBUL_L06_VIEW_ATLAS } from '../data/views/istanbul_l06.js';
 import { ISTANBUL_L07_VIEW_ATLAS } from '../data/views/istanbul_l07.js';
 import { ALPS_L09_VIEW_ATLAS } from '../data/views/alps_l09.js';
 import { ALPS_L10_VIEW_ATLAS } from '../data/views/alps_l10.js';
+import { PLATFORM_L11_VIEW_ATLAS } from '../data/views/platform_l11.js';
+import { PLATFORM_L12_VIEW_ATLAS } from '../data/views/platform_l12.js';
 import { PROP_MODELS } from '../data/propModels.js';
 import { PROP_TYPES } from '../data/props.js';
 import { lightAt } from './officeLights.js';
@@ -41,6 +43,7 @@ export const VIEW_ATLASES = {
   istanbul_l06: ISTANBUL_L06_VIEW_ATLAS, // D176
   istanbul_l07: ISTANBUL_L07_VIEW_ATLAS, // D185
   alps_l09: ALPS_L09_VIEW_ATLAS, alps_l10: ALPS_L10_VIEW_ATLAS, // D197
+  platform_l11: PLATFORM_L11_VIEW_ATLAS, platform_l12: PLATFORM_L12_VIEW_ATLAS, // D212: the oil platform
 };
 /** D145: the atlases loaded at start; a story location's level atlas loads with its level (weight: never before). */
 const GLOBAL_ATLASES = ['office', 'training'];

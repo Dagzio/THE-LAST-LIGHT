@@ -828,7 +828,7 @@ export class MissionTasks {
   /** D210: the storm's lightning; the dark; the upload; the words due on the air. */
   _weatherUpdate(dt, time) {
     const run = this.run, S = this.storm, SL = run.level.storm, D = run.level.dark;
-    if (S && time >= S.nextAt) {
+    if (S && time >= S.nextAt && (!SL.when || run.has[SL.when] === true)) { // (D212: `when` — the storm is the open air's: from the fact that he is out in it)
       S.at = time; S.until = time + SL.flash;
       S.nextAt = time + SL.every[0] + this.rng.next() * (SL.every[1] - SL.every[0]);
       run.events.emit('lightning');
@@ -885,7 +885,7 @@ export class MissionTasks {
     if (o.type === 'reach' && ((o.room && [].concat(o.room).includes(run.levelWorld.zoneAt(p.x, p.y))) || (o.zone && inRect(o.zone, p.x, p.y))) && this._escorted(o)) { run.has[o.done] = true; return; } // (D169: or any of a list — the hall's grid of rooms; D197: or its rect; D198: with the man led out)
     // D148: the other sub-tasks of Marseille
     if (o.type === 'call') { if (o.gives) run.give(o.gives, time); if (o.done) run.has[o.done] = true; return; } // (its words played at its start)
-    if (o.type === 'clear') { if (!this._tagged(o.tag).length && !this.pending.length && o.done) run.has[o.done] = true; return; }
+    if (o.type === 'clear') { if (!this._tagged(o.tag).length && !this.pending.length && o.done) { if (o.gives && !run.has[o.gives]) run.give(o.gives, time); run.has[o.done] = true; } return; } // (D212: its `gives` — a door it opens: Elliot's cabin once the mess hall is cleared)
     if (o.type === 'capture') {
       const t = run.enemies.find((e) => e.capture && e.tag === o.tag);
       if (t && t.captured && o.done) run.has[o.done] = true;

@@ -69,8 +69,7 @@ const MAX_HL = 12; // D90: highlighted objects of a lesson at once
 // (D199: the phone camera's lead D107 and the sniper rifle's lean D173 are gone — the camera stays on the hero)
 const TRACER_X = new THREE.Vector3(1, 0, 0), TRACER_DIR = new THREE.Vector3(); // D173: a helicopter round's line
 const TILT = (CAMERA.tilt * Math.PI) / 180;
-/** D199: a rider's place on his bike (render3d/ChaseVehicles.js: its seat 13 behind the middle, its top 31 up) — units back, his feet's height. */
-const BIKE_SEAT = { back: 11, elev: 14 };
+// (D212: a rider's place on his bike — TASKS.chase.rider, render3d/humans.js `rideBike`; D199's BIKE_SEAT is gone)
 /**
  * D199 (user: the enemies' hands round the pistol stuck out past it — every level, every model): the Tripo models' hands
  * (their skin, the gloves) are bigger than their bones say, a pistol of the hero's size sank between both of them — the
@@ -758,7 +757,7 @@ export class Renderer3D {
           // (D203, user: "the doors — their frames and all the rest, not a door on a bare wall"): `w` / `h` — its own size,
           // `double` — two leaves meeting in the middle, `frame` — a casing round the doorway (its jambs and head
           // standing out of the wall, the leaves set in it)
-          const w = def.w || T.w, h = def.h || T.h, two = !!def.double, lw = two ? w / 2 : w, [rx, ry, rw, rh] = it.front;
+          const w = def.w || T.w, h = def.h || T.h, two = !!def.double, lw = two ? w / 2 : w, [rx, ry, rw, rh] = it[def.face] || it.front; // (D212: `face` — a leaf whose picture is on another side of its view: the platform's steel hatch)
           const u0 = (rx + 0.5) / A.width, u1 = (rx + rw - 0.5) / A.width, v0 = 1 - (ry + rh - 0.5) / A.height, v1 = 1 - (ry + 0.5) / A.height;
           const leafGeo = (flip) => {
             const geo = new THREE.PlaneGeometry(lw, h).toNonIndexed(), uv = geo.attributes.uv;
@@ -1550,7 +1549,7 @@ export class Renderer3D {
         throwAge: Infinity,
         aim: !unarmed && e.alive && (ai.mode === 'combat' || ai.mode === 'assault' || time - g.lastShotAt < 1.2), // (D160: the gun up whenever he fights — the elite pistols fired from a lowered gun)
         armsReady: true, // D119: the pistol held two-handed while walking (the hero's arms)
-        leftGrip: !unarmed, // D120: the left hand put on the pistol by IK (their arms differ from the clips' rig)
+        leftGrip: !unarmed && !rides, // D120: the left hand put on the pistol by IK (their arms differ from the clips' rig; D212: a rider's hands are his pose's)
         unarmed,         // D161: the dispatcher — his own arms, no invisible pistol
         reload: g.reloading ? Math.min(1, (time - g.reloadStartedAt) / Math.max(0.01, g.reloadEndsAt - g.reloadStartedAt)) : -1,
         reloadClip: pistolReloadOf(g.reloadStartedAt + e.id),
@@ -1558,7 +1557,9 @@ export class Renderer3D {
         deadAge: e.alive ? -1 : time - e.deathAt,
         deathFrom: e.killedBy === 'takedown', // D161: he falls on from his knees
         busy: e.alive && sp < 2 && ((!!e.busy && ai.mode === 'idle') || (e.workStops && ((ai.mode === 'patrol' && time < ai.waitUntil) || ai.mode === 'post'))), // D83: going through the files until alerted (D173: a civilian at his work's stops)
-        crouch: e.alive && ((e.crouch && sp < 2) || kicked || rides), // D117: crouched in place (the grenade yard's dummies); D161: kicked down; D199: astride his bike
+        // D212 (user: riders must sit on their bikes properly): a rider no longer kneels in the seat (D199: "Pistol
+        // Kneeling Idle" — a knee through the frame, a boot in the rear wheel): his pose is made on the bike (`rideBike`)
+        crouch: e.alive && !rides && ((e.crouch && sp < 2) || kicked), // D117: crouched in place (the grenade yard's dummies); D161: kicked down
         kneelAim: !!e.crouch && !e.captured, // D126: …kneeling, the pistol aimed in both hands (D148: a captive just kneels)
         tied: !!e.tied, // D159: the captive's hands tied behind his back
       });
@@ -1575,14 +1576,22 @@ export class Renderer3D {
         if (e.removedAt >= 0) fade = Math.min(fade, 1 - smooth01((time - e.removedAt) / STEALTH.bodyFind.fade)); // D199: taken away after the search
         this._fadeView(v, fade);
       }
-      if (rides) { // D199: on the seat (11 behind the bike's middle), his hips on it
+      if (rides) {
+        // D212 (user: riders must sit on their bikes properly): the model in the bike's own frame — on its ground point,
+        // turned as the bike is (render3d/ChaseVehicles.js), not to his aim (he turned round on the seat, legs and
+        // all) — and sat on it there: his hips on the seat, his feet on the pegs, a hand on the handlebar, the other
+        // with the pistol out at the aim (its turn off the bike's nose)
         const dh = e.driveHeading ?? e.faceAngle;
-        v.group.position.set(ex - Math.cos(dh) * BIKE_SEAT.back, BIKE_SEAT.elev, ey - Math.sin(dh) * BIKE_SEAT.back);
-      } else v.group.position.set(ex, e.elev || this._elevAt(run, ex, ey), ey); // (D148: the crane sniper up on his walkway)
-      v.group.rotation.y = -(yaw - v.aimYaw);
-      if (e.drive && e.alive) v.seatLegs(-(e.driveHeading ?? e.faceAngle)); // D199: his legs along his vehicle, never stepping
-      else if (e.scan && e.alive && ai.mode === 'idle' && sp < 2) v.seatLegs(-ai.post.angle, 0.9); // D199: a post looking round — his feet stay put
-      else v.settleLegs(); // D124
+        v.group.position.set(ex, 0, ey);
+        v.group.rotation.y = -dh;
+        v.rideBike(TASKS.chase.rider, e.faceAngle - dh, time - g.lastShotAt, time - e.lastHitAt);
+      } else {
+        v.group.position.set(ex, e.elev || this._elevAt(run, ex, ey), ey); // (D148: the crane sniper up on his walkway)
+        v.group.rotation.y = -(yaw - v.aimYaw);
+        if (e.drive && e.alive) v.seatLegs(-(e.driveHeading ?? e.faceAngle)); // D199: his legs along his vehicle, never stepping (D212: the SUV's gunner)
+        else if (e.scan && e.alive && ai.mode === 'idle' && sp < 2) v.seatLegs(-ai.post.angle, 0.9); // D199: a post looking round — his feet stay put
+        else v.settleLegs(); // D124
+      }
       v.flash.visible = e.alive && time - g.lastShotAt >= 0 && time - g.lastShotAt < SHOT_FLASH;
       if (v.flash.visible) v.flash.rotation.x = (g.lastShotAt * 91.7) % (Math.PI * 2);
       if (!e.alive) continue;
