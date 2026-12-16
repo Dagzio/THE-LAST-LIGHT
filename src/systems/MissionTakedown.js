@@ -25,6 +25,7 @@ export class MissionTakedown {
   get searching() { return this.tasks ? this.tasks.searching : null; }
   get searchNote() { return this.tasks ? this.tasks.searchNote : null; }
   objectiveProgress() { return this.tasks ? this.tasks.objectiveProgress() : null; }
+  objectiveCount() { return this.tasks ? this.tasks.objectiveCount() : ''; } // D212
   objectiveTextKey() { return this.tasks ? this.tasks.objectiveTextKey() : null; }
   /** D165: the game's speed now (a breach's slow motion) — 1 normally. */
   timeScale(time) { return this.tasks ? this.tasks.timeScale(time) : 1; }

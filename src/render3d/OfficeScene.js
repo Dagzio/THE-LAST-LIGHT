@@ -97,8 +97,8 @@ const FLOORS = {
   // floor panels, the living block's sealed floor and the gym's rubber tiles, the helipad's non-skid coat and its white
   // paint, the sea and its foam
   tp_grating: ['platform/triton_steel_bar_grating.webp', 30], tp_tread: ['platform/triton_ribbed_steel_tread.webp', 30],
-  tp_checker: ['platform/triton_steel_checker_plate.webp', 30], tp_deck: ['platform/triton_exterior_deck_plate.webp', 120],
-  tp_genfloor: ['platform/triton_generator_floor.webp', 60], tp_quarters: ['platform/triton_quarters_floor.webp', 60],
+  tp_checker: ['platform/triton_steel_checker_plate.webp', 60], tp_deck: ['platform/triton_exterior_deck_plate.webp', 60],
+  tp_genfloor: ['platform/triton_generator_floor.webp', 60], tp_quarters: ['platform/triton_quarters_floor.webp', 120],
   tp_gym: ['platform/triton_gym_rubber_tile.webp', 30], tp_helipad: ['platform/triton_helipad_nonskid.webp', 120],
   tp_white: ['platform/triton_helipad_white_paint.webp', 60], tp_sea: ['platform/triton_open_seawater.webp', 240],
   tp_foam: ['platform/triton_sea_foam.webp', 120], tp_yellow: ['platform/triton_safety_yellow_paint.webp', 30],

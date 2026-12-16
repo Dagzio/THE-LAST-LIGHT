@@ -131,10 +131,17 @@ export class HUD {
     ev.on('doorUnlocked', (id) => { if (id !== 'exit') this._showBanner('banner.doorOpen'); });
     // D210: a line on the air — the call card with the speaker's face, the game goes on (one at a time, in order)
     ev.on('radio', (who, key, secs) => { if (this.radioQ.length < 4) this.radioQ.push({ who, key, secs }); });
-    ev.on('mapStarted', () => { this.radioQ.length = 0; this._hideCall(); });
+    ev.on('mapStarted', () => {
+      this.radioQ.length = 0; this._hideCall();
+      // D212 (the reviews: Elliot's first line came with an empty frame — his picture was fetched only then): the faces
+      // of whoever speaks on this level's air, loaded with it
+      const L = this.game.run && this.game.run.level, seen = this._faces || (this._faces = new Map());
+      for (const o of (L && L.objectives) || []) for (const [, who] of o.say || []) { const sp = SPEAKERS[who]; if (sp && sp.portrait && !seen.has(sp.portrait)) { const im = new Image(); im.src = sp.portrait; seen.set(sp.portrait, im); } }
+    });
     ev.on('objective', () => { this.radioQ.length = 0; }); // (the next task's words — not the last one's still waiting)
     ev.on('bossPhaseEnd', (id, phase, dead) => { if (dead) this._showBanner('banner.bossDown'); });
     ev.on('uploadBack', () => this._showBanner('banner.uploadBack'));
+    ev.on('waveComing', () => this._showBanner('banner.seaWave')); // D212: the sea is about to come over the deck he stands on
     let shieldNote = -Infinity;
     ev.on('bossShielded', () => { const t = performance.now(); if (t - shieldNote > 7000) { shieldNote = t; this._showBanner('banner.bossCover'); } });
     game.sm.onChange(() => { if (!game.sm.inMap) { this._hideBanner(); this._hideCall(); } });
@@ -240,6 +247,7 @@ export class HUD {
       c.bossKey = key; c.bossPct = -1; c.bossState = null;
       this.callPlaced = false; // (a line on the air moves down under the bar)
       el.bossBar.classList.toggle('on', !!bv);
+      document.body.classList.toggle('boss-on', !!bv); // D212: the alert's chip is hidden while his bar is up
       if (bv) {
         el.bossName.textContent = T(key);
         el.bossMarks.textContent = '';
@@ -331,6 +339,9 @@ export class HUD {
     } else if (running && it && (it.def.kind === 'search' || it.def.kind === 'inspect' || it.def.kind === 'plant')) { // D141: "E · SEARCH" / "SEARCHING 60%" over the spot (D148: "E · EXAMINE"; D165: "E · PLANT CHARGE")
       const s = m.searching, ins = it.def.kind === 'inspect' ? 'inspect' : it.def.kind === 'plant' ? (it.def.bug ? 'bug' : 'plant') : null; // (D197: a bug)
       key = s && s.pk === it ? `${ins ? `${ins}ing` : 'searching'}:${Math.floor(s.progress * 100)}` : ins || 'search'; x = it.def.x; y = it.def.y; h = (it.def.h || 48) + 10;
+      // D212 (the UX review: "PLANT CHARGE" on a charge to defuse, "EXAMINE" on a breaker to switch off): a spot's own
+      // words (its `label`) — and its per cent after them while it is held
+      if (ins && it.def.label) key = `own:${it.def.label}:${s && s.pk === it ? Math.floor(s.progress * 100) : ''}`;
     } else if (running && m.searchNote && run.lastTime < m.searchNote.until) { // …and what it gave: empty / found (D165: the photo taken)
       key = m.searchNote.text ? `note:text:${m.searchNote.text}` : m.searchNote.found ? 'note:found' : 'note:empty'; x = m.searchNote.x; y = m.searchNote.y; h = 58;
     }
@@ -349,6 +360,7 @@ export class HUD {
         if (el.ctxIcon) el.ctxIcon.src = gunIcon(id);
       } else if (key === 'takedown') { el.ctxKey.textContent = 'F'; el.ctxText.textContent = T('hud.takedown'); }
       else if (key === 'capture') { el.ctxKey.textContent = 'F'; el.ctxText.textContent = T('hud.capture'); } // D148
+      else if (key.startsWith('own:')) { const [, lk, pc] = key.split(':'); el.ctxKey.textContent = 'E'; el.ctxText.textContent = pc ? `${T(lk)} ${pc}%` : T(lk); } // D212
       else if (key === 'inspect') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.inspect'); }
       else if (key === 'plant') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.plant'); } // D165
       else if (key.startsWith('planting:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.planting', { p: key.slice(9) }); }
@@ -370,7 +382,10 @@ export class HUD {
     }
     if (key && r3) {
       r3.projectToScreen(x, y, h, PT);
-      const rx = Math.round(PT.x), ry = Math.round(PT.y);
+      // D212 (the UX review: on a phone the alert's chip lay over the prompt of a spot just north of the hero): the prompt
+      // stays under the top HUD's band (the objective plate, the alert, the boss's bar — measured by the arrows' code)
+      this._measureHud(r3);
+      const rx = Math.round(PT.x), ry = Math.max(Math.round(PT.y), Math.round((this._band || 0) + (el.ctx.offsetHeight || 40) + 8));
       if (rx !== c.cxx || ry !== c.cxy) { c.cxx = rx; c.cxy = ry; el.ctx.style.transform = `translate(${rx}px, ${ry}px) translate(-50%, -100%)`; }
     }
     // D143 (user): the download's per cent over its computer (dim while the hero is out of the room)
@@ -491,6 +506,23 @@ export class HUD {
     return Math.atan2(PT.y - HERO_PT.y, PT.x - HERO_PT.x);
   }
 
+  /** D172 / D212: the top HUD's band and the bottom HUD's boxes on the screen, measured now and then (the arrows and the prompt keep clear of them). */
+  _measureHud(r3) {
+    const now = performance.now();
+    if (now >= (this._bandAt || 0)) { // the top HUD band (objective plate, corner buttons), measured now and then
+      this._bandAt = now + 250;
+      let b = 0;
+      for (const q of document.querySelectorAll('#hudObjective, #screen-game .corner .ring-btn, #stealthHud, #waveBanner.show .stamp, #bossBar.on, #uploadBar.on')) { const r = q.getBoundingClientRect(); if (r.height > 1) b = Math.max(b, r.bottom); }
+      // D212 (the UX review: on a PC the arrow hid behind the card of a line on the air — just when he is sent on):
+      // the card under the top band is part of it
+      if (this.call && this.el.call) { const r = this.el.call.getBoundingClientRect(); if (r.height > 1 && r.top < r3.viewH * 0.5) b = Math.max(b, r.bottom); }
+      this._band = b;
+      // D172 (the audit: on a small phone the arrow lay on the stick / the weapon block): the bottom HUD's boxes
+      this._blocks = [...document.querySelectorAll('#touchStick, #hudWeapon, #hudActions, #screen-game .touch-controls .neon-btn')]
+        .map((q) => q.getBoundingClientRect()).filter((r) => r.width > 1 && r.height > 1);
+    }
+  }
+
   /** One off-screen arrow round the hero towards t (null hides it); k scales its ellipse. → its angle, or null. */
   _arrow(run, el, t, key, k) {
     if (!el) return null;
@@ -502,17 +534,9 @@ export class HUD {
       const W = r3.viewW, H = r3.viewH;
       const inside = !PT.behind && PT.x > 12 && PT.x < W - 12 && PT.y > 12 && PT.y < H - 12; // D91: on the screen at all → no arrow (D173: not behind the camera)
       if (!inside) {
-        const p = run.player, now = performance.now();
+        const p = run.player;
         r3.projectToScreen(p.x, p.y, 30, HERO_PT);
-        if (now >= (this._bandAt || 0)) { // the top HUD band (objective plate, corner buttons), measured now and then
-          this._bandAt = now + 250;
-          let b = 0;
-          for (const q of document.querySelectorAll('#hudObjective, #screen-game .corner .ring-btn, #stealthHud, #waveBanner.show .stamp')) { const r = q.getBoundingClientRect(); if (r.height > 1) b = Math.max(b, r.bottom); }
-          this._band = b;
-          // D172 (the audit: on a small phone the arrow lay on the stick / the weapon block): the bottom HUD's boxes
-          this._blocks = [...document.querySelectorAll('#touchStick, #hudWeapon, #hudActions, #screen-game .touch-controls .neon-btn')]
-            .map((q) => q.getBoundingClientRect()).filter((r) => r.width > 1 && r.height > 1);
-        }
+        this._measureHud(r3);
         // D173 (the audit: from the plant's hall it pointed north — the exit far south lay behind the camera and its
         // projection flipped): the way on the map (the camera has no yaw). D203 (user: "the pointer must always point
         // straight at the target" — the rooms' route made it swing away as he came near): straight at it (on another
@@ -626,12 +650,13 @@ export class HUD {
       const urgent = !!(run.mode && run.mode.objectiveUrgent && run.mode.objectiveUrgent()); // D165: the time running out
       if (urgent !== c.objUrgent) { c.objUrgent = urgent; el.objective.classList.toggle('urgent', urgent); }
       const tk = (run.mode && run.mode.objectiveTextKey && run.mode.objectiveTextKey()) || objKey; // D143: "start the download" first
-      const fullKey = `${tk}|${pr}`;
+      const cnt = run.mode && run.mode.objectiveCount ? run.mode.objectiveCount() : ''; // D212: `{n}` — its count, `{t}` — its clock as m:ss
+      const fullKey = `${tk}|${pr}|${cnt}`;
       if (fullKey !== c.objKey || run.objectiveIndex !== c.objIdx) {
         const fresh = run.objectiveIndex !== c.objIdx || !c.objKey.startsWith(`${tk}|`);
         c.objKey = fullKey; c.objIdx = run.objectiveIndex;
         el.objKicker.textContent = T('hud.objective', { n: Math.min(run.objectiveIndex + 1, run.level.objectives.length), total: run.level.objectives.length });
-        el.objText.textContent = o ? T(tk, { p: pr ?? 0 }) : '';
+        el.objText.textContent = o ? T(tk, { p: pr ?? 0, n: cnt, t: typeof pr === 'number' ? `${Math.floor(pr / 60)}:${String(pr % 60).padStart(2, '0')}` : '' }) : '';
         // D189: an objective's own keys as chips (the chase: the driving keys) — the PC only
         if (o && o.keys && !this.game.touchMode) for (const k of o.keys) { const b = document.createElement('kbd'); b.className = 'obj-key'; b.textContent = k.startsWith('key.') ? T(k) : k; el.objText.append(' ', b); }
         this._fitObjective();

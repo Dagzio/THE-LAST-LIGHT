@@ -21,7 +21,7 @@ const W = ([x0, y0, x1, y1, style, gaps, extra]) => ({ x0, y0, x1, y1, style, ga
 const HALL = ['gen_w', 'gen_e'];
 
 // the hatches in the north-east leg: under the platform ↔ the deck's landing
-const HATCH = (x, y, elev) => ({ x, y, elev, view: 'tp_door_a', face: 'left', w: 35.4, h: 73.5, rot: 0, frame: 0x2c2a28 });
+const HATCH = (x, y, elev) => ({ x, y, elev, view: 'tp_door_a', face: 'left', w: 35.4, h: 73.5, rot: 0, frame: 0xa88a2e }); // (a safety-yellow frame: seen against the dark leg)
 const STAIRS = [
   { id: 'u_up', area: 'under', door: HATCH(2110, UY + 51.5, 60), out: [2110, UY + 104, PI / 2], to: 'd_down', forward: true, leads: ['deck'] },
   { id: 'd_down', area: 'deck', door: HATCH(1925, 201.5, 66), out: [1925, 262, PI / 2], to: 'u_up', down: true, leads: ['under'] },
@@ -63,7 +63,7 @@ export const PLATFORM = {
   // the storm: a flash every 8–15 s — for half a second the guards see twice as far; the rain halves every noise
   storm: { first: 6, every: [8, 15], flash: 0.5, sight: 2, noise: 0.5 },
   // the generator cut: the picture's dark, the guards see half as far (their torches on), the cameras dead
-  dark: { when: 'lightsOut', level: 0.6, sight: 0.55 },
+  dark: { when: 'lightsOut', level: 0.45, sight: 0.55 }, // (D212, the UX review: at 0.6 the hero was lost on the black deck)
   hazards: {
     // the sea over the open south-east deck (the rail's gap): in from the south; a container's / the tarp's lee saves
     waves: [{ rect: [1110, 1060, 1850, 1400], every: 16, warn: 2.4, sweep: 1.4, damage: 18, push: [0, -1], first: 9 }],
@@ -88,13 +88,15 @@ export const PLATFORM = {
 
   decals: [
     { t: 'hazard', x: 690, y: 716, w: 70, d: 18 }, { t: 'hazard', x: 1047, y: 576, w: 50, d: 16 },
+    // the steam valves' reach marked on the deck (hazard paint), the edge the sea comes over
+    { t: 'hazard', x: 1694, y: 770, w: 200, d: 40 }, { t: 'hazard', x: 1266, y: 840, w: 200, d: 40 }, { t: 'hazard', x: 1480, y: 657, w: 150, d: 40, r: PI / 2 },
+    { t: 'hazard', x: 1375, y: 1390, w: 530, d: 14 },
   ],
   lights: [
     // the hall's own light; the red glow at the legs
     { x: 735, y: 420, kind: 'ceiling', sx: 1.8, sz: 1.4 }, { x: 1045, y: 380, kind: 'dim', sx: 0.8, sz: 1.2 },
-    { x: 1925, y: 280, kind: 'red', sx: 0.9, sz: 0.9 }, { x: 375, y: 280, kind: 'red', sx: 0.9, sz: 0.9 },
-    { x: 375, y: 1330, kind: 'red', sx: 0.9, sz: 0.9 }, { x: 1925, y: 1330, kind: 'red', sx: 0.9, sz: 0.9 },
-    { x: 2110, y: UY + 110, kind: 'red', sx: 0.8, sz: 0.8 }, { x: 380, y: UY + 160, kind: 'red', sx: 0.8, sz: 0.8 },
+    // (D212, the QA: a pool is drawn on the ground — under a raised landing it hung over the sea: only the deck-level ones)
+    { x: 375, y: 1330, kind: 'red', sx: 0.9, sz: 0.9 }, { x: 1925, y: 1330, kind: 'red', sx: 0.9, sz: 0.9 }, { x: 380, y: UY + 160, kind: 'red', sx: 0.8, sz: 0.8 },
   ],
 
   enemies: [
@@ -105,15 +107,16 @@ export const PLATFORM = {
     // --- the deck (6): the yard's walker, the pump station's (its west side), the two of the open deck, the hall's
     // door watch, the man inside it
     { type: 'shadow', x: 1300, y: 470, angle: 0, patrol: [[1300, 470, 3, PI / 2], [1640, 490, 3, PI]] },
-    { type: 'shadow', x: 1210, y: 660, angle: PI / 2, patrol: [[1210, 660, 3, PI], [1260, 930, 3, 0]] },
+    { type: 'shadow', x: 1140, y: 640, angle: PI / 2, patrol: [[1140, 640, 3, PI], [1140, 990, 3, 0]] }, // (D212: clear of the west valve's jet)
     { type: 'shadow', x: 560, y: 960, angle: 0, patrol: [[560, 960, 3.5, -PI / 2], [1000, 960, 3.5, PI / 2]] },
-    { type: 'shadowMarksman', x: 1720, y: 1130, angle: PI, patrol: [[1720, 1130, 4, PI], [1450, 1300, 4, -PI / 2]] },
+    { type: 'shadowMarksman', x: 1925, y: 900, angle: PI, patrol: [[1925, 900, 4, PI], [1925, 1300, 4, PI]] }, // (D212: on the east walkway — off the deck the sea washes)
     { type: 'shadow', x: 700, y: 1260, angle: -PI / 2, patrol: [[700, 1260, 4, -PI / 2], [1000, 1280, 3, 0]] },
-    { type: 'shadow', x: 730, y: 600, angle: PI / 2 },
+    { type: 'shadow', x: 730, y: 600, angle: PI }, // (D212: side on to both doors — the south one was a trap: a camera over it and his eyes on it)
   ],
   searchlights: [
-    CAM(440, UY + 345, PI / 5, 0.55, 7, ['under']), CAM(1575, UY + 345, PI * 0.3, 0.6, 8, ['under']),
-    CAM(690, 716, PI / 2, 0.6, 7, ['sneak']), CAM(1125, 215, PI * 0.28, 0.55, 8, ['sneak']),
+    // (D212: each on its mast / its arm on a wall — tools/build-platform-layout.py)
+    CAM(536, UY + 346, PI / 4, 0.55, 7, ['under']), CAM(1576, UY + 346, PI * 0.3, 0.6, 8, ['under']),
+    CAM(752, 714, PI / 2, 0.6, 7, ['sneak']), CAM(1124, 232, PI * 0.25, 0.55, 8, ['sneak']),
   ],
   pickups: [
     ...STAIRS.map(doorSpot),

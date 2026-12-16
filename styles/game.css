@@ -1691,6 +1691,10 @@ body.map-over .hud-objective { display: none; }
 }
 .boss-bar.on, .upload-bar.on { display: flex; }
 body.map-over .boss-bar, body.map-over .upload-bar { display: none; }
+/* D212 (the UX review): on a phone the boss's name was 10 px and his bar 17 px — H5: nothing under 12 px; while his bar
+   is up the alert's chip says nothing new and makes a third row at the top */
+@media (max-height: 500px) { .boss-bar .boss-name { font-size: 13px; } .boss-bar .boss-track { height: 22px; } }
+body.boss-on #stealthHud { display: none; }
 .boss-track, .upload-track { position: relative; display: block; height: calc(14px * var(--fs)); background: rgba(0, 0, 0, 0.7); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); }
 .boss-track { width: min(calc(340px * var(--fs)), 38vw); }
 .upload-track { width: min(calc(220px * var(--fs)), 26vw); }
@@ -1961,14 +1965,22 @@ body.dlg-open .obj-arrow { display: none; }
    (SKIP over the name plate's left, NEXT at the right — the sides never swap), the whole panel is the line's */
 body.touch .dlg-btn { min-height: 44px; }
 /* D212 (GitLab #5: on a phone the buttons hung high above the window — at the very top of that empty strip, 26–44 px
-   over the name plate / the panel): they stand right on the window now — their bottom 4 px above the name plate's top
-   (33.4 % of the frame picture's height; the panel's own edge is at 40.9 %). Still 44 px tall, the same sides */
+   over the name plate / the panel; a first fix stood them on the name plate, the far one still in the air — the UX
+   review): docked on the window's bottom edge, as on a PC — SKIP at its left corner, NEXT at its right, each astride
+   the border (the frame's bottom line is at 6.4 % of its height); never near the name plate, the same place whichever
+   side speaks, under the thumbs. The window is lifted 30 px so they keep off the screen's edge, the portrait kept down;
+   the text ends above them. Still 44 px tall. A narrow phone (≤ 700 px wide): the text a size smaller so the longest
+   line fits */
 @media (max-height: 500px) {
-  .dlg-btns { top: auto; bottom: calc(66.6% + 4px); left: 6%; right: 6%; height: 44px; } /* (≥ 30 px off the screen's edges) */
+  .dlg { bottom: calc(var(--safe-b) + 30px); }
+  .dlg::before { bottom: calc(-1 * (var(--safe-b) + 30px)); }
+  .dlg-portrait { margin-bottom: -30px; }
+  .dlg-btns { top: auto; bottom: calc(6.4% - 22px); left: 6%; right: 6%; height: 44px; }
   .dlg-btn { min-height: 44px; font-size: 14px; padding: 0 14px; }
-  .dlg-text { top: 48%; bottom: 10%; font-size: 14px; line-height: 1.22; }
+  .dlg-text { top: 48%; bottom: calc(6.4% + 26px); font-size: 14px; line-height: 1.22; }
   .dlg-name { font-size: 14px; }
 }
+@media (max-height: 500px) and (max-width: 700px) { .dlg-text { font-size: 13px; line-height: 1.2; } }
 /* D92: the second pointer (a supply the level shows: the office's SMG crate) — smaller, blue */
 .obj-arrow.alt { width: 34px; height: 34px; box-shadow: 0 0 0 2px #7fd6ff, 0 2px 8px rgba(0, 0, 0, 0.7), 0 0 12px rgba(127, 214, 255, 0.5); }
 .obj-arrow.alt svg { stroke: #9fe2ff; }

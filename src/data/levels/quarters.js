@@ -56,7 +56,7 @@ export const QUARTERS = {
   lighting: STORM_LIGHT,
   // the living block's own light (its strips: bright, cold); the helipad in the storm
   areaLighting: {
-    quarters: { hemi: 1.0, key: 0.22, exposure: 1.22, sky: 0xdfe6f2, ground: 0x8a8f98, sun: 0xdde6ff, background: 0x020305 },
+    quarters: { hemi: 0.8, key: 0.2, exposure: 0.98, sky: 0xdfe6f2, ground: 0x8a8f98, sun: 0xdde6ff, background: 0x020305 },
     helipad: STORM_LIGHT,
   },
   outside: 'tp_sea',
@@ -118,9 +118,9 @@ export const QUARTERS = {
   ],
 
   objectives: [
-    { id: 'cab1', type: 'breach', door: 'cab1_door', gives: 'cab1', textKey: 'obj.qt.breach', done: 'cab1Open', say: [[1, 'handler', 'radio.qt.start']] },
-    { id: 'cab2', type: 'breach', door: 'cab2_door', gives: 'cab2', textKey: 'obj.qt.breach', done: 'cab2Open' },
-    { id: 'cab3', type: 'breach', door: 'cab3_door', gives: 'cab3', textKey: 'obj.qt.breach', done: 'cab3Open' },
+    { id: 'cab1', type: 'breach', step: '1/3', door: 'cab1_door', gives: 'cab1', textKey: 'obj.qt.breach', done: 'cab1Open', say: [[1, 'handler', 'radio.qt.start']] },
+    { id: 'cab2', type: 'breach', step: '2/3', door: 'cab2_door', gives: 'cab2', textKey: 'obj.qt.breach', done: 'cab2Open' },
+    { id: 'cab3', type: 'breach', step: '3/3', door: 'cab3_door', gives: 'cab3', textKey: 'obj.qt.breach', done: 'cab3Open' },
     {
       id: 'mess', type: 'clear', tag: 'mess', textKey: 'obj.qt.mess', target: [1225, 680], gives: 'ecabOpen', done: 'messClear',
       say: [[0.8, 'handler', 'radio.qt.mess'], [8, 'elliot', 'radio.qt.e1']],
@@ -133,18 +133,19 @@ export const QUARTERS = {
     { id: 'diary', type: 'search', items: 1, room: 'q_ecab', target: [1620, 500], textKey: 'obj.qt.diary', gives: 'diary', done: 'diary', say: [[0.8, 'handler', 'radio.qt.cabin']] },
     { id: 'read', type: 'call', textKey: 'obj.qt.diary', dialogue: 'qt.diary', done: 'diaryRead' },
     { id: 'up', type: 'reach', room: PAD, textKey: 'obj.pf.pad', target: [1875, 211], done: 'onPad' },
-    { id: 'comms', type: 'inspect', textKey: 'obj.qt.comms', target: [800, HY + 226], done: 'signal', say: [[0.8, 'hero', 'radio.qt.k1']] },
+    { id: 'comms', type: 'inspect', textKey: 'obj.qt.comms', target: [800, HY + 226], done: 'signal' },
     {
       id: 'varga', type: 'boss', boss: 'varga', tag: 'varga', mode: 'duel', textKey: 'obj.pf.varga', done: 'vargaDown',
       spawn: [{ type: 'varga', x: 1300, y: HY + 420, angle: PI / 2, tag: 'varga' }],
-      say: [[0.5, 'handler', 'radio.pf.beacon'], [5, 'handler', 'radio.pf.varga1'], [14, 'handler', 'radio.pf.varga2']],
+      say: [[0.4, 'hero', 'radio.qt.k1'], [3.6, 'handler', 'radio.pf.beacon'], [8, 'handler', 'radio.pf.varga1'], [17, 'handler', 'radio.pf.varga2']], // (D212: Kane's line once he has looked)
     },
     { id: 'exit', textKey: 'obj.qt.exit', target: 'exit', say: [[1, 'handler', 'radio.qt.cmd']] },
   ],
-  exit: { rect: [1330, HY + 640, 1470, HY + 760], x: 1400, y: HY + 700 },
+  exit: { rect: [1380, HY + 560, 1480, HY + 660], x: 1430, y: HY + 610 }, // (at the helicopter's open cabin door)
   // the strike team behind its barricade in the mess hall (drawn only: they take no part)
   actors: [
-    { model: 'tacticalAgent', x: 1600, y: 985, angle: -PI * 0.8, busy: true }, { model: 'tacticalAgent', x: 1700, y: 1010, angle: -PI * 0.75, busy: true },
-    { model: 'tacticalAgent', x: 1760, y: 930, angle: PI }, { model: 'tacticalAgent', x: 1650, y: 1075, angle: -PI / 2, busy: true },
+    // (D212, the QA: unarmed and "busy" they rummaged in the air — rifles ready, down behind the tables)
+    { model: 'tacticalAgent', x: 1600, y: 985, angle: -PI * 0.8, gun: 'rifle', aim: true, crouch: true }, { model: 'tacticalAgent', x: 1700, y: 1010, angle: -PI * 0.75, gun: 'rifle', aim: true, crouch: true },
+    { model: 'tacticalAgent', x: 1760, y: 930, angle: PI, gun: 'rifle', aim: true }, { model: 'tacticalAgent', x: 1650, y: 1060, angle: -PI * 0.6, gun: 'rifle', crouch: true },
   ],
 };

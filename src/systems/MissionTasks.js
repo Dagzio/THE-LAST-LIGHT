@@ -301,6 +301,18 @@ export class MissionTasks {
   /** D165: the charges' spots of a 'plant' objective. */
   _plants(o) { return this.run.pickups.filter((pk) => pk.def.kind === 'plant' && pk.def.task === o.id); }
 
+  /**
+   * D212 (the UX review: the clock was a bare number in the sentence, the charges left unseen; three tasks with the same
+   * words): what the HUD's `{n}` shows — a timed task's own count beside its clock (the charges done / all), a task's
+   * `step` ("1/3") — or ''.
+   */
+  objectiveCount() {
+    const o = this.objective;
+    if (!o) return '';
+    if (o.type === 'plant') { const s = this._plants(o); return `${s.filter((pk) => pk.planted).length}/${s.length}`; }
+    return o.step || '';
+  }
+
   /** The HUD's progress of the current objective (a hold: its per cent, once started; D148: left / seen / %), or null. */
   objectiveProgress() {
     const o = this.objective;

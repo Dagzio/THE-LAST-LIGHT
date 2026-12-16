@@ -97,7 +97,7 @@ export const PROP_LIGHTS = { // (D205: exported — the chase's knockable lamps 
   // lights, the red obstruction beacons on the legs and the rails; the living block's strips, the helipad's lights
   tp_work_lamp_on: [['lamp', 0, 0, 0.8, 0.8]], tp_short_lamp_on: [['lamp', 0, 0, 0.9, 0.9]], tp_tall_lamp_on: [['lamp', 0, 0, 1.2, 1.2]],
   tp_deck_light_on: [['cool', 26, 0, 1.2, 1.0]], tp_rail_light_on: [['cool', 14, 0, 0.6, 0.6]], tp_strip_light_on: [['cool', 18, 0, 1.4, 0.8]],
-  tp_door_light_on: [['lamp', 18, 0, 0.9, 0.8]], tp_post_beacon_on: [['red', 0, 0, 0.7, 0.7]], tp_column_beacon_on: [['red', 14, 0, 0.9, 0.9]],
+  tp_door_light_on: [['lamp', 18, 0, 0.9, 0.8]], tp_post_beacon_on: [['red', 0, 0, 0.7, 0.7]], // (the legs' beacons hang high over the sea: their glow only — no pool)
   tq_interior_strip_on: [['cool', 26, 0, 1.5, 0.9]], tq_desk_lamp_on: [['desk', 0, 0, 1.2, 1.2]], tq_exam_lamp_on: [['cool', 20, 0, 0.9, 0.9]],
   tq_beacon_post_on: [['red', 0, 0, 0.7, 0.7]], tq_inset_pad_light_on: [['lamp', 0, 0, 0.7, 0.7]], tq_rail_floodlight_on: [['flood', 60, 0, 0.6, 0.6]],
   tq_twin_worklight_on: [['flood', 40, 0, 0.7, 0.7]], tq_server_container_open: [['rack', 46, 0, 2.0, 1.2]],

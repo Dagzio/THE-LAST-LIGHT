@@ -1138,12 +1138,14 @@ export class Renderer3D {
       let v = this.actorViews[i];
       if (!v) {
         if (!this.templates || !this.templates[a.model]) continue;
-        v = this.actorViews[i] = this._newView(a.model, 0xffffff, null, 1, 1000 + i); // (D161: no gun — their own arms)
+        // (D161: no gun — their own arms; D212, the QA: the strike team behind its barricade rummaged in the air unarmed —
+        // an actor's `gun` (a weapon id): in his hands, held ready — `aim`, down on one knee — `crouch`)
+        v = this.actorViews[i] = this._newView(a.model, 0xffffff, a.gun ? gunModelOf(a.gun) : null, 1, 1000 + i);
         if (!v) continue;
       }
       v.group.visible = this._onScreen(a.x, a.y) && this._shown(a.x, a.y);
       if (!v.group.visible) continue;
-      ACTOR_ST.busy = !!a.busy;
+      ACTOR_ST.busy = !!a.busy; ACTOR_ST.unarmed = !a.gun; ACTOR_ST.aim = !!a.aim; ACTOR_ST.crouch = !!a.crouch;
       v.update(dt, ACTOR_ST);
       v.group.position.set(a.x, a.elev || this._elevAt(run, a.x, a.y), a.y);
       v.group.rotation.y = -(a.angle - v.aimYaw);
@@ -1526,12 +1528,13 @@ export class Renderer3D {
       if (vis && e.vehicle && this.chaseVis && !this.chaseVis.views.has(e.id)) vis = false; // D200 (the audit CH-03: a gunner hung in the air while his SUV's picture still loaded)
       if (vis && e.vehicle && !e.alive) vis = false; // D204 (user: a rider / a gunner shot — gone at once, no fall)
       if (vis && e.hidden) vis = false; // D210: a boss unseen in the dark (systems/Boss.js: what shows him)
+      const gy = vis ? e.elev || this._elevAt(run, ex, ey) : 0; // D212 (the QA: on a raised walkway his bar lay at his feet, his blood under the grating): the floor's height under him
       if (e.boss && v.gunFor !== e.gun.stats.id) { v.gunFor = e.gun.stats.id; v.setGun(gunModelOf(v.gunFor)); } // D210: his phase's gun
       v.group.visible = vis;
       if (v.outline) v.outline.visible = e.alive && !!e.active; // D203: the sniper's outline while he is awake
       if (!e.alive && pools < MAX_POOLS && vis) {
         const age = time - e.deathAt, s = Math.min(1, Math.max(0, (age - 0.8) / 2.5)) * 34;
-        if (s > 0.5) { P.set(ex + Math.cos(e.faceAngle) * 16, 0.5, ey + Math.sin(e.faceAngle) * 16); S.set(s, s, 1); M.compose(P, FLAT_X, S); this.pools.setMatrixAt(pools++, M); }
+        if (s > 0.5) { P.set(ex + Math.cos(e.faceAngle) * 16, gy + 0.5, ey + Math.sin(e.faceAngle) * 16); S.set(s, s, 1); M.compose(P, FLAT_X, S); this.pools.setMatrixAt(pools++, M); }
       }
       // (D167, user: no magazine over the bodies — standing on one, the HUD offers his gun: its button and icon)
       if (!vis) continue;
@@ -1595,7 +1598,7 @@ export class Renderer3D {
       v.flash.visible = e.alive && time - g.lastShotAt >= 0 && time - g.lastShotAt < SHOT_FLASH;
       if (v.flash.visible) v.flash.rotation.x = (g.lastShotAt * 91.7) % (Math.PI * 2);
       if (!e.alive) continue;
-      const top = 62 * (e.type.scale || 1);
+      const top = gy + 62 * (e.type.scale || 1);
       // D161 (user, the audit: a 45 HP man and a 230 HP one looked alike until hit): an armoured one shows his bar in a
       // fight too, a shield badge at its left end
       const armored = e.type.armor > 0, fighting = ai.mode === 'combat' || ai.mode === 'assault';
@@ -1606,13 +1609,13 @@ export class Renderer3D {
         bars++;
         if (armored && shields < MAX_BARS) { P.set(ex - bw / 2 - 5, top + 4.3, bz + 0.3); S.set(1, 1, 1); M.compose(P, FACE_CAM, S); this.iconArmor.setMatrixAt(shields++, M); }
       }
-      if (e.tied && tieds < MAX_BARS) { P.set(ex, 50 + Math.sin(time * 2.5 + e.id) * 1.2, ey); S.set(1, 1, 1); M.compose(P, FACE_CAM, S); this.iconTied.setMatrixAt(tieds++, M); } // D161: tied
+      if (e.tied && tieds < MAX_BARS) { P.set(ex, gy + 50 + Math.sin(time * 2.5 + e.id) * 1.2, ey); S.set(1, 1, 1); M.compose(P, FACE_CAM, S); this.iconTied.setMatrixAt(tieds++, M); } // D161: tied
       const icon = ai.mode === 'combat' && ai.sees ? this.iconCombat : (ai.mode === 'alert' || ai.mode === 'search' || ai.mode === 'body' || (ai.mode === 'combat' && !ai.sees)) ? this.iconAlert : null; // (D199: at a body too)
       if (icon) {
         const n = icon === this.iconCombat ? combats++ : alerts++;
         if (n < MAX_BARS) { P.set(ex, top + 16 + Math.sin(time * 5 + e.id) * 1.5, ey); S.set(1, 1, 1); M.compose(P, FACE_CAM, S); icon.setMatrixAt(n, M); }
       }
-      if (this.blobs.visible && blobs < MAX_BARS) { P.set(ex, 0.6, ey); S.set(36, 36, 1); M.compose(P, FLAT_X, S); this.blobs.setMatrixAt(blobs++, M); }
+      if (this.blobs.visible && blobs < MAX_BARS) { P.set(ex, gy + 0.6, ey); S.set(36, 36, 1); M.compose(P, FLAT_X, S); this.blobs.setMatrixAt(blobs++, M); }
     }
     for (const [id, v] of this.views) if (!seen.has(id)) { v.dispose(); this.views.delete(id); } // bodies removed by the run
     if (this.blobs.visible && this.heroBlob && p.alive) { P.set(hx, 0.6, hy); S.set(36, 36, 1); M.compose(P, FLAT_X, S); this.blobs.setMatrixAt(blobs++, M); }

@@ -1218,7 +1218,7 @@ export const PROP_MODELS = {
   tp_switchgear: { view: 'switchgear', atlas: 'platform_l11', box: true },
   tp_tall_lamp_off: { view: 'tall_lamp_off', atlas: 'platform_l11' },
   tp_tall_lamp_on: { view: 'tall_lamp_on', atlas: 'platform_l11', lift: 1.5 },
-  tp_tarp: { view: 'tarp', atlas: 'platform_l11', box: true },
+  tp_tarp: { view: 'tarp', atlas: 'platform_l11', box: true, lift: 1.5 },
   tp_vent: { view: 'vent', atlas: 'platform_l11' },
   tp_work_lamp_off: { view: 'work_lamp_off', atlas: 'platform_l11' },
   tp_work_lamp_on: { view: 'work_lamp_on', atlas: 'platform_l11', lift: 1.6 },
