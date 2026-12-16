@@ -133,6 +133,8 @@ export const PLATFORM = {
   objectives: [
     {
       id: 'under', type: 'reach', room: ['d_nel', 'd_nes', 'd_e'], noAlarm: true, alarmFail: 'platformSeen', textKey: 'obj.pf.under', target: [2110, UY + 60], done: 'onDeck',
+      // (D213: the pointer along the catwalks — not straight over the water)
+      way: [[380, UY + 1060], [380, UY + 465], [560, UY + 465], [720, UY + 375], [1700, UY + 375], [1900, UY + 395], [2110, UY + 395], [2110, UY + 110]],
       say: [[1.5, 'handler', 'radio.pf.storm'], [14, 'elliot', 'radio.pf.e0']],
     },
     {

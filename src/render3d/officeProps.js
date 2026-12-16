@@ -58,6 +58,28 @@ export class PropBuilder {
     return this;
   }
 
+  /**
+   * D213: a round wall — a tube from radius rBottom up to rTop, h tall, its bottom centre at (x, y, z); `tile` — the
+   * world size of one repeat of a textured material (round it and up it); `open` — no caps.
+   */
+  tube(mat, rTop, rBottom, h, x, y, z, seg = 24, tile = 0, open = true) {
+    const g = new THREE.CylinderGeometry(rTop, rBottom, h, seg, 1, open);
+    g.translate(0, h / 2, 0);
+    if (tile > 0) { const uv = g.attributes.uv, around = Math.max(1, Math.round((Math.PI * (rTop + rBottom)) / tile)); for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * around, (uv.getY(i) * h) / tile); }
+    this._push(mat, g, this._local(x, y, z));
+    return this;
+  }
+
+  /** D213: a flat round floor (an ellipse rx × rz, a ring from `inner` of its radius) at height y; `tile` — its texture's repeat in the world. */
+  disc(mat, rx, rz, x, y, z, seg = 40, tile = 0, inner = 0) {
+    const g = inner > 0 ? new THREE.RingGeometry(inner / rx, 1, seg, 1) : new THREE.CircleGeometry(1, seg);
+    g.rotateX(-Math.PI / 2);
+    g.scale(rx, 1, rz);
+    if (tile > 0) { const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + x) / tile, -(p.getZ(i) + z) / tile); }
+    this._push(mat, g, this._local(x, y, z));
+    return this;
+  }
+
   /** Flattened ball (plants, cushions). */
   blob(mat, r, sx, sy, sz, x, y, z, ry = 0) {
     const g = new THREE.IcosahedronGeometry(r, 0);
@@ -614,6 +636,45 @@ const BUILD = {
     for (let k = 0, n = Math.max(2, Math.round(L / 40)); k <= n; k++) { const x = -L / 2 + (L * k) / n; b.box('safety', 2, RH, 2, x, at(x), 0); }
     b.box('safety', len, 2.2, 2.2, 0, rise / 2 + RH - 1, 0, { rz: a }).box('safety', len, 1.6, 1.6, 0, rise / 2 + RH * 0.52, 0, { rz: a });
     b.box('rustDark', len, 6, 3, 0, rise / 2 - 6, 0, { rz: a }); // the stringer under the treads
+  },
+  // D213 (Skerry lighthouse, level 13 — the user's references show them, no picture of the catalogue can stand for them):
+  // the island's ground — an ellipse of basalt gravel (`w` × `d` its axes) with its rim of bedrock and the surf round it;
+  // the tower's paved apron (`w` its diameter); the tower itself — its white stone shaft, the gallery round its head
+  // with a rail, the lantern room's glass and bronze dome, the lamp's glow (`h` the gallery's height); the lamp room
+  // seen from inside (the tower's head cut open: its boards, the low wall under the glazing, the gallery's tread plate
+  // round it, the shaft going down into the dark — `w` the room's diameter)
+  sk_island(b, p) {
+    const rx = (p.w || 2000) / 2, rz = (p.d || 1500) / 2;
+    b.disc('floor_sk_surf', rx + 150, rz + 150, 0, -11.6, 0, 56, 240);
+    b.disc('floor_sk_gravel', rx + 40, rz + 40, 0, -1, 0, 56, 60);                 // the dark gravel under the shore's rocks
+    b.disc('floor_sk_bedrock', rx - 70, rz - 70, 0, 0, 0, 56, 150);               // the island's ground: flat grey bedrock (the rocks' dark basalt stands out of it)
+    for (const [k, w] of [[0.36, 34], [0.62, 40]]) b.disc('floor_sk_gravel', (rx - 70) * k + w, (rz - 70) * k + w, 0, 0.12, 0, 56, 60, (rx - 70) * k); // the trodden rings of gravel
+  },
+  sk_apron(b, p) {
+    const r = (p.w || 400) / 2;
+    b.disc('floor_sk_paving', r, r, 0, 0.5, 0, 40, 120).disc('floor_sk_bedrock', r + 14, r + 14, 0, 0.25, 0, 40, 90);
+  },
+  sk_tower(b, p) {
+    const H = p.h || 250, R0 = 78, R1 = 62, G = 114;
+    b.tube('wall_sk_whitestone', R1, R0, H, 0, 0, 0, 28, 90);
+    b.tube('wall_sk_rust', R0 + 3, R0 + 5, 8, 0, 0, 0, 28, 45);                                   // its footing
+    b.disc('floor_sk_tread', G, G, 0, H + 0.6, 0, 32, 30).tube('wall_sk_rust', G, G - 6, 5, 0, H - 4.4, 0, 32, 45); // the gallery
+    for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; b.box('rustDark', 1.6, 32, 1.6, Math.cos(a) * (G - 2), H + 0.6, Math.sin(a) * (G - 2)); }
+    b.tube('rustDark', G - 2, G - 2, 1.6, 0, H + 31, 0, 32).tube('rustDark', G - 2, G - 2, 1.2, 0, H + 16, 0, 32); // its rail
+    b.tube('wall_sk_whitesteel', R1 - 4, R1 - 4, 14, 0, H + 0.6, 0, 24, 45);                       // the lantern room's sill
+    b.tube('glass', R1 - 5, R1 - 5, 46, 0, H + 14, 0, 16);
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; b.box('brass', 2, 46, 2, Math.cos(a) * (R1 - 5), H + 14, Math.sin(a) * (R1 - 5)); }
+    b.cyl('lampShade', 20, 24, 34, 0, H + 18, 0, 12);                                              // the lens, lit
+    b.tube('wall_sk_bronze', 8, R1 + 2, 30, 0, H + 60, 0, 24, 60).cyl('brass', 3, 5, 16, 0, H + 90, 0, 8); // the dome, its finial
+  },
+  sk_lamp_room(b, p) {
+    const R = (p.w || 600) / 2, G = R + 78;
+    b.disc('floor_sk_wood', R, R, 0, 0, 0, 48, 72);
+    b.tube('wall_sk_whitesteel', R + 3, R + 3, 26, 0, 0, 0, 48, 45).tube('wall_sk_whitesteel', R + 9, R + 9, 26, 0, 0, 0, 48, 45); // the sill under the glazing
+    b.disc('wall_sk_whitesteel', R + 9, R + 9, 0, 26, 0, 48, 45, R + 3);
+    b.disc('floor_sk_tread', G, G, 0, -1.5, 0, 48, 30, R + 9);                                     // the gallery round it
+    b.tube('wall_sk_rust', G, G - 8, 8, 0, -9.5, 0, 48, 45);
+    b.tube('wall_sk_whitestone', R + 4, R - 30, 600, 0, -610, 0, 40, 90);                          // the shaft down to the sea
   },
   // D212: the platform's helipad (level 12) — the painted octagon (safety yellow, a white line inside it) and the white H
   tq_helipad_marks(b) {

@@ -100,7 +100,10 @@ export const PROP_LIGHTS = { // (D205: exported — the chase's knockable lamps 
   tp_door_light_on: [['lamp', 18, 0, 0.9, 0.8]], tp_post_beacon_on: [['red', 0, 0, 0.7, 0.7]], // (the legs' beacons hang high over the sea: their glow only — no pool)
   tq_interior_strip_on: [['cool', 26, 0, 1.5, 0.9]], tq_desk_lamp_on: [['desk', 0, 0, 1.2, 1.2]], tq_exam_lamp_on: [['cool', 20, 0, 0.9, 0.9]],
   tq_beacon_post_on: [['red', 0, 0, 0.7, 0.7]], tq_inset_pad_light_on: [['lamp', 0, 0, 0.7, 0.7]], tq_rail_floodlight_on: [['flood', 60, 0, 0.6, 0.6]],
-  tq_twin_worklight_on: [['flood', 40, 0, 0.7, 0.7]], tq_server_container_open: [['rack', 46, 0, 2.0, 1.2]],
+  tq_twin_worklight_on: [['flood', 40, 0, 0.7, 0.7]], tq_server_container_open: [['rack', 46, 0, 2.0, 1.2]], tq_server_rack_on: [['rack', 30, 0, 0.8, 1.2]],
+  // D213: Skerry — the shelter's lamps, the masts' red beacons, the lamp room's lens and screens, the stair's lamp
+  sk_work_light_on: [['lamp', 30, 0, 1.4, 1.2]], sk_entry_light_on: [['lamp', 20, 0, 1.0, 0.9]], sk_stair_light_on: [['lamp', 16, 0, 0.8, 0.8]],
+  sk_fresnel_lit: [['lamp', 0, 0, 2.6, 2.6]], sk_monitor_radar_on: [['screen', 8, 0, 1, 0.8]], sk_monitor_wave_on: [['screen', 8, 0, 1, 0.8]],
 };
 
 /**
@@ -128,6 +131,7 @@ export const LAMP_GLOWS = {
   tp_column_beacon_on: [4, 0, 8, 18, 'red'], tp_door_light_on: [3, 0, 3, 14, 'lamp'],
   tq_beacon_post_on: [0, 0, 42, 16, 'red', true], tq_inset_pad_light_on: [0, 0, 3, 14, 'lamp'], tq_twin_worklight_on: [4, 0, 72, 30, 'flood', true],
   tq_rail_floodlight_on: [4, 0, 3, 16, 'flood'],
+  sk_work_light_on: [3, 0, 2, 16, 'lamp'], sk_entry_light_on: [3, 0, 3, 14, 'lamp'], sk_stair_light_on: [3, 0, 4, 12, 'lamp'], sk_mast_beacon_on: [0, 0, 6, 20, 'red'], // D213
 };
 
 /**

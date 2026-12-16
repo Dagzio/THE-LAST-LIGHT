@@ -1035,7 +1035,9 @@ export class Chase {
         const [la, wa] = BODY[a.vehicle] || BODY.suv, [lb, wb] = BODY[b.vehicle] || BODY.suv;
         const A = a.drive, B = b.drive, ds = B.ra - A.ra, dd = B.rd - A.rd; // (the road's terms — Chase._roadOf, this step)
         // (on its way one of them: they pass by — only never one right on the other: kept half a body apart)
-        const k2 = loose(A) || loose(B) ? 4 : 2;
+        // (D213, the QA: two bikes rode inside one another on their ways — a rider is wider than his bike: two bikes are
+        // always kept a whole body apart)
+        const k2 = (loose(A) || loose(B)) && !(a.vehicle === 'bike' && b.vehicle === 'bike') ? 4 : 2;
         const ps = (la + lb) / k2 - Math.abs(ds), pd = (wa + wb) / k2 - Math.abs(dd);
         if (ps <= 0 || pd <= 0) continue;
         // (the shorter way out — but two on their ways across one another (to swap sides) are parted along the road,

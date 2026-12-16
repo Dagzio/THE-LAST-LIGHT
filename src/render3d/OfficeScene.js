@@ -102,6 +102,13 @@ const FLOORS = {
   tp_gym: ['platform/triton_gym_rubber_tile.webp', 30], tp_helipad: ['platform/triton_helipad_nonskid.webp', 120],
   tp_white: ['platform/triton_helipad_white_paint.webp', 60], tp_sea: ['platform/triton_open_seawater.webp', 240],
   tp_foam: ['platform/triton_sea_foam.webp', 120], tp_yellow: ['platform/triton_safety_yellow_paint.webp', 30],
+  // D213: Skerry lighthouse (level 13) — the island's basalt gravel and flat bedrock, the tower's paved apron, the
+  // landing's concrete, the lamp room's boards, the gallery's tread plate, moss; the sea and its surf
+  sk_gravel: ['lighthouse/skerry_gravel_compacted.webp', 60], sk_bedrock: ['lighthouse/skerry_basalt_flat.webp', 90],
+  sk_paving: ['lighthouse/skerry_stone_paving.webp', 120], sk_concrete: ['lighthouse/skerry_concrete_marine.webp', 90],
+  sk_wood: ['lighthouse/skerry_wood_floorboards.webp', 72], sk_tread: ['lighthouse/skerry_steel_tread_plate.webp', 30],
+  sk_moss: ['lighthouse/skerry_algae_moss.webp', 45], sk_basalt: ['lighthouse/skerry_basalt_fractured.webp', 120],
+  sk_sea: ['lighthouse/skerry_sea_open_water.webp', 360], sk_surf: ['lighthouse/skerry_sea_surf_foam.webp', 240],
 };
 const WALLS = {
   ext: ['concrete_blue', 130], int: ['plaster_cool', 110], warm: ['plaster_warm', 110], acoustic: ['acoustic', 80],
@@ -155,9 +162,15 @@ const WALLS = {
   // bulkheads, the legs' corroded steel, the frames' blue-grey structural steel
   tp_cladding: ['platform/triton_corrugated_cladding.webp', 60], tp_bulkhead: ['platform/triton_cabin_bulkhead.webp', 72],
   tp_corroded: ['platform/triton_corroded_steel.webp', 60], tp_steel: ['platform/triton_structural_steel.webp', 60],
+  // D213: Skerry — the rocks' fractured basalt, the tower's peeling white stone, the shelter's concrete, rusted and white
+  // steel, brass, the dome's bronze
+  sk_basalt: ['lighthouse/skerry_basalt_fractured.webp', 120], sk_whitestone: ['lighthouse/skerry_stone_white_painted.webp', 90],
+  sk_concrete: ['lighthouse/skerry_concrete_marine.webp', 90], sk_rust: ['lighthouse/skerry_steel_rusted.webp', 45],
+  sk_whitesteel: ['lighthouse/skerry_steel_white_painted.webp', 45], sk_brass: ['lighthouse/skerry_brass_aged.webp', 30],
+  sk_bronze: ['lighthouse/skerry_bronze_weathered.webp', 60],
 };
 /** D145: a texture of a story location — made on demand (its level only), not with the start-up set. */
-const isLocationTex = (file) => file.startsWith('marseille/') || file.startsWith('europe/') || file.startsWith('istanbul/') || file.startsWith('alps/') || file.startsWith('platform/'); // (D212: the platform) // (D169: Eastern Europe; D176: Istanbul; D197: the Alps)
+const isLocationTex = (file) => file.startsWith('marseille/') || file.startsWith('europe/') || file.startsWith('istanbul/') || file.startsWith('alps/') || file.startsWith('platform/') || file.startsWith('lighthouse/'); // (D212: the platform; D213: Skerry) // (D169: Eastern Europe; D176: Istanbul; D197: the Alps)
 /** D88: wall styles drawn as a row of the user's sprites instead of a box (collision: data in core/LevelWorld.js). */
 const SPRITE_WALLS = { fence: 'mesh_fence', rail: 'guard_rail', banister: 'mf_balustrade' }; // D148: rail — the roofs' / the watch platform's railing; D149: banister — the stairs' wooden balustrade
 /** D148: low walls — the roofs' parapets, the quay's edge, the ship's bulwark — stand this tall; the rest H. */

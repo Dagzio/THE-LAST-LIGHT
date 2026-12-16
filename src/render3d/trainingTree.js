@@ -14,6 +14,8 @@ import { PROP_MODELS } from '../data/propModels.js';
 import { PROP_TYPES } from '../data/props.js';
 
 const HEIGHT = 150;            // units: the tree's height (as before)
+const CROWN_ONE = 24;    // D213: up to this many trees — one mesh
+const CROWN_BLOCK = 900; // …more: a mesh per block of the map this wide (units)
 const CROWN_FILE = 'assets/models/props/tree_crown.bin';
 const CROWN_Y = 1.49;          // m: the crown model's origin above the ground (its leaves start at the trunk's top, 1.79 m)
 const BARK_LIGHT = 1.9;        // vertex colour of the bark (the tile is dark, the crown shades it)
@@ -544,14 +546,23 @@ export function buildTrees(props, shadows) {
   trunks.castShadow = shadows; trunks.receiveShadow = shadows; trunks.matrixAutoUpdate = false;
   out.push(trunks);
   if (crownGeo) {
-    const crowns = new THREE.InstancedMesh(crownGeo, lm, places.length);
+    // D213 (the QA: ~450 thousand triangles at the chase's start — its hundred trees' crowns were ONE instanced mesh, never
+    // culled: every crown of the whole road drawn each frame, and again for the shadows): a long level's trees are cut
+    // into blocks of the map (CROWN_BLOCK units), each its own instanced mesh with its own bounds — only the blocks in
+    // the view are drawn. A level of few trees keeps its one mesh.
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-    places.forEach(({ p, s, yaw }, i) => crowns.setMatrixAt(i, M.compose(Pv.set(p.x, p.elev || 0, p.y), Q.setFromAxisAngle(UP, yaw), S.set(s, s, s))));
-    if (places.some((q) => q.tint)) { const C = new THREE.Color(); places.forEach((q, i) => crowns.setColorAt(i, C.set(q.tint || 0xffffff))); } // (D199: a kind's own leaf tint)
-    crowns.castShadow = shadows; crowns.receiveShadow = false;
-    crowns.frustumCulled = false;
-    crowns.userData.sharedGeometry = true; // (the crown model is kept for the next level)
-    out.push(crowns);
+    const tinted = places.some((q) => q.tint), C = new THREE.Color();
+    const blocks = new Map();
+    for (const q of places) { const k = places.length > CROWN_ONE ? `${Math.floor(q.p.x / CROWN_BLOCK)},${Math.floor(q.p.y / CROWN_BLOCK)}` : ''; let l = blocks.get(k); if (!l) blocks.set(k, l = []); l.push(q); }
+    for (const list of blocks.values()) {
+      const crowns = new THREE.InstancedMesh(crownGeo, lm, list.length);
+      list.forEach(({ p, s, yaw }, i) => crowns.setMatrixAt(i, M.compose(Pv.set(p.x, p.elev || 0, p.y), Q.setFromAxisAngle(UP, yaw), S.set(s, s, s))));
+      if (tinted) list.forEach((q, i) => crowns.setColorAt(i, C.set(q.tint || 0xffffff))); // (D199: a kind's own leaf tint)
+      crowns.castShadow = shadows; crowns.receiveShadow = false;
+      if (blocks.size > 1) { crowns.instanceMatrix.needsUpdate = true; crowns.computeBoundingSphere(); crowns.computeBoundingBox(); } else crowns.frustumCulled = false;
+      crowns.userData.sharedGeometry = true; // (the crown model is kept for the next level)
+      out.push(crowns);
+    }
   }
   return kinds.length ? [...kinds, ...out] : out;
 }

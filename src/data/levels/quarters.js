@@ -97,9 +97,10 @@ export const QUARTERS = {
 
   enemies: [
     // --- the cabins: the Shadows holed up behind their doors (they wait for the blast)
-    SHADOW('shadow', 340, 300, PI / 2), SHADOW('shadow', 300, 420, 0),
-    SHADOW('shadowHeavy', 590, 310, PI / 2), SHADOW('shadow', 540, 430, 0),
-    SHADOW('shadowHeavy', 840, 300, PI / 2), SHADOW('shadowMarksman', 780, 420, 0.3),
+    // (D213: unseen until their door is blown — `behind`: the cabins are not looked into through their walls; fewer men drawn at once)
+    SHADOW('shadow', 340, 300, PI / 2, { behind: 'cab1' }), SHADOW('shadow', 300, 420, 0, { behind: 'cab1' }),
+    SHADOW('shadowHeavy', 590, 310, PI / 2, { behind: 'cab2' }), SHADOW('shadow', 540, 430, 0, { behind: 'cab2' }),
+    SHADOW('shadowHeavy', 840, 300, PI / 2, { behind: 'cab3' }), SHADOW('shadowMarksman', 780, 420, 0.3, { behind: 'cab3' }),
     // --- the corridor and the gym: the ones who heard the hatch
     SHADOW('shadow', 700, 600, PI), SHADOW('shadow', 1120, 380, PI / 2), SHADOW('shadowMarksman', 1380, 330, PI / 2),
     SHADOW('shadow', 420, 860, -PI / 2), SHADOW('shadow', 830, 1040, -PI / 2),

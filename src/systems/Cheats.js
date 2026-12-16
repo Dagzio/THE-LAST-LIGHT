@@ -86,6 +86,8 @@ function skipObjective(run, t) {
   if (tasks) {
     tasks.timerEnd = Infinity; // (its time limit never runs out now)
     if (o.type === 'breach') { tasks._breach(o, t); return true; }
+    // D213: the final choice — the first of its switches taken (the level's end: the campaign's last one is walked by skips too)
+    if (o.type === 'choice') { const pk = run.pickups.find((q) => q.def.task === o.id); if (pk) { tasks._choose(pk, o, t); return true; } }
     if (o.type === 'blackout' && !tasks.blackoutDone) { tasks._afterBlackout(o, t); return true; }
     if (o.type === 'tail') { const c = tasks._tailOf(o); if (c) { c.ai.tailDone = true; tasks._tailGone(o, c); } }
     if (o.type === 'capture') { const e = tasks._captureTarget(o); if (e && e.alive && !e.captured) tasks.capture(e); }

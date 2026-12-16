@@ -121,6 +121,8 @@ export const DIALOGUES = {
   'pf.start': [H('dlg.pf.1'), K('dlg.pf.2'), H('dlg.pf.3'), K('dlg.pf.4')],   // the trap: the mined legs, the team in the air
   'qt.start': [H('dlg.qt.1'), K('dlg.qt.2'), H('dlg.qt.3'), K('dlg.qt.4')],   // the team pinned in the mess hall: loud
   'qt.diary': [K('dlg.qt.5'), H('dlg.qt.6'), K('dlg.qt.7'), H('dlg.qt.8'), K('dlg.qt.9'), H('dlg.qt.10')], // the key moment: Lyra reads his diary with Kane
+  // ---- D213: Skerry lighthouse, level 13 — its briefing (Mirek on the line too)
+  'lh.start': [H('dlg.lh.1'), MI('dlg.lh.2'), MI('dlg.lh.3'), K('dlg.lh.4'), H('dlg.lh.5')],
   // ---- office · stealth
   'stealth.start': [H('dlg.ss.1'), K('dlg.ss.2'), H('dlg.ss.3'), H('dlg.ss.4'), K('dlg.ss.5')],
   'stealth.keycard': [K('dlg.sk.1'), H('dlg.sk.2')],
@@ -174,6 +176,7 @@ export const LEVEL_DIALOGUES = {
   villa: { mission: { start: 'vl.start' } }, // D197
   lab: { mission: { start: 'lb.start' } }, // D198
   platform: { mission: { start: 'pf.start' } }, quarters: { mission: { start: 'qt.start' } }, // D212
+  lighthouse: { mission: { start: 'lh.start' } }, // D213
 };
 
 /** Letters per second of the typed text (fast — the user asked for a quick typewriter). */

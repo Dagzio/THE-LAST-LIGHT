@@ -98,14 +98,20 @@ export class ChasePosts {
     const obs = run.chase && run.chase.walkObs;
     if (obs && obs.length !== this.obsN) { this.obsN = obs.length; this.obs = new Map(obs.filter((o) => o.pi >= 0).map((o) => [o.pi, o])); }
     let ng = 0, np = 0;
+    // D213 (the QA: ~450 thousand triangles at the chase's start — every post of the whole road was drawn each frame, an
+    // instanced mesh is not culled by the view): only the posts near the car are given to the mesh (the camera rides on
+    // it; the view's reach with a margin)
+    const cx = run.chase.x ?? run.player.x, cy = run.chase.y ?? run.player.y, NEAR = 1250 * 1250;
     for (const [type, e] of this.meshes) {
       const mesh = this._mesh(type, e);
-      e.list.forEach((it, k) => {
+      let k = 0;
+      e.list.forEach((it) => {
         const p = it.p, o = this.obs && this.obs.get(it.i), down = o && o.down;
+        if ((p.x - cx) * (p.x - cx) + (p.y - cy) * (p.y - cy) > NEAR) return;
         const t = down ? Math.min(1, Math.max(0, (time - o.downAt) / FALL.time)) : 0, a = t * t * FALL.angle;
         QY.setFromAxisAngle(UP, -(((p.rot | 0) & 3) * Math.PI) / 2 - (p.yaw || 0));
         if (a > 0) { const cx = Math.cos(o.fallA), cz = Math.sin(o.fallA); AX.set(cz, 0, -cx).normalize(); QF.setFromAxisAngle(AX, a); Q.multiplyQuaternions(QF, QY); } else Q.copy(QY);
-        if (mesh) { P.set(p.x, p.elev || 0, p.y); S.set(1, 1, 1); M.compose(P, Q, S); mesh.setMatrixAt(k, M); }
+        if (mesh) { P.set(p.x, p.elev || 0, p.y); S.set(1, 1, 1); M.compose(P, Q, S); mesh.setMatrixAt(k++, M); }
         if (down) return;
         const G = LAMP_GLOWS[type];
         if (G) {
@@ -124,7 +130,7 @@ export class ChasePosts {
           const k2 = K.power * 0.9 * this.lampGain * 0.5; this.pools.instanceColor.setXYZ(np, K.color[0] * k2, K.color[1] * k2, K.color[2] * k2); np++;
         }
       });
-      if (mesh) mesh.instanceMatrix.needsUpdate = true;
+      if (mesh) { mesh.count = k; mesh.instanceMatrix.needsUpdate = true; }
     }
     this.glows.count = ng; this.pools.count = np;
     this.glows.instanceMatrix.needsUpdate = this.pools.instanceMatrix.needsUpdate = true;

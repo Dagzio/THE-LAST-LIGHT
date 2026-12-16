@@ -37,6 +37,9 @@ export class Human {
     this.harmless = !!spawn.harmless || this.dummy;
     this.noCone = !!spawn.noCone || this.dummy;
     this.tag = spawn.tag || null;
+    // D213 (the reviews of level 12): a man behind a door still shut (`behind`: its lock's fact) — not drawn, his cone
+    // neither, until it is open (systems/MissionTasks.js): the cabins' men are not seen through their roofless walls
+    this.behind = spawn.behind || null;
     // D89 training ground: rounds do not fell him (the lesson wants a takedown / a grenade) — ProjectileSystem
     this.bulletProof = !!spawn.bulletProof;
     // D117 presentation: he crouches where he stands (the grenade yard's dummies behind their sandbags)

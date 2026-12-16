@@ -722,7 +722,29 @@ export class MissionRun {
 
   objectiveTarget(out = {}) {
     out.door = null;
-    return this._viaStairs(this._objectiveTarget(out), out);
+    const t = this._viaStairs(this._objectiveTarget(out), out), o = this.objective;
+    return t && o && o.way ? this._alongWay(o.way, t) : t;
+  }
+
+  /**
+   * D213 (the UX review of level 11: over the catwalks the pointer led straight across open water): an objective's
+   * `way` — the points of the only way to its target. The pointer leads to the end of the stretch the hero is on (the
+   * nearest one); on the last stretch — to the target itself.
+   */
+  _alongWay(way, t) {
+    const p = this.player;
+    let best = Infinity, at = -1;
+    for (let i = 0; i + 1 < way.length; i++) {
+      const [ax, ay] = way[i], [bx, by] = way[i + 1], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1;
+      const k = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / l)), d = Math.hypot(p.x - ax - dx * k, p.y - ay - dy * k);
+      if (d < best - 1) { best = d; at = i; }
+    }
+    if (at < 0 || at + 2 >= way.length || best > 400) return t; // (the last stretch, or far off the way: the target itself)
+    // (nearly at this stretch's end: on to the next one's)
+    const e = Math.hypot(p.x - way[at + 1][0], p.y - way[at + 1][1]) < 46 ? at + 2 : at + 1;
+    if (e + 1 >= way.length) return t;
+    t.x = way[e][0]; t.y = way[e][1]; t.door = null;
+    return t;
   }
 
   _objectiveTarget(out) {

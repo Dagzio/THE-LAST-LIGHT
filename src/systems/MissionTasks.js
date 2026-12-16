@@ -855,6 +855,8 @@ export class MissionTasks {
       if (u.t >= U.duration) { run._setDefeat(U.fail || 'published'); return; }
     }
     for (let i = this.says.length - 1; i >= 0; i--) if (time >= this.says[i].at) { const q = this.says.splice(i, 1)[0]; this.radio(q.who, q.key); }
+    // D213: the men behind a door still shut — unseen (and their cones) until its fact is given
+    for (const e of run.enemies) if (e.behind) { const shut = run.has[e.behind] !== true; if (shut) { e.hidden = true; e.noCone = true; } else { e.hidden = false; e.noCone = false; e.behind = null; } }
   }
 
   _activate(pk, time) {
