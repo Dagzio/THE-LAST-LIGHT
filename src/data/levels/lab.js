@@ -148,7 +148,7 @@ export const LAB = {
   menuModes: ['mission'],
   modes: { mission: {} },
   loadout: { weapons: ['pistol_sd', 'smg'], grenades: { frag: 2 } },
-  enemyTypes: ['responseGuard', 'mercenary', 'mirek'], // (D199: the response team's guards — the user's model)
+  enemyTypes: ['responseGuard', 'elliotMerc', 'mirek'], // (D199: the response team's guards — the user's model)
   sounds: ['heliLoop', 'snowSteps'], // (D199: steps in the snow — the terrace, the pad)
   outside: 'av_rock', // D199: the camera on the hero sees past the map's edges — the mountain's rock goes on (no black void; the lab is under it)
   indoor: { areas: ['lab'], zones: V_IDS.filter((id) => id !== 'v_east_n') },
@@ -266,8 +266,8 @@ export const LAB = {
     {
       id: 'pad', type: 'clear', tag: 'pad', textKey: 'obj.lb.pad', target: [2230, 290], done: 'padClear', startDialogue: 'lb.pad',
       spawn: [
-        { type: 'mercenary', x: 2180, y: 200, angle: PI, tag: 'pad' }, { type: 'mercenary', x: 2300, y: 360, angle: PI, tag: 'pad' },
-        { type: 'mercenary', x: 2330, y: 200, angle: PI, tag: 'pad' }, { type: 'mercenary', x: 2160, y: 400, angle: PI, tag: 'pad' },
+        { type: 'elliotMerc', x: 2180, y: 200, angle: PI, tag: 'pad' }, { type: 'elliotMerc', x: 2300, y: 360, angle: PI, tag: 'pad' }, // (D212: Elliot's men in their own look — the Shadows' model)
+        { type: 'elliotMerc', x: 2330, y: 200, angle: PI, tag: 'pad' }, { type: 'elliotMerc', x: 2160, y: 400, angle: PI, tag: 'pad' },
       ],
     },
     { id: 'end', type: 'call', textKey: 'obj.lb.pad', dialogue: 'lb.end', done: 'heard' },

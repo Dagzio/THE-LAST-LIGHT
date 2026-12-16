@@ -258,6 +258,15 @@ export const HUMAN_TYPES = {
     view: { range: 370, fov: 115, near: 85 },
     reaction: 0.5, keepRange: 260, tint: 0xffffff, flashlight: true,
   },
+  // D212 (need.txt C11): Elliot's men on level 10's helipad — the mercenary's numbers in the Shadows' own look (the
+  // user's operator model): the same men the platform is full of
+  elliotMerc: {
+    id: 'elliotMerc', nameKey: 'enemy.shadow', model: 'shadowOp', weapon: 'enemy_rifle',
+    hp: 65, armor: 0, radius: 15, scale: 1,
+    speed: { patrol: 30, combat: 74 },
+    view: { range: 360, fov: 110, near: 80 },
+    reaction: 0.6, keepRange: 260, tint: 0xffffff, flashlight: true,
+  },
   // D212 (level 12's cabins: "Shadows in armour"): the juggernaut — slow, heavy armour, a machine gun; the marksman —
   // light, keeps his distance, sees further
   shadowHeavy: {
