@@ -140,7 +140,7 @@ export const QUARTERS = {
       spawn: [{ type: 'varga', x: 1300, y: HY + 420, angle: PI / 2, tag: 'varga' }],
       say: [[0.4, 'hero', 'radio.qt.k1'], [3.6, 'handler', 'radio.pf.beacon'], [8, 'handler', 'radio.pf.varga1'], [17, 'handler', 'radio.pf.varga2']], // (D212: Kane's line once he has looked)
     },
-    { id: 'exit', textKey: 'obj.qt.exit', target: 'exit', say: [[1, 'handler', 'radio.qt.cmd']] },
+    { id: 'exit', textKey: 'obj.qt.exit', target: 'exit', say: [[1, 'commander', 'radio.qt.cmd']] }, // (D215: he speaks for himself)
   ],
   exit: { rect: [1380, HY + 560, 1480, HY + 660], x: 1430, y: HY + 610 }, // (at the helicopter's open cabin door)
   // the strike team behind its barricade in the mess hall (drawn only: they take no part)

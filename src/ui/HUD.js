@@ -72,6 +72,7 @@ export class HUD {
       objKicker: $('hudObjKicker'), objText: $('hudObjText'), objective: $('hudObjective'), levelName: $('hudLevelName'),
       items: $('hudItems'),
       banner: $('waveBanner'), bannerText: $('waveBannerText'), screen: $('screen-game'),
+      sub: $('subtitle'), subName: $('subName'), subText: $('subText'), // D215
       call: $('introCard'), callKicker: $('introKicker'), callTitle: $('introTitle'), callText: $('introText'), callFace: $('introFace'),
       bossBar: $('bossBar'), bossName: $('bossName'), bossFill: $('bossFill'), bossMarks: $('bossMarks'), bossNote: $('bossNote'), // D210
       uploadBar: $('uploadBar'), uploadFill: $('uploadFill'), uploadPct: $('uploadPct'),
@@ -93,10 +94,13 @@ export class HUD {
     this.call = null;     // { kicker, title, text keys } on screen
     this.callUntil = 0;
     this.radioQ = [];     // D210: lines on the air waiting for the card ({ who, key, secs })
+    this.sub = null;      // D215: the line on the air shown as a subtitle ({ who, key })
+    this.subUntil = 0;
     onLanguageChange(() => {
       this._resetCache();
       if (this.banner) this.el.bannerText.textContent = T(this.banner.key, this.banner.params);
       if (this.call) this._fillCall(this.call);
+      if (this.sub) this._fillSub(this.sub);
     });
     const ev = game.events;
     // D88: the handler's calls are dialogues now (ui/DialogueView.js); the call card stays unused
@@ -129,10 +133,10 @@ export class HUD {
     let reachNote = -Infinity;
     ev.on('outOfReach', () => { const t = performance.now(); if (t - reachNote > 6000) { reachNote = t; this._showBanner('banner.armoredCab'); } });
     ev.on('doorUnlocked', (id) => { if (id !== 'exit') this._showBanner('banner.doorOpen'); });
-    // D210: a line on the air — the call card with the speaker's face, the game goes on (one at a time, in order)
+    // D210: a line on the air — the game goes on (one at a time, in order); D215: shown as a subtitle
     ev.on('radio', (who, key, secs) => { if (this.radioQ.length < 4) this.radioQ.push({ who, key, secs }); });
     ev.on('mapStarted', () => {
-      this.radioQ.length = 0; this._hideCall();
+      this.radioQ.length = 0; this._hideCall(); this._hideSub();
       // D212 (the reviews: Elliot's first line came with an empty frame — his picture was fetched only then): the faces
       // of whoever speaks on this level's air, loaded with it
       const L = this.game.run && this.game.run.level, seen = this._faces || (this._faces = new Map());
@@ -144,7 +148,7 @@ export class HUD {
     ev.on('waveComing', () => this._showBanner('banner.seaWave')); // D212: the sea is about to come over the deck he stands on
     let shieldNote = -Infinity;
     ev.on('bossShielded', () => { const t = performance.now(); if (t - shieldNote > 7000) { shieldNote = t; this._showBanner('banner.bossCover'); } });
-    game.sm.onChange(() => { if (!game.sm.inMap) { this._hideBanner(); this._hideCall(); } });
+    game.sm.onChange(() => { if (!game.sm.inMap) { this._hideBanner(); this._hideCall(); this._hideSub(); } });
     this.el.banner.addEventListener('animationend', () => this._hideBanner());
     game.onFrame(() => this.update());
     // desktop action bar: buttons with data-hold-action act like their key while pressed (DASH = Space)
@@ -213,14 +217,25 @@ export class HUD {
     if (this.el.callFace) { this.el.callFace.hidden = !c.face; if (c.face && this.el.callFace.getAttribute('src') !== c.face) this.el.callFace.src = c.face; }
   }
 
-  /** D210: the next line on the air — as long as its words need (3–7 s of the game clock). */
+  /**
+   * D210: the next line on the air — as long as its words need (3–7 s of the game clock). D215 (user: "the characters'
+   * lines, not the dialogues, as plain lines centred at the bottom of the screen — as in Call of Duty"): a subtitle —
+   * the speaker's name in his colour and his line; no card, no portrait.
+   */
   _showRadio(q) {
-    const sp = SPEAKERS[q.who] || SPEAKERS.handler;
-    this.call = { kicker: sp.nameKey, title: '', text: q.key, face: sp.portrait };
-    this.callUntil = this.game.clock.time + (q.secs > 0 ? q.secs : Math.min(7, Math.max(3, 2 + T(q.key).length * 0.055)));
-    this._fillCall(this.call);
-    this.callPlaced = false;
+    this.sub = { who: SPEAKERS[q.who] ? q.who : 'handler', key: q.key };
+    this.subUntil = this.game.clock.time + (q.secs > 0 ? q.secs : Math.min(7, Math.max(2.6, 1.6 + T(q.key).length * 0.055)));
+    this._fillSub(this.sub);
+    this.el.sub.classList.remove('show'); void this.el.sub.offsetWidth; this.el.sub.classList.add('show');
   }
+
+  _fillSub(s) {
+    this.el.sub.dataset.who = s.who;
+    this.el.subName.textContent = `${T(SPEAKERS[s.who].nameKey)}:`;
+    this.el.subText.textContent = T(s.key);
+  }
+
+  _hideSub() { this.sub = null; if (this.el.sub) this.el.sub.classList.remove('show'); }
 
   _showCall(c) {
     this.call = c;
@@ -524,7 +539,7 @@ export class HUD {
       if (this.call && this.el.call) { const r = this.el.call.getBoundingClientRect(); if (r.height > 1 && r.top < r3.viewH * 0.5) b = Math.max(b, r.bottom); }
       this._band = b;
       // D172 (the audit: on a small phone the arrow lay on the stick / the weapon block): the bottom HUD's boxes
-      this._blocks = [...document.querySelectorAll('#touchStick, #hudWeapon, #hudActions, #screen-game .touch-controls .neon-btn')]
+      this._blocks = [...document.querySelectorAll('#touchStick, #hudWeapon, #hudActions, #screen-game .touch-controls .neon-btn, #subtitle.show')]
         .map((q) => q.getBoundingClientRect()).filter((r) => r.width > 1 && r.height > 1);
     }
   }
@@ -738,7 +753,8 @@ export class HUD {
     this._crateLabel(run, running);
     this._objectiveArrow(run, running && !run.over);
     this._bossHud(run);
-    if (!this.call && this.radioQ.length && running && !this.game.dialogueOpen) this._showRadio(this.radioQ.shift()); // D210
+    if (!this.sub && this.radioQ.length && running && !this.game.dialogueOpen) this._showRadio(this.radioQ.shift()); // D210 (D215: a subtitle)
+    if (this.sub && time >= this.subUntil) this._hideSub();
     if (this.call && !this.callPlaced) this._placeCall();
     if (this.call && time >= this.callUntil) this._hideCall();
   }

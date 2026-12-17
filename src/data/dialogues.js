@@ -16,6 +16,8 @@ export const SPEAKERS = {
   elliot: { nameKey: 'dlg.name.elliot', portrait: 'assets/ui/dialogue/elliot.webp', side: 'left' },
   // D198: Mirek (the user's NEW/dialogue/Mirek.png)
   mirek: { nameKey: 'dlg.name.mirek', portrait: 'assets/ui/dialogue/mirek.webp', side: 'left' },
+  // D215: the strike team's commander — only on the air (a subtitle: no portrait)
+  commander: { nameKey: 'dlg.name.commander', portrait: null, side: 'left' },
 };
 
 const H = (key) => ['handler', key], K = (key) => ['hero', key];

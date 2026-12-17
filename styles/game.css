@@ -469,6 +469,27 @@ body.map-over .repair-btn { display: none; }
 }
 body.paused .wave-banner.show { animation-play-state: paused; }
 
+/* D215 (user: the characters' lines as plain subtitles, centred at the bottom — as in Call of Duty): the speaker's name in
+   his colour, the line in white; a soft dark band behind it, no frame. Phones: between the stick and the buttons. */
+.subtitle {
+  position: absolute; left: 50%; bottom: calc(var(--safe-b) + 7vh); translate: -50% 0; z-index: 3;
+  display: none; max-width: min(calc(900px * var(--fs)), 72vw); padding: calc(5px * var(--fs)) calc(14px * var(--fs));
+  text-align: center; pointer-events: none;
+  font: 500 calc(19px * var(--fs)) / 1.32 var(--font-body, system-ui, sans-serif); color: #f2f2ee;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.7);
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.32) 60%, rgba(0, 0, 0, 0) 100%);
+}
+.subtitle.show { display: block; animation: subIn 0.18s ease-out; }
+@keyframes subIn { from { opacity: 0; } to { opacity: 1; } }
+.sub-name { font-weight: 800; letter-spacing: 0.06em; margin-right: 0.45em; color: #9fd8ff; }
+.subtitle[data-who="hero"] .sub-name { color: #ffd27a; }
+.subtitle[data-who="elliot"] .sub-name { color: #ff7a66; }
+.subtitle[data-who="mirek"] .sub-name { color: #a6e39a; }
+.subtitle[data-who="commander"] .sub-name { color: #d9c3ff; }
+body.dlg-open .subtitle, body.map-over .subtitle, body.paused .subtitle { display: none; }
+body.touch .subtitle { bottom: calc(var(--safe-b) + 10px); max-width: calc(100vw - 2 * (var(--safe-r) + 190px)); }
+@media (max-height: 500px) { .subtitle { font-size: 14px; line-height: 1.28; padding: 3px 10px; } }
+
 /* One-time intro card (D45): new enemy / map feature — parchment like the tutorial card, smaller, never blocks */
 .intro-card {
   position: absolute;
