@@ -88,6 +88,12 @@ export class LevelFx {
     }, 64);
     this.glints = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: star, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }), MAX_LASERS));
     this.glints.renderOrder = 16;
+    // D213 (the UX review: the boss's shot came with no warning — his glint is up on the gallery, off the hero's screen;
+    // no laser — the user's D203): a red ring on the ground round the hero closing in while a boss sniper aims at him
+    const rg = new THREE.RingGeometry(0.86, 1, 40); rg.rotateX(-Math.PI / 2);
+    this.aimRing = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+    this.aimRing.frustumCulled = false; scene.add(this.aimRing); // (a plain mesh — not the instanced helper)
+    this.aimRing.renderOrder = 9; this.aimRing.visible = false;
     // D173 (user: the police cars' flashers): the light bars' strobes (camera-facing glows) and their blue light on the
     // ground round each car (flat discs) — coloured per instance
     const soft = texture((g, n) => {
@@ -362,7 +368,7 @@ export class LevelFx {
    * @param {{x:number,y:number}} hero interpolated hero position
    */
   sync(run, time, posOf, onScreen, elevAt, faceCam, hero, rig = null, cam = null) {
-    let cones = 0, lasers = 0, glints = 0, lights = 0;
+    let cones = 0, lasers = 0, glints = 0, lights = 0, aimK = 0;
     for (const e of run.enemies) {
       if (!e.alive) continue;
       const t = e.type;
@@ -377,6 +383,7 @@ export class LevelFx {
       }
       if (t.sniper && e.active && glints < MAX_LASERS) { // (up high: his ground point may be off the screen while he is on it)
         const at = posOf(e), ai = e.ai, eh = (e.elev || 0) + 44;
+        if (e.boss && ai.sees && ai.aim > aimK) aimK = ai.aim; // D213: his aim on the hero — the ring
         // (D203, user: "remove the laser pointer on all the sniper rifles": no beam — the glint warns)
         // the glint: always there once he is awake (where he is), brighter and faster as he aims
         const k = ai.aim > 0 ? 0.6 + 0.4 * Math.abs(Math.sin(time * (6 + ai.aim * 14))) : Math.max(0, Math.sin(time * 2.6 + e.id)) ** 6;
@@ -416,6 +423,8 @@ export class LevelFx {
     this._cameraHeads(run, time, faceCam, onScreen, counts); // D199
     lasers = counts.lasers; glints = counts.glints;
     this.cones.count = cones; this.lasers.count = lasers; this.glints.count = glints;
+    this.aimRing.visible = aimK > 0.02 && !!hero;
+    if (this.aimRing.visible) { const r = 52 - 34 * aimK; this.aimRing.position.set(hero.x, 1.6 + elevAt(hero.x, hero.y), hero.y); this.aimRing.scale.set(r, 1, r); this.aimRing.material.opacity = 0.35 + 0.6 * aimK * (0.75 + 0.25 * Math.sin(time * (8 + aimK * 16))); }
     this.discs.count = this.beams.count = lights;
     for (const im of [this.cones, this.lasers, this.glints, this.discs, this.beams]) im.instanceMatrix.needsUpdate = true;
     if (lights) this.discs.instanceColor.needsUpdate = true;
@@ -465,7 +474,7 @@ export class LevelFx {
   }
 
   hide() {
-    this.cones.count = this.lasers.count = this.glints.count = this.discs.count = this.beams.count = 0;
+    this.cones.count = this.lasers.count = this.glints.count = this.discs.count = this.beams.count = 0; this.aimRing.visible = false;
     if (this.camHeads) this.camHeads.count = this.camMounts.count = this.camPoles.count = 0; // (D199; D204)
     if (this.beamsDim) this.beamsDim.count = 0; // (D205)
     if (this.heli) this.heli.group.visible = false;

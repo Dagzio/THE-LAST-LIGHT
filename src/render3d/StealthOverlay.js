@@ -97,7 +97,7 @@ export class StealthOverlay {
     const list = this._list || (this._list = []);
     list.length = 0;
     for (const e of run.enemies) {
-      if (!e.alive || e.ai.mode === 'grabbed' || e.noCone || e.captured || !onScreen(e.x, e.y)) continue;
+      if (!e.alive || e.ai.mode === 'grabbed' || e.noCone || e.captured || e.hidden || !onScreen(e.x, e.y)) continue; // (D213, the QA: a boss unseen in the dark gave himself away by his area)
       list.push(e);
     }
     const cams = md && md.cameras; // D185

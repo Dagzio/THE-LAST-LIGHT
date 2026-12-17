@@ -92,7 +92,7 @@ function skipObjective(run, t) {
     if (o.type === 'tail') { const c = tasks._tailOf(o); if (c) { c.ai.tailDone = true; tasks._tailGone(o, c); } }
     if (o.type === 'capture') { const e = tasks._captureTarget(o); if (e && e.alive && !e.captured) tasks.capture(e); }
     if (o.type === 'inspect') for (const pk of tasks._spots(o)) { pk.taken = true; tasks.inspected.add(pk.def.id); }
-    if (o.type === 'plant') for (const pk of tasks._plants(o)) { pk.planted = true; pk.plantedAt = t; pk.taken = true; tasks.planted.add(pk.def.id); }
+    if (o.type === 'plant') for (const pk of tasks._plants(o)) { pk.planted = true; pk.plantedAt = t; pk.taken = true; tasks.planted.add(pk.def.id); if (pk.def.gives) run.give(pk.def.gives, t); } // (D213: each charge's own fact too)
     if (o.type === 'hold' && o.activate) tasks.activated = true;
   }
   if (o.gives) run.give(o.gives, t);

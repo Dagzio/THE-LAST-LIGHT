@@ -25,7 +25,7 @@ const ISLAND = LIGHTHOUSE_ZONES.filter((z) => z.area === 'island').map((z) => z.
 const TDOOR = (x, y, rot) => ({ x, y, elev: 0, view: 'sk_tower_door_closed', rot, frame: 0x3a3028 });
 const STAIRS = [
   { id: 'i_up', area: 'island', needs: 'towerOpen', door: TDOOR(TX, TY + 79.5, 0), out: [TX, TY + 128, PI / 2], to: 'l_down', forward: true, leads: ['lens'] },
-  { id: 'l_down', area: 'lens', door: TDOOR(LX - SK.lensR + 6, LY, 3), out: [LX - SK.lensR + 56, LY, 0], to: 'i_up', down: true, leads: ['island'] },
+  { id: 'l_down', area: 'lens', needs: 'orpheusDone', door: TDOOR(LX - SK.lensR + 6, LY, 3), out: [LX - SK.lensR + 56, LY, 0], to: 'i_up', down: true, leads: ['island'] },
 ];
 const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, x: s.door.x, y: s.door.y, elev: 0, view: s.door.view, rot: s.door.rot, frame: s.door.frame, label: s.down ? 'hud.goDown' : 'hud.goUp' });
 
@@ -33,7 +33,10 @@ const STORM_LIGHT = { hemi: 0.82, key: 0.8, exposure: 1.2, sky: 0x8fa3c4, ground
 const BEAM_ON = ['masts', 'tower', 'elliot1']; // (the beam: until the generator is cut — never again after it)
 // where Elliot turns up in the dark (his second phase): open ground among the outcrops
 const SPOTS = [[1120, 1000], [1500, 1160], [1320, 1320], [760, 1290], [1960, 1100], [1180, 700], [1560, 600], [560, 980], [2080, 880]];
-const ROCK = ([rect, h]) => ({ rect, h, wall: 'sk_basalt', roof: 'flat', top: 'sk_basalt', lip: false, solid: true });
+const ROCK = ([rect, h]) => ({ rect, h, wall: 'sk_basalt', roof: 'flat', top: 'sk_basalt', lip: false, solid: true, area: 'island' }); // (D213, the QA: not round the lamp room too)
+// Elliot's place on the gallery: its EAST side (D213, the QA: on its south side, 250 up, he stood above the screen of a hero
+// south of the tower — the fight is on the tower's east flank now, the camera a little further out for it)
+const GX = TX + 97, GY = TY;
 
 export const LIGHTHOUSE = {
   id: 'lighthouse',
@@ -60,16 +63,19 @@ export const LIGHTHOUSE = {
   areaLighting: { island: STORM_LIGHT, lens: { hemi: 0.74, key: 0.36, exposure: 1.1, sky: 0xbfc8dc, ground: 0x2a2620, sun: 0xffc47a, background: 0x030406 } },
   outside: 'sk_sea',
   // each area its own picture; the sea at the island's feet — and far below the lamp room
-  scenes: { inside: [], outY: { island: -12, lens: -620 } },
+  scenes: { inside: [], outY: { island: SK.sea, lens: -620 } }, // (D213, the QA: the sea at −12 drowned the jetty — it lies under it now)
   stairs: STAIRS,
   storm: { first: 7, every: [6, 10], flash: 0.55, sight: 1.6, noise: 0.5 },
   // the generator cut — the dark until the lamp room (its own light); the beam and Elliot's first phase end with it
-  dark: { when: 'lightsOut', until: 'inLens', level: 0.55, sight: 0.6 },
+  dark: { when: 'lightsOut', until: 'inLens', level: 0.45, sight: 0.6 }, // (D213, the QA: at 0.55 the rocks melted into the ground)
   // the upload: 9 minutes to the end; a relay mast blown takes 80 s off it; Elliot at the console — five times as fast
-  upload: { duration: 540, fail: 'published', until: 'orpheusDone' },
+  // (D213, the UX review: it stops when Elliot is down — no one is running it; a retry never begins past 60 %; Mirek
+  // warns at 75 % and 90 %)
+  upload: { duration: 540, fail: 'published', until: 'elliotDown', retryCap: 0.6, warn: [[0.75, 'mirek', 'radio.sk.up75'], [0.9, 'mirek', 'radio.sk.up90']] },
   blocks: [
     ...LIGHTHOUSE_ROCKS.map(ROCK),
-    { rect: SK.jetty, h: SK.jettyY - 0.5, wall: 'sk_concrete', roof: 'flat', top: 'sk_concrete', lip: false },
+    { rect: SK.jetty, h: SK.jettyY - 0.5, wall: 'sk_concrete', roof: 'flat', top: 'sk_concrete', lip: false, area: 'island' },
+    { rect: SK.shed, h: 0.6, wall: 'sk_concrete', roof: 'flat', top: 'sk_concrete', lip: false, area: 'island' }, // (D213, the QA: the shelter's own concrete floor)
   ],
 
   zones: LIGHTHOUSE_ZONES.map((z) => ({ wallLights: false, ...z })),
@@ -82,14 +88,14 @@ export const LIGHTHOUSE = {
     { t: 'hazard', x: 700, y: SK.shed[3] + 16, w: 70, d: 16 }, { t: 'scuff', x: 1300, y: 1700, w: 140 }, { t: 'scuff', x: TX, y: TY + 160, w: 120, r: 0.5 },
   ],
   lights: [
-    { x: 690, y: 790, kind: 'dim', sx: 1.2, sz: 1.2 }, { x: 1300, y: 2040, kind: 'lamp', sx: 1.1, sz: 0.9 },
+    { x: 1300, y: 2040, kind: 'lamp', sx: 1.1, sz: 0.9 }, // (D213: the shelter lit by its own lamp only — it goes out with the generator)
     { x: LX, y: LY, kind: 'lamp', sx: 3.4, sz: 3.4 }, { x: LX, y: LY - 240, kind: 'screen', sx: 1.6, sz: 0.9 },
     ...SK.masts.map(([x, y]) => ({ x, y: y + 20, kind: 'red', sx: 0.8, sz: 0.8 })),
   ],
 
   enemies: [
     // Elliot on the gallery from the first second: what his beam shows, his rifle finds
-    { type: 'elliotSniper', x: TX, y: TY + 97, angle: PI / 2, tag: 'elliot', elev: GALLERY },
+    { type: 'elliotSniper', x: GX, y: GY, angle: 0, tag: 'elliot', elev: GALLERY },
     // the Shadows among the rocks: the landing's two, each mast's man, the tower's foot
     { type: 'shadow', x: 1080, y: 1740, angle: 0, patrol: [[1080, 1740, 3, -PI / 2], [860, 1620, 3, 0]] },
     { type: 'shadow', x: 1500, y: 1740, angle: PI, patrol: [[1500, 1740, 3, -PI / 2], [1440, 1560, 3, PI]] },
@@ -107,10 +113,11 @@ export const LIGHTHOUSE = {
   ],
   pickups: [
     ...STAIRS.map(doorSpot),
-    ...SK.masts.map(([x, y], i) => ({ id: `mast${i}`, kind: 'plant', task: 'masts', x: x + 44, y: y + 34, h: 60, ch: 30, rollback: 80, blast: true, say: ['mirek', `radio.sk.mast${i + 1}`], dormant: true })),
+    // (D213: at its cabinet; blown — its fact: the mast lies on the ground, its beacon out)
+    ...SK.masts.map(([x, y], i) => ({ id: `mast${i}`, kind: 'plant', task: 'masts', x: x + 30, y: y + 64, h: 30, ch: 30, rollback: 80, blast: true, gives: `mast${i}Down`, say: ['mirek', 'radio.sk.mast#'], dormant: true })), // (# — how many are down: systems/MissionTasks.js)
     { id: 'switch', kind: 'inspect', task: 'genny', x: 772, y: 800, h: 44, label: 'hud.switchOff', dormant: true },
-    { id: 'destroy', kind: 'activate', task: 'choice', x: LX - 40, y: LY - 222, h: 40, label: 'hud.destroy', ending: 'destroy', dormant: true },
-    { id: 'take', kind: 'activate', task: 'choice', x: LX + 40, y: LY - 222, h: 40, label: 'hud.take', ending: 'take', dormant: true },
+    { id: 'destroy', kind: 'activate', task: 'choice', x: LX - 75, y: LY - 262, h: 40, label: 'hud.destroy', ending: 'destroy', dormant: true },
+    { id: 'take', kind: 'activate', task: 'choice', x: LX + 75, y: LY - 262, h: 40, label: 'hud.take', ending: 'take', dormant: true },
     { id: 'ammo_jetty', kind: 'crate', item: 'ammo', count: 2, x: 1230, y: 2100, elev: SK.jettyY },
     { id: 'ammo_shed', kind: 'crate', item: 'ammo', count: 2, x: 620, y: 730 },
     { id: 'grenades_east', kind: 'crate', item: 'grenades', count: 2, x: 2040, y: 1340 },
@@ -123,9 +130,9 @@ export const LIGHTHOUSE = {
       id: 'masts', type: 'plant', textKey: 'obj.sk.masts', done: 'mastsDown',
       say: [[1.5, 'elliot', 'radio.sk.e0'], [7, 'handler', 'radio.sk.beam'], [13, 'mirek', 'radio.sk.masts']],
     },
-    { id: 'tower', type: 'reach', zone: [TX - 300, TY + 110, TX + 300, TY + 330], textKey: 'obj.sk.tower', target: [TX, TY + 200], done: 'atTower' },
+    { id: 'tower', type: 'reach', zone: [TX + 170, TY - 200, TX + 520, TY + 80], textKey: 'obj.sk.tower', target: [TX + 300, TY - 40], done: 'atTower' },
     {
-      id: 'elliot1', type: 'boss', boss: 'elliot', tag: 'elliot', mode: 'sniper', from: 1, until: 0.65, at: [TX, TY + 97, PI / 2], elev: GALLERY,
+      id: 'elliot1', type: 'boss', boss: 'elliot', tag: 'elliot', mode: 'sniper', from: 1, until: 0.65, at: [GX, GY, 0], elev: GALLERY, zoom: 1.45, zoomTouch: 2,
       textKey: 'obj.sk.light', done: 'phase1', hintSay: ['handler', 'radio.sk.hint'],
       say: [[0.8, 'handler', 'radio.sk.hint'], [8, 'elliot', 'radio.sk.e1']],
     },
@@ -138,12 +145,12 @@ export const LIGHTHOUSE = {
     },
     { id: 'climb', type: 'reach', room: ['lens'], textKey: 'obj.sk.climb', target: [TX, TY + 80], done: 'inLens', say: [[0.6, 'handler', 'radio.sk.climb']] },
     {
-      id: 'elliot3', type: 'boss', boss: 'elliot', tag: 'elliot', mode: 'duel', from: 0.3, until: 0, as: 'elliotLens', at: [LX + 90, LY - 205, PI / 2],
-      grenades: true, dash: { to: [LX, LY - 226, -PI / 2], say: ['elliot', 'radio.sk.dash'] }, textKey: 'obj.sk.lens', done: 'elliotDown',
+      id: 'elliot3', type: 'boss', boss: 'elliot', tag: 'elliot', mode: 'duel', from: 0.3, until: 0, as: 'elliotLens', at: [LX + 100, LY - 225, PI / 2],
+      grenades: true, dash: { to: [LX, LY - 250, -PI / 2], say: ['elliot', 'radio.sk.dash'] }, textKey: 'obj.sk.lens', done: 'elliotDown',
       say: [[0.8, 'hero', 'radio.sk.k1'], [5, 'elliot', 'radio.sk.e3']],
     },
     { id: 'choice', type: 'choice', victory: true, textKey: 'obj.sk.choice', done: 'orpheusDone', say: [[0.8, 'mirek', 'radio.sk.code']] },
   ],
-  exit: { rect: [LX - 50, LY - 240, LX + 50, LY - 200], x: LX, y: LY - 220 },
+  exit: { rect: [LX - 50, LY - 275, LX + 50, LY - 240], x: LX, y: LY - 258 },
   islandZones: ISLAND,
 };

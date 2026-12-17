@@ -110,7 +110,7 @@ export class Boss {
       const e = run.enemies.find((q) => q.tag === o.tag && q.alive);
       if (!e) continue;
       if (!e.boss) this._claim(e, o.boss, 1);
-      e.shielded = true; e.harmless = true; e.holdStill = true; e.exposed = false; e.hidden = false;
+      e.shielded = true; e.harmless = true; e.holdStill = true; e.exposed = false; e.hidden = o.mode === 'hunter'; // (D213: after the dark — gone up)
       if (!this.e) { this.e = e; this.def = BOSSES[o.boss]; }
     }
   }
@@ -121,7 +121,7 @@ export class Boss {
     if (!e || !e.alive || !e.bossFought || !this.def) return null;
     const V = this._view || (this._view = { nameKey: '', frac: 1, marks: null, open: false, shielded: false });
     V.nameKey = this.def.nameKey; V.frac = Math.max(0, e.hp / e.maxHp); V.marks = this.def.marks;
-    V.open = !!this.o && !!e.exposed; V.shielded = !this.o || !!e.shielded;
+    V.open = !!this.o && !!e.exposed; V.shielded = !this.o || !!e.shielded; V.rest = !this.o; // (D213: between his phases)
     return V;
   }
 
@@ -139,7 +139,8 @@ export class Boss {
     const run = this.run, e = this.e, o = this.o;
     this.o = null;
     if (e.alive) { // between his phases: nothing gets through, he does nothing
-      e.shielded = true; e.harmless = true; e.holdStill = true; e.exposed = false; e.hidden = false;
+      // (D213, the UX review: after the dark he stood on the island while Lyra said he had gone up — gone from sight)
+      e.shielded = true; e.harmless = true; e.holdStill = true; e.exposed = false; e.hidden = o.mode === 'hunter';
       e.vx = 0; e.vy = 0; e.ai.aim = 0;
       if (!e.type.sniper) { e.ai.mode = 'idle'; e.ai.routeGoalX = NaN; }
     }
@@ -173,6 +174,7 @@ export class Boss {
       if (e.ai.sees && !open && Math.hypot(p.x - e.x, p.y - e.y) > C.grenade.min) {
         this.grenadeAt = time + this._rand(C.grenade.every[0], C.grenade.every[1]);
         run.grenades.throwHostile(e.x, e.y, p.x, p.y, time, C.grenade.fuse, C.grenade.damage);
+        e.thrownAt = time; // (D213: his throw drawn — render3d/Renderer3D.js)
       } else this.grenadeAt = time + 0.5; // (not now — the hero out of sight / too near / his hands busy: a moment later)
     }
     if (o.dash && e.hp <= e.maxHp * (o.dash.at ?? C.dash.at)) {

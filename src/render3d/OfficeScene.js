@@ -1264,7 +1264,7 @@ function sceneLevel(level, area) {
     decals: (level.decals || []).filter((d) => pt(d.x, d.y)),
     paint: (level.paint || []).filter((m) => pt(m.x, m.y)),
     overlays: (level.overlays || []).filter((o) => rc(o.rect)),
-    blocks: (level.blocks || []).filter((b) => rc(b.rect)),
+    blocks: (level.blocks || []).filter((b) => (b.area !== undefined ? b.area === area : rc(b.rect))), // (D213, the QA: the island's rocks stood as pillars round the lamp room — a block may say its area)
     roofs: out ? [...(level.roofs || []), ...shells] : [],
     noGround: !out,
     sceneInside: !out,

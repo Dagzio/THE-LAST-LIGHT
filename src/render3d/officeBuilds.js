@@ -410,9 +410,11 @@ export const OFFICE_BUILDS = {
     const g = new THREE.LatheGeometry(pts, seg).toNonIndexed();
     g.computeVertexNormals();
     const p = g.attributes.position, uv = g.attributes.uv;
-    for (let i = 0; i < p.count; i++) {
-      const q = [p.getX(i), p.getY(i), p.getZ(i)];
-      uv.setXY(i, ...hullUV(ctx, q[2] >= 0 ? 'front' : 'back', q, W, D, H));
+    // (D213, the QA: a slit and smeared stripes down a lathe's sides — a triangle across the seam took the front picture at
+    // one corner and the back one at the others: each triangle is the side of its middle now)
+    for (let i = 0; i < p.count; i += 3) {
+      const side = p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2) >= 0 ? 'front' : 'back';
+      for (let k = i; k < i + 3; k++) uv.setXY(k, ...hullUV(ctx, side, [p.getX(k), p.getY(k), p.getZ(k)], W, D, H));
     }
     out.push(g);
   },

@@ -1354,6 +1354,7 @@ export class Renderer3D {
   _camZone(run, p) {
     const o = run.objective;
     if (o && o.type === 'photo' && o.spots) { const sp = photoSpotAt(o, p.x, p.y); if (sp && sp.rect) return sp; }
+    if (o && o.zoom) return o; // D213 (the QA: Elliot 250 up on the gallery stood above the screen): an objective's own camera distance — the camera stays on the hero
     return this.zoneById && this.zoneById.get(run.levelWorld.zoneAt(p.x, p.y));
   }
 
@@ -1549,7 +1550,7 @@ export class Renderer3D {
         speed: sp,
         moveRel: sp > 1 ? Math.atan2(e.vy, e.vx) - e.faceAngle : 0,
         shotAge: time - g.lastShotAt,
-        throwAge: Infinity,
+        throwAge: e.thrownAt !== undefined ? time - e.thrownAt : Infinity, // (D213, the QA: the boss's grenade left his hip with no throw — systems/Boss.js)
         aim: !unarmed && e.alive && (ai.mode === 'combat' || ai.mode === 'assault' || time - g.lastShotAt < 1.2), // (D160: the gun up whenever he fights — the elite pistols fired from a lowered gun)
         armsReady: true, // D119: the pistol held two-handed while walking (the hero's arms)
         leftGrip: !unarmed && !rides, // D120: the left hand put on the pistol by IK (their arms differ from the clips' rig; D212: a rider's hands are his pose's)

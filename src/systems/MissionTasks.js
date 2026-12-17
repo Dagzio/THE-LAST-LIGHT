@@ -136,6 +136,7 @@ export class MissionTasks {
     this.alarmSpawned = [];
     // D148: the facts the level's objectives complete / give (the run itself knows keycard / drive / copy)
     for (const o of run.level.objectives) for (const k of [o.done, o.gives]) if (k && !(k in run.has)) run.has[k] = false;
+    for (const pk of run.level.pickups) if (pk.kind === 'plant' && pk.gives && !(pk.gives in run.has)) run.has[pk.gives] = false; // D213: a charge's own fact (a mast down)
     this.inspected = new Set();  // the scene's spots looked at (pickup ids)
     this.pending = [];           // D150: an objective's enemies still to come (through a door, one after another)
     this.defendTime = 0;         // s done of a 'defend'
@@ -367,7 +368,8 @@ export class MissionTasks {
     const U = this.run.level.upload, u = this.upload;
     if (!U || !u || !this._uploadOn()) return null;
     const V = this._upView || (this._upView = { frac: 0, fast: false });
-    V.frac = Math.min(1, u.t / U.duration); V.fast = u.boost > 1;
+    V.frac = Math.max(0, Math.min(1, u.t / U.duration)); V.fast = u.boost > 1;
+    V.speed = u.boost; V.left = Math.max(0, (U.duration - u.t) / (u.boost || 1)); // (D213: the time left at its speed now)
     return V;
   }
 
@@ -700,9 +702,12 @@ export class MissionTasks {
     this.planted.add(pk.def.id);
     run.events.emit('planted', pk.def.id);
     // D210: a relay mast blown — the upload falls back (the lighthouse); its words
-    if (pk.def.rollback > 0 && this.upload) { this.upload.t = Math.max(0, this.upload.t - pk.def.rollback); run.events.emit('uploadBack', pk.def.id); }
+    // (D213, the UX review: blown early the setback was lost at 0 — it is banked: the upload starts again from below 0)
+    if (pk.def.rollback > 0 && this.upload) { this.upload.t = Math.max(-3 * pk.def.rollback, this.upload.t - pk.def.rollback); run.events.emit('uploadBack', pk.def.id); }
     if (pk.def.blast) run.events.emit('grenadeBlast', 'frag', pk.def.x, pk.def.y, 120);
-    if (pk.def.say) this.radio(pk.def.say[0], pk.def.say[1]);
+    // (D213, the UX review: the lines follow how many are down, not which one — `#` the count)
+    if (pk.def.say) this.radio(pk.def.say[0], pk.def.say[1].replace('#', String(run.pickups.filter((q) => q.def.kind === 'plant' && q.def.task === pk.def.task && q.planted).length)));
+    if (pk.def.gives && pk.def.kind === 'plant') run.give(pk.def.gives, time); // D213: the mast it brought down (its picture: `when` / `unless`)
     if (o && o.type === 'breach' && o.id === pk.def.task) { this.fuseAt = time + (o.fuse || TASKS.breach.fuse); run.events.emit('breachArmed', pk.def.id); return; } // D165
     if (o && o.type === 'plant' && o.id === pk.def.task && this._plants(o).every((q) => q.planted)) {
       if (o.gives) run.give(o.gives, time);
@@ -852,6 +857,8 @@ export class MissionTasks {
     const U = run.level.upload, u = this.upload;
     if (u && this._uploadOn()) {
       u.t += dt * u.boost;
+      // D213: the level's warnings as it nears its end (each once a run — a restart below its mark hears it again)
+      for (const [k, who, key] of U.warn || []) { const f = `upWarn${k}`; if (u.t >= U.duration * k && !this[f]) { this[f] = true; this.radio(who, key); } else if (u.t < U.duration * k - 5) this[f] = false; }
       if (u.t >= U.duration) { run._setDefeat(U.fail || 'published'); return; }
     }
     for (let i = this.says.length - 1; i >= 0; i--) if (time >= this.says[i].at) { const q = this.says.splice(i, 1)[0]; this.radio(q.who, q.key); }
@@ -1135,7 +1142,9 @@ export class MissionTasks {
     for (let i = 0; i <= cp.objectiveIndex; i++) { const o = run.level.objectives[i]; for (const e of run.enemies) if (o && e.wakeOn === o.id) e.active = true; }
     for (let i = 0; i < cp.objectiveIndex; i++) { const o = run.level.objectives[i]; const c = o && o.type === 'tail' && this._tailOf(o); if (c) { c.ai.tailDone = true; this._tailGone(o, c); } } // (D176: the tail behind — Sokol already gone down)
     if (this.lights && cp.lights) this.lights.restore(cp.lights);
-    if (this.upload && Number.isFinite(cp.upload)) this.upload.t = cp.upload; // D210
+    // D210; D213 (the UX review: a retry after the list was published began at its last per cent — lost again at once): a
+    // restart never begins past `retryCap` of the upload
+    if (this.upload && Number.isFinite(cp.upload)) { const U = this.run.level.upload; this.upload.t = Math.min(cp.upload, U.duration * (U.retryCap ?? 1)); }
     this._enterObjective();
     for (const pk of run.pickups) if (pk.def.kind === 'inspect' && this.inspected.has(pk.def.id)) pk.taken = true;
     this._startObjective();

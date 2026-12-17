@@ -62,17 +62,22 @@ export class PropBuilder {
    * D213: a round wall — a tube from radius rBottom up to rTop, h tall, its bottom centre at (x, y, z); `tile` — the
    * world size of one repeat of a textured material (round it and up it); `open` — no caps.
    */
-  tube(mat, rTop, rBottom, h, x, y, z, seg = 24, tile = 0, open = true) {
-    const g = new THREE.CylinderGeometry(rTop, rBottom, h, seg, 1, open);
+  tube(mat, rTop, rBottom, h, x, y, z, seg = 24, tile = 0, open = true, { kz = 1, gap = 0, inward = false } = {}) {
+    // (D213: `kz` — stretched along z (an ellipse's wall); `gap` — the half-angle of an opening at its south (+z); `inward`
+    // — its faces turned to look inside (a room's round wall seen from within))
+    const g = new THREE.CylinderGeometry(rTop, rBottom, h, seg, 1, open, gap, Math.PI * 2 - 2 * gap);
     g.translate(0, h / 2, 0);
     if (tile > 0) { const uv = g.attributes.uv, around = Math.max(1, Math.round((Math.PI * (rTop + rBottom)) / tile)); for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * around, (uv.getY(i) * h) / tile); }
+    if (kz !== 1) g.scale(1, 1, kz);
+    if (inward) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); }
     this._push(mat, g, this._local(x, y, z));
     return this;
   }
 
   /** D213: a flat round floor (an ellipse rx × rz, a ring from `inner` of its radius) at height y; `tile` — its texture's repeat in the world. */
-  disc(mat, rx, rz, x, y, z, seg = 40, tile = 0, inner = 0) {
-    const g = inner > 0 ? new THREE.RingGeometry(inner / rx, 1, seg, 1) : new THREE.CircleGeometry(1, seg);
+  disc(mat, rx, rz, x, y, z, seg = 40, tile = 0, inner = 0, gap = 0) {
+    // (D213: `gap` — a ring's opening at its south (+z), its half-angle: the island's rim open where its steps go down)
+    const g = inner > 0 ? new THREE.RingGeometry(inner / rx, 1, seg, 1, -Math.PI / 2 + gap, Math.PI * 2 - 2 * gap) : new THREE.CircleGeometry(1, seg);
     g.rotateX(-Math.PI / 2);
     g.scale(rx, 1, rz);
     if (tile > 0) { const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + x) / tile, -(p.getZ(i) + z) / tile); }
@@ -644,9 +649,13 @@ const BUILD = {
   // seen from inside (the tower's head cut open: its boards, the low wall under the glazing, the gallery's tread plate
   // round it, the shaft going down into the dark — `w` the room's diameter)
   sk_island(b, p) {
-    const rx = (p.w || 2000) / 2, rz = (p.d || 1500) / 2;
-    b.disc('floor_sk_surf', rx + 150, rz + 150, 0, -11.6, 0, 56, 240);
-    b.disc('floor_sk_gravel', rx + 40, rz + 40, 0, -1, 0, 56, 60);                 // the dark gravel under the shore's rocks
+    const rx = (p.w || 2000) / 2, rz = (p.d || 1500) / 2, sea = p.sea ?? -34;
+    // (D213, the QA: the jetty lay under the surf and the rim's gravel over the steps — the sea is down at `sea`, the rim a
+    // ring open where the steps go down (`gap`, its half-angle), its edge a basalt cliff to the water)
+    const gap = p.gap || 0;
+    b.disc('floor_sk_surf', rx + 150, rz + 150, 0, sea + 0.4, 0, 56, 240);
+    b.disc('floor_sk_gravel', rx + 40, rz + 40, 0, -1, 0, 56, 60, rx - 70, gap);      // the dark gravel under the shore's rocks
+    b.tube('wall_sk_basalt', rx + 40, rx + 40, -1 - sea, 0, sea, 0, 56, 120, true, { kz: (rz + 40) / (rx + 40), gap: p.cliffGap ?? gap });
     b.disc('floor_sk_bedrock', rx - 70, rz - 70, 0, 0, 0, 56, 150);               // the island's ground: flat grey bedrock (the rocks' dark basalt stands out of it)
     for (const [k, w] of [[0.36, 34], [0.62, 40]]) b.disc('floor_sk_gravel', (rx - 70) * k + w, (rz - 70) * k + w, 0, 0.12, 0, 56, 60, (rx - 70) * k); // the trodden rings of gravel
   },
@@ -667,10 +676,40 @@ const BUILD = {
     b.cyl('lampShade', 20, 24, 34, 0, H + 18, 0, 12);                                              // the lens, lit
     b.tube('wall_sk_bronze', 8, R1 + 2, 30, 0, H + 60, 0, 24, 60).cyl('brass', 3, 5, 16, 0, H + 90, 0, 8); // the dome, its finial
   },
+  // D213 (the QA: the lens turned from its pictures tore at its sides; the pedestals' pictures stood as flat cards): the
+  // lens — a rusted iron plinth with its flange, the glass drum glowing (its prism rings and brass ribs), the bronze dome
+  // and its finial; a pedestal — a rusted iron column with its flange, brass bands, a square cap (`w` × `h` their size)
+  sk_lens(b, p) {
+    const W = p.w || 140, H = p.h || 157, R = W / 2;
+    b.cyl('rustDark', R, R + 2, 8, 0, 0, 0, 28).tube('wall_sk_rust', R - 8, R - 2, 40, 0, 8, 0, 28, 45, false);
+    b.tube('wall_sk_brass', R - 4, R - 4, 4, 0, 46, 0, 28, 30, false);
+    // (the glass seen from above as the camera sees it: the drum, then its glass dome in steps — each step a lit band and a
+    // brass ring, the prisms' rings — its brass ribs over it, a small cap)
+    const g0 = 50, g1 = H * 0.62, rg = R - 12;
+    b.cyl('lampShade', rg, rg, g1 - g0, 0, g0, 0, 24);
+    for (let y = g0 + 6; y < g1 - 2; y += 9) b.tube('wall_sk_brass', rg + 1.2, rg + 1.2, 1.6, 0, y, 0, 24, 30);
+    const top = H - 10, N = 5;
+    for (let k = 0; k < N; k++) {
+      const t0 = k / N, r0 = rg * (1 - 0.82 * t0), r1 = rg * (1 - 0.82 * (k + 1) / N), y0 = g1 + (top - g1) * Math.sin((t0 * Math.PI) / 2), y1 = g1 + (top - g1) * Math.sin((((k + 1) / N) * Math.PI) / 2);
+      b.cyl('lampShade', r1, r0, y1 - y0, 0, y0, 0, 24);
+      b.tube('wall_sk_brass', r0 + 0.8, r0 + 0.8, 2, 0, y0, 0, 24, 30);
+    }
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; b.box('brass', 2.4, g1 - g0, 2.4, Math.cos(a) * (rg + 1), g0, Math.sin(a) * (rg + 1)); b.box('brass', 2.2, 2.2, rg * 0.85, Math.cos(a) * rg * 0.5, top - 4, Math.sin(a) * rg * 0.5, { ry: -a + Math.PI / 2, rx: 0.42 }); }
+    b.cyl('brass', 6, rg * 0.2, 6, 0, top - 2, 0, 12).cyl('brass', 2, 3, 8, 0, top + 4, 0, 8);
+  },
+  sk_pedestal(b, p) {
+    const W = p.w || 40, H = p.h || 84, r = W * 0.3;
+    b.box('rustDark', W * 0.7, 5, W * 0.7, 0, 0, 0).cyl('rustDark', r + 4, r + 5, 5, 0, 5, 0, 16);
+    b.tube('wall_sk_rust', r, r + 1, H - 20, 0, 10, 0, 16, 45, false);
+    for (const y of [24, H - 22]) b.tube('wall_sk_brass', r + 1.4, r + 1.4, 4, 0, y, 0, 16, 30, false);
+    b.box('rustDark', W * 0.7, 6, W * 0.7, 0, H - 10, 0).box('wall_sk_rust', W * 0.8, 4, W * 0.8, 0, H - 4, 0, { tile: 45 });
+  },
   sk_lamp_room(b, p) {
     const R = (p.w || 600) / 2, G = R + 78;
-    b.disc('floor_sk_wood', R, R, 0, 0, 0, 48, 72);
-    b.tube('wall_sk_whitesteel', R + 3, R + 3, 26, 0, 0, 0, 48, 45).tube('wall_sk_whitesteel', R + 9, R + 9, 26, 0, 0, 0, 48, 45); // the sill under the glazing
+    b.disc('floor_sk_wood', R + 4, R + 4, 0, 0, 0, 48, 72);
+    // (D213, the QA: the sea showed between the boards and the sill — its inside face is drawn now, the boards reach it)
+    b.tube('wall_sk_whitesteel', R + 3, R + 3, 26, 0, 0, 0, 48, 45, true, { inward: true }).tube('wall_sk_whitesteel', R + 9, R + 9, 26, 0, 0, 0, 48, 45); // the sill under the glazing
+    b.tube('glass', R + 6, R + 6, 52, 0, 26, 0, 48);                                               // the glazing's panes (the panels' pictures: their frames)
     b.disc('wall_sk_whitesteel', R + 9, R + 9, 0, 26, 0, 48, 45, R + 3);
     b.disc('floor_sk_tread', G, G, 0, -1.5, 0, 48, 30, R + 9);                                     // the gallery round it
     b.tube('wall_sk_rust', G, G - 8, 8, 0, -9.5, 0, 48, 45);

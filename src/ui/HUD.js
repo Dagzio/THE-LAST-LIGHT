@@ -183,8 +183,11 @@ export class HUD {
     el.classList.remove(BANNER_CLASS);
     // D172 (the audit: the banner lay over the objective's plate, its arrow, the level's name): just under the plate,
     // narrow enough to keep off the side blocks (its font shrinks to fit), the scene's arrow hidden while it shows
-    const top = document.querySelector('#screen-game .hud-objective'), r = top && top.getBoundingClientRect();
-    el.style.top = r && r.height ? `${Math.round(Math.max(r.bottom + 10, window.innerHeight * (this.game.touchMode ? 0.2 : 0.28)))}px` : '';
+    // (D213, the UX review: under the boss's / the upload's bars and a line's card at the top too — it lay on them)
+    const top = document.querySelector('#screen-game .hud-top'), r = top && top.getBoundingClientRect();
+    let low = r && r.height ? r.bottom : 0;
+    if (this.call && this.el.call) { const q = this.el.call.getBoundingClientRect(); if (q.height > 1 && q.top < window.innerHeight * 0.5) low = Math.max(low, q.bottom); }
+    el.style.top = low ? `${Math.round(Math.max(low + 10, window.innerHeight * (this.game.touchMode ? 0.2 : 0.28)))}px` : '';
     const st = el.querySelector('.stamp');
     if (st) {
       st.style.fontSize = '';
@@ -257,15 +260,18 @@ export class HUD {
     if (bv) {
       const pct = Math.round(bv.frac * 200) / 2;
       if (pct !== c.bossPct) { c.bossPct = pct; el.bossFill.style.width = `${pct}%`; }
-      const st = bv.open ? 'open' : bv.shielded ? 'shield' : '';
+      const st = bv.rest ? '' : bv.open ? 'open' : bv.shielded ? 'shield' : ''; // (D213: between his phases — no "in cover")
       if (st !== c.bossState) { c.bossState = st; el.bossBar.dataset.state = st; el.bossNote.textContent = st === 'open' ? T('boss.open') : st === 'shield' ? T('boss.cover') : ''; }
     }
-    const uv = m && m.uploadView ? m.uploadView() : null, up = uv ? Math.floor(uv.frac * 100) : -1;
-    if (up !== c.upPct) {
-      if ((up >= 0) !== (c.upPct >= 0)) this.callPlaced = false;
-      c.upPct = up;
-      el.uploadBar.classList.toggle('on', up >= 0);
-      if (up >= 0) { el.uploadFill.style.width = `${up}%`; el.uploadPct.textContent = `${up}%`; el.uploadBar.classList.toggle('late', up >= 75); }
+    // (D213, the UX review: a bare per cent said nothing of the time — the time left at its speed now, m:ss; × its speed
+    // while Elliot runs it by hand)
+    const uv = m && m.uploadView ? m.uploadView() : null, up = uv ? Math.floor(uv.frac * 100) : -1, left = uv ? Math.ceil(uv.left) : -1;
+    const upKey = uv ? `${up}|${left}|${uv.speed}` : '';
+    if (upKey !== c.upKey) {
+      if (!!uv !== !!c.upKey) this.callPlaced = false;
+      c.upKey = upKey; c.upPct = up;
+      el.uploadBar.classList.toggle('on', !!uv);
+      if (uv) { el.uploadFill.style.width = `${up}%`; el.uploadPct.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}${uv.speed > 1 ? ` ×${uv.speed}` : ''}`; el.uploadBar.classList.toggle('late', up >= 75); }
     }
     const fast = !!uv && uv.fast;
     if (fast !== c.upFast) { c.upFast = fast; el.uploadBar.classList.toggle('fast', fast); }
@@ -324,7 +330,7 @@ export class HUD {
     const it = run.interactTarget;
     if (running && m.takedownTarget && !this.game.touchMode) { key = m.takedownTarget.capture ? 'capture' : 'takedown'; x = r3._lx(m.takedownTarget); y = r3._ly(m.takedownTarget); } // (D148: the dispatcher — taken alive)
     else if (running && it && it.def.kind === 'terminal') { key = m.copying ? `copy:${Math.floor(run.copyProgress * 100)}` : 'copy'; x = it.def.x; y = it.def.y; h = 40; }
-    else if (running && it && it.def.kind === 'activate') { key = 'activate'; x = it.def.x; y = it.def.y; h = 44; } // D143: "E · START"
+    else if (running && it && it.def.kind === 'activate') { key = `activate:${it.def.id}`; x = it.def.x; y = it.def.y; h = 44; } // D143: "E · START" (D213, the UX review: each switch its own key — walking from one to the other the words stayed the first one's: the wrong ending named)
     else if (running && it && it.def.kind === 'door') { key = 'door'; x = it.def.x; y = it.def.y; h = (it.def.elev || 0) + 68; } // D150: "E · GO DOWN"
     else if (running && it && it.def.kind === 'person') { // D159: "E · TIE UP" / "E · INTERROGATE" (D197: "E · STEAL THE KEY" / its per cent)
       const s = m.searching;
@@ -373,7 +379,7 @@ export class HUD {
       else if (key.startsWith('note:text:')) { el.ctxKey.textContent = ''; el.ctxText.textContent = T(key.slice(10)); }
       else if (key.startsWith('inspecting:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.inspecting', { p: key.slice(11) }); }
       else if (key === 'search') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.search'); }
-      else if (key === 'activate') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T((it && it.def.label) || 'hud.activate'); } // (D146: the alarm panel's own words)
+      else if (key.startsWith('activate:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T((it && it.def.label) || 'hud.activate'); } // (D146: the alarm panel's own words)
       else if (key === 'door') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T((it && it.def.label) || 'hud.goUp'); }
       else if (key.startsWith('person:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T(key.slice(7)); } // D159
       else if (key.startsWith('searching:')) { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.searching', { p: key.slice(10) }); }
