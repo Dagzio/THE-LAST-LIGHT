@@ -488,6 +488,8 @@ body.paused .wave-banner.show { animation-play-state: paused; }
 .subtitle[data-who="commander"] .sub-name { color: #d9c3ff; }
 body.dlg-open .subtitle, body.map-over .subtitle, body.paused .subtitle { display: none; }
 body.touch .subtitle { bottom: calc(var(--safe-b) + 10px); max-width: calc(100vw - 2 * (var(--safe-r) + 190px)); }
+/* D218: the scope up — the lines lifted over its hint (the hint at the screen's foot) */
+body.scoped .subtitle { bottom: calc(max(30px, env(safe-area-inset-bottom)) + max(14px, calc(14px * var(--fs))) + 18px); }
 @media (max-height: 500px) { .subtitle { font-size: 14px; line-height: 1.28; padding: 3px 10px; } }
 
 /* One-time intro card (D45): new enemy / map feature — parchment like the tutorial card, smaller, never blocks */

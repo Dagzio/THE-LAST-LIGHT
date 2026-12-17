@@ -1034,7 +1034,10 @@ export class MissionTasks {
   _onObjective() {
     this.holdProgress = 0; this.activated = false; this.nextTrickleAt = Infinity; this.trickleCalled = false; this.searching = null; this.saidRoom = false; this.photo = null;
     this._enterObjective();
-    this._save();
+    // D218 (user: "level 12 — its first checkpoint after all the charges at its start are blown"): `noSave` — an objective
+    // that is no restart point (a death in it starts from the one before)
+    const o = this.objective;
+    if (!(o && o.noSave)) this._save();
     this._startObjective();
   }
 

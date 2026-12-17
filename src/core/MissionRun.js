@@ -613,7 +613,7 @@ export class MissionRun {
   /** D152: the enemies of his floor who know of him — they will come after him through the other door (FOLLOW). */
   _queueFollowers(s, time) {
     const lw = this.levelWorld, areaOf = (x, y) => { const id = lw.zoneAt(x, y), z = id && lw._zone(id); return z ? z.area || null : null; };
-    const knows = (e) => e.ai.mode === 'combat' || e.ai.mode === 'alert' || e.ai.mode === 'search';
+    const knows = (e) => e.ai.mode === 'combat' || e.ai.mode === 'alert' || e.ai.mode === 'search' || e.ai.mode === 'hunt';
     const d = (e) => Math.hypot(e.x - s.door.x, e.y - s.door.y);
     const list = this.enemies.filter((e) => e.alive && !e.type.unarmed && !e.captured && !e.dummy && knows(e) && areaOf(e.x, e.y) === s.area)
       .sort((a, b) => d(a) - d(b)).slice(0, FOLLOW.max);

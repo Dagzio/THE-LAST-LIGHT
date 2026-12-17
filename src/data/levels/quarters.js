@@ -131,8 +131,9 @@ export const QUARTERS = {
 
   objectives: [
     { id: 'cab1', type: 'breach', step: '1/3', door: 'cab1_door', gives: 'cab1', textKey: 'obj.qt.breach', done: 'cab1Open', say: [[1, 'handler', 'radio.qt.start']] },
-    { id: 'cab2', type: 'breach', step: '2/3', door: 'cab2_door', gives: 'cab2', textKey: 'obj.qt.breach', done: 'cab2Open' },
-    { id: 'cab3', type: 'breach', step: '3/3', door: 'cab3_door', gives: 'cab3', textKey: 'obj.qt.breach', done: 'cab3Open' },
+    // (D218, user: the first checkpoint only once all three cabins are blown — a death in them starts the level over)
+    { id: 'cab2', type: 'breach', step: '2/3', door: 'cab2_door', gives: 'cab2', textKey: 'obj.qt.breach', done: 'cab2Open', noSave: true },
+    { id: 'cab3', type: 'breach', step: '3/3', door: 'cab3_door', gives: 'cab3', textKey: 'obj.qt.breach', done: 'cab3Open', noSave: true },
     {
       id: 'mess', type: 'clear', tag: 'mess', textKey: 'obj.qt.mess', target: [1225, 680], gives: 'ecabOpen', done: 'messClear',
       say: [[0.8, 'handler', 'radio.qt.mess'], [8, 'elliot', 'radio.qt.e1']],

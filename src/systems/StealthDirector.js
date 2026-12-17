@@ -151,7 +151,7 @@ export class StealthDirector {
     for (const e of run.enemies) {
       if (!e.alive) continue;
       if (e.ai.mode === 'combat') { combat = true; this._startRadio(e, time); }
-      else if (e.ai.suspicion > 0.05 || e.ai.investigate || e.ai.mode === 'search') wary = true;
+      else if (e.ai.suspicion > 0.05 || e.ai.investigate || e.ai.mode === 'search' || e.ai.mode === 'hunt') wary = true;
       // D88: his radio call is through — the alarm (a guard downed before that never makes it)
       if (Number.isFinite(e.ai.radioAt) && time >= e.ai.radioAt) this.raiseAlarm(time);
     }

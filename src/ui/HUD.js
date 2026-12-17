@@ -38,7 +38,7 @@ function missionAlert(run) {
     const ai = e.ai;
     if (m.radioCall && m.radioCall(e, t) >= 0) call = true;
     if (ai.mode === 'combat' || ai.mode === 'assault') fight = true;
-    else if (ai.mode === 'alert' || ai.mode === 'search' || ai.mode === 'flee' || ai.investigate) search = true;
+    else if (ai.mode === 'alert' || ai.mode === 'search' || ai.mode === 'hunt' || ai.mode === 'flee' || ai.investigate) search = true; // (D218: the hunt)
     else if ((ai.suspicion || 0) > 0.05) sus = true;
   }
   if (call) return [2, 'alert.radio'];

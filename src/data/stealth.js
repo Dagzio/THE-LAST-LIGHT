@@ -44,6 +44,10 @@ export const STEALTH = {
   // stands over it `stand` s (at random in the range), then searches round it `search` s (the yellow '?') — and then
   // all is quiet again and the body is taken away (faded over `fade` s) unless it carries what the hero still needs.
   bodyFind: { every: 0.3, rangeMult: 0.8, darkMult: 0.5, stopAt: 44, stand: [0.5, 1.0], search: [4, 7], fade: 0.8 },
+  // D218 (user: "an enemy who found a body never calms down again — always on the yellow alert, looking for the hero"): after
+  // the body's search he hunts for good — spot to spot within `radius` of the body (the zones of his own area), at a
+  // brisk walk (× `speed` of the patrol's), looking round each for `look` s; never back to his post
+  hunt: { radius: 700, speed: 1.15, look: [2.5, 4.5], tries: 6 },
   // D87 (user: "I can just kill everyone"): killing has a price —
   //  - a guard who SEES a takedown / a kill (the victim in his cone, in his light-adjusted range) raises the alarm;
   //  - a body found while the search is already on (a second body) raises the alarm;

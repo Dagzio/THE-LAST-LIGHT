@@ -1624,7 +1624,7 @@ export class Renderer3D {
         if (armored && shields < MAX_BARS) { P.set(ex - bw / 2 - 5, top + 4.3, bz + 0.3); S.set(1, 1, 1); M.compose(P, FACE_CAM, S); this.iconArmor.setMatrixAt(shields++, M); }
       }
       if (e.tied && tieds < MAX_BARS) { P.set(ex, gy + 50 + Math.sin(time * 2.5 + e.id) * 1.2, ey); S.set(1, 1, 1); M.compose(P, FACE_CAM, S); this.iconTied.setMatrixAt(tieds++, M); } // D161: tied
-      const icon = ai.mode === 'combat' && ai.sees ? this.iconCombat : (ai.mode === 'alert' || ai.mode === 'search' || ai.mode === 'body' || (ai.mode === 'combat' && !ai.sees)) ? this.iconAlert : null; // (D199: at a body too)
+      const icon = ai.mode === 'combat' && ai.sees ? this.iconCombat : (ai.mode === 'alert' || ai.mode === 'search' || ai.mode === 'body' || ai.mode === 'hunt' || (ai.mode === 'combat' && !ai.sees)) ? this.iconAlert : null; // (D199: at a body too)
       if (icon) {
         const n = icon === this.iconCombat ? combats++ : alerts++;
         if (n < MAX_BARS) { P.set(ex, top + 16 + Math.sin(time * 5 + e.id) * 1.5, ey); S.set(1, 1, 1); M.compose(P, FACE_CAM, S); icon.setMatrixAt(n, M); }

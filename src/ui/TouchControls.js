@@ -5,6 +5,7 @@
 // D190: in the chase's car the stick gives way to a steering wheel (bottom-left; its turn — the move axis' x) and a
 // brake pedal among the buttons.
 import { STATES } from '../core/GameStateMachine.js';
+import { SCOPE } from './ScopeView.js'; // D218: the scope's drag / tap thresholds
 
 const SOURCE = 'touch';
 const STICK_ZONE = 0.45;     // left 45% of the screen width starts the stick
@@ -25,6 +26,7 @@ export class TouchControls {
     this.knob = document.getElementById('touchKnob');
     this.stickPointer = null;
     this.aimPointer = null;
+    this.scopeDrag = null; // D218: the scope's finger — { x, y (last), t0, moved }
     this.baseX = 0;
     this.baseY = 0;
     this.wheel = document.getElementById('touchWheel');
@@ -88,6 +90,10 @@ export class TouchControls {
     // assist's (the nearest target locked). With a grenade armed the finger also picks where it lands.
     const run = this.game.run;
     if (!run) return;
+    // D218 (user: "the scope on a phone — by dragging a finger"): the scope up — this finger's drag moves the lens, a short
+    // tap (ScopeView SCOPE.tapMs / tapMove) fires once; holding never fires
+    const sc = this.game.scope;
+    if (sc && sc.on && !run.grenadeArmed) { this.aimPointer = e.pointerId; this.scopeDrag = { x: e.clientX, y: e.clientY, t0: performance.now(), moved: 0 }; return; }
     this.aimPointer = e.pointerId;
     this.aimGrenade = !!run.grenadeArmed;
     if (this.aimGrenade) this.input.setAimClient(e.clientX, e.clientY);
@@ -130,7 +136,12 @@ export class TouchControls {
 
   _stickMove(e) {
     if (e.pointerId === this.wheelPointer) { this._wheelMove(e); return; }
-    if (e.pointerId === this.aimPointer) { if (this.aimGrenade) this.input.setAimClient(e.clientX, e.clientY); return; }
+    if (e.pointerId === this.aimPointer) {
+      const D = this.scopeDrag;
+      if (D) { const dx = e.clientX - D.x, dy = e.clientY - D.y; D.x = e.clientX; D.y = e.clientY; D.moved += Math.hypot(dx, dy); if (this.game.scope) this.game.scope.drag(dx, dy); return; } // (D218)
+      if (this.aimGrenade) this.input.setAimClient(e.clientX, e.clientY);
+      return;
+    }
     if (e.pointerId !== this.stickPointer) return;
     let dx = e.clientX - this.baseX;
     let dy = e.clientY - this.baseY;
@@ -143,6 +154,12 @@ export class TouchControls {
   }
 
   _stickUp(e) {
+    if (e.pointerId === this.aimPointer && this.scopeDrag) { // D218: the scope's finger lifted — a tap fires once
+      const D = this.scopeDrag, sc = this.game.scope;
+      this.scopeDrag = null; this.aimPointer = null;
+      if (sc && sc.on && D.moved < SCOPE.tapMove && performance.now() - D.t0 < SCOPE.tapMs) { this.input.setSourceAction(SOURCE, 'fire', true); this.input.setSourceAction(SOURCE, 'fire', false); }
+      return;
+    }
     if (e.pointerId === this.aimPointer) {
       this.aimPointer = null;
       this.input.setSourceAction(SOURCE, 'fire', false);
@@ -166,6 +183,7 @@ export class TouchControls {
     if (this.wheel) { this.wheel.classList.remove('held'); if (this.wheelSvg) this.wheelSvg.style.transform = ''; }
     if (this.aimPointer !== null) { this.aimPointer = null; this.input.clearAim(); }
     this.aimGrenade = false;
+    this.scopeDrag = null;
     document.body.classList.remove('touch-firing');
     this.input.setSourceAction(SOURCE, 'fire', false);
     this.input.setSourceAxis(SOURCE, 0, 0);

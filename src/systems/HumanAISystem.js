@@ -115,7 +115,7 @@ export class HumanAISystem {
         // D199 (user: whoosh low on a first glimpse): the meter starts filling from empty
         if (ai.mode !== 'combat' && s0 < STEALTH.missionSpot.noticeAt * 0.2 && (ai.suspicion || 0) >= STEALTH.missionSpot.noticeAt * 0.2) this.events.emit('noticed', e);
         // D95: not in the lessons; D199: every level (a body found, as in the stealth games)
-        if (!this.noBodies && (ai.mode === 'idle' || ai.mode === 'patrol' || ai.mode === 'return' || ai.mode === 'alert' || ai.mode === 'search')) this._lookForBodies(e, enemies, time);
+        if (!this.noBodies && (ai.mode === 'idle' || ai.mode === 'patrol' || ai.mode === 'return' || ai.mode === 'alert' || ai.mode === 'search' || ai.mode === 'hunt')) this._lookForBodies(e, enemies, time);
       }
       this._behave(e, player, dt, time);
       this._shoot(e, player, time);
@@ -267,11 +267,36 @@ export class HumanAISystem {
     }
   }
 
+  /**
+   * D218: the hunter's next spot — a point in a zone of his own area whose middle is within STEALTH.hunt.radius of where
+   * the body lay (not the one he stands in, if he can help it); none — he looks round where he is.
+   */
+  _huntNext(e, time) {
+    const ai = e.ai, H = STEALTH.hunt, L = this.level, zs = L.zones || [];
+    const here = L.zoneAt ? L.zoneAt(e.x, e.y) : null, hz = here && zs.find((z) => z.id === here), area = hz ? hz.area || '' : '';
+    const cx = Number.isFinite(ai.huntX) ? ai.huntX : e.x, cy = Number.isFinite(ai.huntY) ? ai.huntY : e.y;
+    const pool = zs.filter((z) => (z.area || '') === area && Math.hypot((z.rect[0] + z.rect[2]) / 2 - cx, (z.rect[1] + z.rect[3]) / 2 - cy) <= H.radius);
+    ai.mode = 'hunt'; ai.investigate = false; ai.routeGoalX = NaN;
+    for (let i = 0; i < H.tries && pool.length; i++) {
+      const z = pool[Math.floor(this.rng.next() * pool.length) % pool.length];
+      if (z.id === here && pool.length > 1) continue;
+      const [x0, y0, x1, y1] = z.rect, m = 34;
+      if (x1 - x0 < 2 * m || y1 - y0 < 2 * m) continue;
+      const gx = x0 + m + this.rng.next() * (x1 - x0 - 2 * m), gy = y0 + m + this.rng.next() * (y1 - y0 - 2 * m);
+      if (L.route && !L.route(e.x, e.y, gx, gy, ai.route)) continue;
+      ai.route.length = 0;
+      ai.goalX = gx; ai.goalY = gy; ai.huntPhase = 'go';
+      return;
+    }
+    ai.huntPhase = 'look'; ai.huntUntil = time + this._rand(H.look[0], H.look[1]); ai.searchStart = time; ai.lookBase = e.faceAngle;
+  }
+
   /** D199: off to a body just seen — at a run. */
   _toBody(e, b, time) {
     const ai = e.ai;
     ai.mode = 'body'; ai.body = b; ai.bodyPhase = 'run'; ai.bodyUntil = Infinity;
     ai.investigate = true;
+    ai.wary = true; ai.huntX = b.x; ai.huntY = b.y; // (D218: never calm again — he hunts round it)
     ai.lastSeenX = b.x; ai.lastSeenY = b.y;
     ai.seenAt = Math.max(ai.seenAt || 0, time);
     ai.routeGoalX = NaN;
@@ -323,7 +348,7 @@ export class HumanAISystem {
         if (ai.suspicion < 1) sees = false;
       } else if (s0 > 0 && !(time - (ai.seenAt ?? -Infinity) <= SPOT.decayAfter)) {
         // lost him after a good look: he goes to see what it was
-        if (s0 >= SPOT.investigateAt && (ai.mode === 'idle' || ai.mode === 'patrol' || ai.mode === 'return')) this.investigate(e, ai.lastSeenX, ai.lastSeenY, time, s0);
+        if (s0 >= SPOT.investigateAt && (ai.mode === 'idle' || ai.mode === 'patrol' || ai.mode === 'return' || ai.mode === 'hunt')) this.investigate(e, ai.lastSeenX, ai.lastSeenY, time, s0);
         ai.suspicion = Math.max(0, s0 - SPOT.decay * gdt);
       }
     }
@@ -355,7 +380,7 @@ export class HumanAISystem {
     const periph = d > V.near && a > SPOT.periphFrom * half ? SPOT.periphMult : 1;
     let part = p.cover ? this.bodySeen(e, p, p.lowProfile ? BLOCK.SIGHT | BLOCK.LOW : BLOCK.SIGHT) : 1;
     if (part >= T.coverSpot.full) part = 1;
-    const aware = ai.aware || ai.investigate || ai.mode === 'alert' || ai.mode === 'search';
+    const aware = ai.aware || ai.investigate || ai.mode === 'alert' || ai.mode === 'search' || ai.mode === 'hunt';
     const dk = this.disguise ? this.disguise(e, p) : 1; // (D197: in the uniform — the guards let him be; MissionTasks)
     return (dk * part * periph * (aware ? SPOT.awareMult : 1)) / (SPOT.fillNear + (SPOT.fillFar - SPOT.fillNear) * k);
   }
@@ -640,7 +665,7 @@ export class HumanAISystem {
     let mx = 0, my = 0, speed = 0, face = e.faceAngle, turn = 4;
     // D85 stealth: noticing something (the meter rising) — he stops and turns towards it
     // D161: in a story level too (its own meter)
-    const noticing = (ai.mode === 'idle' || ai.mode === 'patrol' || ai.mode === 'return')
+    const noticing = (ai.mode === 'idle' || ai.mode === 'patrol' || ai.mode === 'return' || ai.mode === 'hunt')
       && ai.suspicion >= (this.stealth ? this.stealth.noticeAt : SPOT.noticeAt) && time - ai.seenAt < 1;
     if (noticing) {
       face = Math.atan2(ai.lastSeenY - e.y, ai.lastSeenX - e.x);
@@ -773,8 +798,24 @@ export class HumanAISystem {
         turn = 3;
         if (time >= ai.searchUntil) {
           if (ai.searchBody) { this._takeAway(ai.searchBody, time); ai.searchBody = null; } // (D199: quiet again — the body taken away)
-          ai.mode = 'return'; ai.routeGoalX = NaN; ai.investigate = false;
+          ai.routeGoalX = NaN; ai.investigate = false;
+          if (ai.wary) this._huntNext(e, time); else ai.mode = 'return'; // (D218: a body found — no going back to his post)
         }
+        break;
+      }
+      case 'hunt': { // D218: spot to spot round the body, looking round each — the yellow alert for good
+        const H = STEALTH.hunt;
+        if (ai.huntPhase === 'go') {
+          if (!this._next(e, ai.goalX, ai.goalY, NEXT)) { ai.huntPhase = 'look'; ai.huntUntil = time + this._rand(H.look[0], H.look[1]); ai.searchStart = time; ai.lookBase = e.faceAngle; break; }
+          const dx = NEXT.x - e.x, dy = NEXT.y - e.y, d = Math.hypot(dx, dy) || 1;
+          mx = dx / d; my = dy / d; speed = S.patrol * H.speed; face = Math.atan2(dy, dx);
+          if (ai.edge) { const fw = Math.atan2(ai.edgeTY - e.y, ai.edgeTX - e.x); if (Math.abs(angDiff(fw, face)) < AVOID.lookOn) face = fw; }
+          break;
+        }
+        const k = time - (ai.searchStart || time);
+        face = (ai.lookBase || 0) + Math.sin(k * 1.4) * 1.3; turn = 3;
+        ai.progressAt = time; ai.progressX = e.x; ai.progressY = e.y;
+        if (time >= ai.huntUntil) this._huntNext(e, time);
         break;
       }
       case 'return': {

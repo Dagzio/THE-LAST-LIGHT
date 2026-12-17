@@ -18,7 +18,9 @@ import { T, onLanguageChange } from '../i18n/i18n.js';
  */
 // D216 (user: "the scope half the size; let him walk in it — slowly, the scope swaying more"): size / min / max halved;
 // walking (PC) — the sway × `walk`, plus the steps' bob (`bob`, part of the smaller side), eased in / out over `ease` s
-export const SCOPE = { zoom: 2.5, size: 0.15, min: 56, max: 150, sway: 0.009, breath: 0.35, kick: 0.07, kickBack: 0.45, stick: 0.85, edge: 28, walk: 2.6, bob: 0.012, ease: 0.25 };
+// D218 (user: "the scope on a phone — moved by dragging a finger"): `drag` — the lens follows a finger's drag on the
+// right part of the screen (× its travel); a touch shorter than `tapMs` ms that travelled under `tapMove` CSS px fires
+export const SCOPE = { zoom: 2.5, size: 0.15, min: 56, max: 150, sway: 0.009, breath: 0.35, kick: 0.07, kickBack: 0.45, stick: 0.85, edge: 28, walk: 2.6, bob: 0.012, ease: 0.25, drag: 1, tapMove: 14, tapMs: 320 };
 
 const P = { x: 0, y: 0 }, Q = { x: 0, y: 0 };
 
@@ -95,11 +97,11 @@ export class ScopeView {
       const lock = run.autoAim && run.autoAim.target, v = r3.rig.view;
       const a = Number.isFinite(p.aimAngle) ? p.aimAngle : p.bodyAngle || 0;
       if (lock && lock.alive) { this.wx = lock.x; this.wy = lock.y; } else { this.wx = p.x + Math.cos(a) * v.h * 0.25; this.wy = p.y + Math.sin(a) * v.h * 0.25; }
-      inp.moveLock = true; // (the stick moves the lens)
-    } else {
-      inp.moveLock = false; // (D216, user: he walks in the scope — slowly: systems/PlayerController.js `scoped`)
     }
-    p.scoped = !g.touchMode; // (on a phone the one stick moves the lens — he stands)
+    // (D216, user: he walks in the scope — slowly: systems/PlayerController.js `scoped`; D218: on a phone too — the stick
+    // walks him, a finger's drag on the right moves the lens: ui/TouchControls.js)
+    inp.moveLock = false;
+    p.scoped = true;
     this.mv = 0;
     document.body.classList.add('scoped');
     r3.scope = this;
@@ -133,12 +135,7 @@ export class ScopeView {
     const E = SCOPE.edge;
     let bx, by;
     if (g.touchMode) {
-      // the stick moves the lens's ground point (the camera's lean never drags it); kept on the screen
-      const ax = inp.sourceAxes.get('touch');
-      if (ax && (ax.x || ax.y)) {
-        const v = r3.rig.view, mag = Math.min(1, Math.hypot(ax.x, ax.y)), k = SCOPE.stick * Math.min(v.w, v.h) * dt * mag;
-        this.wx += ax.x * k; this.wy += ax.y * k;
-      }
+      // the lens's ground point (a finger's drag moves it — drag(); the camera's lean never does); kept on the screen
       r3.projectToScreen(this.wx, this.wy, 0, P);
       const sx = Math.max(E, Math.min(W - E, P.x)), sy = Math.max(E, Math.min(H - E, P.y));
       if (sx !== P.x || sy !== P.y || P.behind) { r3.screenToGround(L + sx, Tp + sy, Q, 0); this.wx = Q.x; this.wy = Q.y; }
@@ -166,6 +163,15 @@ export class ScopeView {
     this.lensEl.style.transform = `translate(${(this.cx - R).toFixed(1)}px, ${(this.cy - R).toFixed(1)}px)`;
     this.read.style.transform = `translate(${this.cx.toFixed(1)}px, ${(this.cy + R + 8).toFixed(1)}px) translateX(-50%)`;
     return { x: this.cx - L, y: this.cy - Tp, r: R };
+  }
+
+  /** D218: a finger's drag on the phone's right part (CSS px) — the lens's ground point moved by it on the screen. */
+  drag(dx, dy) {
+    const r3 = this.game.renderer3d;
+    if (!this.on || !r3) return;
+    r3.projectToScreen(this.wx, this.wy, 0, P);
+    r3.screenToGround((r3.viewLeft || 0) + P.x + dx * SCOPE.drag, (r3.viewTop || 0) + P.y + dy * SCOPE.drag, Q, 0);
+    if (Number.isFinite(Q.x) && Number.isFinite(Q.y)) { this.wx = Q.x; this.wy = Q.y; }
   }
 
   update(dt) {
