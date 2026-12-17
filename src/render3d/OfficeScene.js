@@ -8,6 +8,7 @@ import { PropBuilder, buildProp } from './officeProps.js';
 import { paintOfficeAtlas } from './officeAtlas.js';
 import { cpuCanvas } from './render-guard.js';
 import { PROP_TYPES, propBox } from '../data/props.js';
+import { doorSwing } from '../core/LevelWorld.js'; // D216: a hinged door's side and hinge (its body's too)
 import { TILE, tileUV } from './officeAtlas.js';
 import { buildPropCards, hasSprite, propAtlasTexture, preloadPropAtlas } from './propSprites.js';
 import { levelLights, LIGHT_KINDS, LAMP_GLOWS } from './officeLights.js';
@@ -225,6 +226,10 @@ const COLORS = {
   walnutDark: 0x3e2618, walnutLight: 0x6e4529, brass: 0xb08a3a, velvet: 0x5a1622, // D205: the auction's set
   wallTopIn: 0x6a5440, wallTopInLight: 0x8a8884, // D205: a building's rooms — the walls' tops warm dark / light grey, not black slabs
   rustSteel: 0x6e655c, rustDark: 0x403a35, // D212: the platform's legs and braces — weathered structural steel, its darker flanges
+  // D216: the steel frames (the bulkheads' joints, the doorways), the walls' tops in a steel-framed block, a light steel
+  // frame (the lab's); the crew doors' leaf, its window, its handle; a ceiling's deck plate and its rim
+  frameSteel: 0x2a3442, wallTopInSteel: 0x2d3746, frameWhite: 0xd9dcdb, crewLeaf: 0xc8cac4, crewWindow: 0x1d2631, crewHandle: 0x8b9097,
+  ceilingDeck: 0x323a44, ceilingRim: 0x232a33,
 };
 // D148: unlit plain colours (lamp shades, light strips, alarm lamps) — one vertex-coloured unlit mesh
 const UNLIT = { lampShade: 0xffd9a0, alarm: 0xff3a2a, lightstrip: 0xffdcaa, screenGlow: 0xc9d6ea }; // (D205: a lit screen)
@@ -758,8 +763,9 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
         // (no wider than a door's): its jambs and head standing out of both faces of the wall
         if (level.doorCasing && len <= (level.doorCasing.max || 110)) {
           const J = 6, D = T + 4, mid = (g0 + g1) / 2;
-          for (const e of [g0 - 0.5, g1 + 0.5]) { /* (half on the wall's end, half in the opening) */ const jb = new THREE.BoxGeometry(horiz ? J : D, DH, horiz ? D : J); jb.translate(horiz ? e : w.x0, DH / 2, horiz ? w.y0 : e); put('casing', jb.toNonIndexed()); }
-          const hd = new THREE.BoxGeometry(horiz ? len + 4 : D + 1, 6, horiz ? D + 1 : len + 4); hd.translate(horiz ? mid : w.x0, DH - 2, horiz ? w.y0 : mid); put('casing', hd.toNonIndexed());
+          const cm = level.doorCasing.mat || 'casing'; // (D216: a steel frame — the platform's, the plant's; a white one — the lab's)
+          for (const e of [g0 - 0.5, g1 + 0.5]) { /* (half on the wall's end, half in the opening) */ const jb = new THREE.BoxGeometry(horiz ? J : D, DH, horiz ? D : J); jb.translate(horiz ? e : w.x0, DH / 2, horiz ? w.y0 : e); put(cm, jb.toNonIndexed()); }
+          const hd = new THREE.BoxGeometry(horiz ? len + 4 : D + 1, 6, horiz ? D + 1 : len + 4); hd.translate(horiz ? mid : w.x0, DH - 2, horiz ? w.y0 : mid); put(cm, hd.toNonIndexed());
         }
       }
     }
@@ -823,6 +829,8 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
   }
   for (const d of level.doors) {
     if (d.kind === 'bar') continue; // D173: a door with no leaf nor frame (the gangway's foot)
+    // (D216: a level with its doorways' frames — the door's is that frame, under the wall's lintel)
+    if (d.kind !== 'glass' && d.kind !== 'gate' && level.doorHeight && level.doorCasing && d.width <= (level.doorCasing.max || 110)) continue;
     const hw = d.width / 2, gl = d.kind === 'glass';
     for (const s of [-1, 1]) {
       pb.place(d.axis === 'x' ? d.x + s * (hw + 1) : d.x, d.axis === 'x' ? d.y : d.y + s * (hw + 1), d.axis === 'x' ? 0 : 1);
@@ -1061,17 +1069,34 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
     meshes.push(sm);
   }
 
-  // doors: one instanced mesh per kind (sliding leaves)
-  const leafGeo = new THREE.BoxGeometry(1, H - 8, 6);
-  leafGeo.translate(0, (H - 8) / 2, 0);
+  // doors: one instanced mesh per kind (sliding leaves). D216: under a doorway's lintel (`doorHeight`) the leaf is that
+  // tall; a crew door (the platform's cabins) — its light steel leaf, its window, its handle (vertex colours); a `swing`
+  // door turns on its hinge into its room (its second zone) instead of sliding
+  const LH = level.doorHeight ? level.doorHeight - 3 : H - 8;
+  const leafGeo = new THREE.BoxGeometry(1, LH, 6);
+  leafGeo.translate(0, LH / 2, 0);
+  let crewGeo = null;
+  if (level.doors.some((d) => d.kind === 'crew')) {
+    const parts = [], col = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3), cc = new THREE.Color(c); for (let i = 0; i < n; i++) { a[i * 3] = cc.r; a[i * 3 + 1] = cc.g; a[i * 3 + 2] = cc.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g); };
+    col(new THREE.BoxGeometry(1, LH, 4).translate(0, LH / 2, 0).toNonIndexed(), COLORS.crewLeaf);
+    for (const z of [-2.2, 2.2]) {
+      col(new THREE.BoxGeometry(0.34, LH * 0.2, 0.6).translate(-0.05, LH * 0.7, z).toNonIndexed(), COLORS.crewWindow);   // the window, both faces
+      col(new THREE.BoxGeometry(0.42, 1.6, 0.5).translate(-0.05, LH * 0.84, z * 1.02).toNonIndexed(), COLORS.frameSteel); // its frame's head
+      col(new THREE.BoxGeometry(0.07, 2.2, 1.6).translate(0.36, LH * 0.47, z * 1.15).toNonIndexed(), COLORS.crewHandle);  // the handle
+    }
+    const pos = [], nor = [], cl = [];
+    for (const g of parts) { g.computeVertexNormals(); pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); cl.push(...g.attributes.color.array); }
+    crewGeo = new THREE.BufferGeometry();
+    crewGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); crewGeo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); crewGeo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3));
+  }
   const kinds = {};
   for (const d of level.doors) if (d.kind !== 'bar') (kinds[d.kind] = kinds[d.kind] || []).push(d);
   const doorViews = [];
   // D88: the training ground's gates — the user's mesh gate picture (both sides, alpha cut) as the sliding leaf
   const gateGeo = kinds.gate ? gateLeafGeometry(H) : null;
   for (const [kind, list] of Object.entries(kinds)) {
-    const gate = kind === 'gate' && gateGeo;
-    const im = new THREE.InstancedMesh(gate ? gateGeo : leafGeo, gate ? mats.propViewsTraining : mats[`door_${kind}`] || mats.door_wood, list.length);
+    const gate = kind === 'gate' && gateGeo, crew = kind === 'crew' && crewGeo;
+    const im = new THREE.InstancedMesh(gate ? gateGeo : crew ? crewGeo : leafGeo, gate ? mats.propViewsTraining : crew ? (mats.crewDoor || (mats.crewDoor = new THREE.MeshLambertMaterial({ vertexColors: true }))) : mats[`door_${kind}`] || mats.door_wood, list.length);
     im.castShadow = shadows && kind !== 'glass';
     im.frustumCulled = false;
     if (kind === 'glass') im.renderOrder = 5;
@@ -1094,8 +1119,19 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
     const c = d.axis === 'x' ? (z.rect[1] + z.rect[3]) / 2 - d.y : (z.rect[0] + z.rect[2]) / 2 - d.x;
     return c < 0 ? -1 : 1;
   };
+  // D216: a swing door's room side (+1 / −1 across its wall: its second zone's) and its hinge end (`hinge`, +1 the +x / +y end)
+  const swingOf = (d) => doorSwing(level, d);
   const placeLeaf = (v, open) => {
     const d = v.def, off = open * d.width * 0.98;
+    if (d.swing) {
+      const [side, hg] = swingOf(d), hw = d.width / 2 - 4, L = d.width - 8, a = open * Math.PI * 0.5, c = Math.cos(a), sn = Math.sin(a);
+      // the leaf from its hinge (on the frame, 4 in from the doorway's end): closed across the doorway, open into the room
+      const hx = d.axis === 'x' ? d.x + hg * hw : d.x, hy = d.axis === 'x' ? d.y : d.y + hg * hw;
+      const dx = d.axis === 'x' ? -hg * c : side * sn, dy = d.axis === 'x' ? side * sn : -hg * c;
+      P.set(hx + dx * L / 2, 2, hy + dy * L / 2); Q.setFromAxisAngle(UP, Math.atan2(-dy, dx)); S.set(L, 1, 1);
+      M.compose(P, Q, S); v.im.setMatrixAt(v.i, M); v.im.instanceMatrix.needsUpdate = true;
+      return;
+    }
     // D92 (user: the open gates flickered in the wall): a yard gate first steps out of the wall line, then slides along
     // its outer face (not inside the wall — its picture is taller than the fence and fought the wall's faces)
     const out = d.kind === 'gate' ? Math.min(1, open * 5) * (T / 2 + 2.5) * yardSide(d) : 0;
@@ -1106,6 +1142,24 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
     v.im.instanceMatrix.needsUpdate = true;
   };
   for (const v of doorViews) placeLeaf(v, 0);
+  // D216 (user: "the rooms he must get into — not seen through before: a ceiling over them, no gap, gone once the door is
+  // blown"): `level.ceilings` [{ rect, unless / when }] — a deck slab over the room out to its walls' outer faces (over
+  // their tops), its rim; shown by the run's facts as the flagged props are (Renderer3D._syncFlagged). Each a little
+  // higher than the one before (two meeting over a partition never fight)
+  (level.ceilings || []).forEach((c, i) => {
+    const [x0, y0, x1, y1] = c.rect, e = H + 0.6 + i * 0.25, w = x1 - x0 + T, d = y1 - y0 + T;
+    const g = new THREE.Group();
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(w, 3, d), mats.ceilingDeck);
+    slab.position.set((x0 + x1) / 2, e + 1.5, (y0 + y1) / 2);
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(w + 2, 1.2, d + 2), mats.ceilingRim);
+    rim.position.set((x0 + x1) / 2, e + 0.6, (y0 + y1) / 2);
+    for (const m of [slab, rim]) { m.castShadow = shadows; m.receiveShadow = shadows; }
+    g.add(slab, rim);
+    meshes.push(slab, rim); // (disposed with the scene)
+    g.visible = !c.when;
+    group.add(g);
+    flagged.push({ prop: { when: c.when, unless: c.unless }, mesh: g });
+  });
   let lockKey = '';
   const placeLocks = (lockedOf) => {
     let k = 0, key = '';
@@ -1210,7 +1264,7 @@ export function buildOfficeScene(level, opts = {}) {
 }
 
 /** D205: the cut walls' top inside a building's scene — warm dark (or light grey: `scenes.wallTop: 'light'`); else the plan's black. */
-function inTop(level) { return level.sceneInside ? (level.scenes && level.scenes.wallTop === 'light' ? 'wallTopInLight' : 'wallTopIn') : 'wallTop'; }
+function inTop(level) { const t = level.scenes && level.scenes.wallTop; return level.sceneInside ? (t === 'light' ? 'wallTopInLight' : t === 'steel' ? 'wallTopInSteel' : 'wallTopIn') : 'wallTop'; } // (D216: 'steel')
 
 /** D203: the areas of a level's scenes ('' — the zones with none). */
 export function sceneAreas(level) { return [...new Set(level.zones.map((z) => z.area || ''))]; }
@@ -1265,6 +1319,7 @@ function sceneLevel(level, area) {
     paint: (level.paint || []).filter((m) => pt(m.x, m.y)),
     overlays: (level.overlays || []).filter((o) => rc(o.rect)),
     blocks: (level.blocks || []).filter((b) => (b.area !== undefined ? b.area === area : rc(b.rect))), // (D213, the QA: the island's rocks stood as pillars round the lamp room — a block may say its area)
+    ceilings: (level.ceilings || []).filter((c) => rc(c.rect)), // (D216: a room's ceiling — its own area's picture)
     roofs: out ? [...(level.roofs || []), ...shells] : [],
     noGround: !out,
     sceneInside: !out,

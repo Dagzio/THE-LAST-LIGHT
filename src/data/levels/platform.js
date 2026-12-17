@@ -29,7 +29,11 @@ const STAIRS = [
 const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, x: s.door.x, y: s.door.y, elev: s.door.elev, view: s.door.view, face: s.door.face, w: s.door.w, h: s.door.h, rot: s.door.rot, frame: s.door.frame, label: s.down ? 'hud.goDown' : 'hud.goUp' });
 
 // the four charges on the legs (the two north ones up on the raised walkway / the landing)
-const CHARGES = [[1962, 236, 66], [338, 236, 66], [336, 1366, 0], [1816, 1366, 0]];
+const CHARGES = [[1962, 236, 66], [338, 236, 66], [336, 1366, 0], [1964, 1366, 0]]; // (D216: the fourth by its own leg — it lay 145 off it)
+// D216 (user: "the charge must sit right on its thing"): each charge on its leg's head (the column's cap at 70 — just
+// over the upper deck, chest-high over the lower one; the side towards the deck), 40 in from its middle
+const LEG_AT = [[1925, 144], [375, 144], [375, 1462], [1925, 1462]];
+const legMount = (x, y, elev, i) => { const [cx, cy] = LEG_AT[i], a = Math.atan2(y - cy, x - cx); return [Math.round(cx + Math.cos(a) * 40), Math.round(cy + Math.sin(a) * 40), 70 - elev, Math.round(a * 1000) / 1000, 0]; };
 // Elliot's cameras (dead once the generator is cut): the catwalks' two, the deck's two
 const CAM = (x, y, face, sweep, period, during, range = 300, fov = 55) => ({ kind: 'camera', x, y, h: 80, face, sweep, period, range, fov, spot: 1.1, during });
 const STORM_LIGHT = { hemi: 0.72, key: 0.74, exposure: 1.08, sky: 0x8fa3c4, ground: 0x15181d, sun: 0xb8c6e0, background: 0x030406, sunDir: [-320, 480, 260] };
@@ -45,6 +49,7 @@ export const PLATFORM = {
   height: 4300,
   wallHeight: 78,
   wallThickness: 20,
+  doorHeight: 66, doorCasing: { max: 110, mat: 'frameSteel' }, // (user: "every doorway — its frame, realistic": the cladding's steel door frames, the wall over each doorway (D216))
   outdoor: true,
   playerSpawn: { x: 520, y: UY + 1085, angle: PI }, // on the pontoon
   menuModes: ['mission'],
@@ -121,7 +126,7 @@ export const PLATFORM = {
   pickups: [
     ...STAIRS.map(doorSpot),
     { id: 'switch', kind: 'inspect', task: 'genny', x: 705, y: 246, h: 44, label: 'hud.switchOff', dormant: true },
-    ...CHARGES.map(([x, y, elev], i) => ({ id: `leg${i}`, kind: 'plant', task: 'defuse', x, y, elev, h: 40, ch: 0, hold: 3, armed: true, label: 'hud.defuse', dormant: true })),
+    ...CHARGES.map(([x, y, elev], i) => ({ id: `leg${i}`, kind: 'plant', task: 'defuse', x, y, elev, h: 40, ch: 0, mount: legMount(x, y, elev, i), hold: 3, armed: true, label: 'hud.defuse', dormant: true })),
     { id: 'ammo_pad', kind: 'crate', item: 'ammo', count: 2, x: 1600, y: UY + 560 },
     { id: 'ammo_gen', kind: 'crate', item: 'ammo', count: 2, x: 1060, y: 250 },
     { id: 'ammo_yard', kind: 'crate', item: 'ammo', count: 2, x: 1780, y: 250 },

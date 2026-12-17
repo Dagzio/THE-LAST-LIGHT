@@ -159,6 +159,7 @@ export const FACTORY = {
   height: 3020,
   wallHeight: 96,
   wallThickness: 20,
+  doorHeight: 74, doorCasing: { max: 110, mat: 'frameSteel' }, // (user: "every doorway — its frame, realistic": the plant's steel door frames, the wall over each doorway (D216))
   outdoor: true,
   buildingRect: [842, 90, 2642, 1110], // (the hall)
   playerSpawn: { x: 315, y: 2930, angle: -PI / 2 }, // in the field south of the fence, before its breach
@@ -394,9 +395,11 @@ export const FACTORY = {
   pickups: [
     ...STAIRS.map(doorSpot), // D203
     // the charges: the two boxcars of servers (their open sides) and the crates on the forklift
-    { id: 'charge0', kind: 'plant', task: 'charges', x: 2468, y: 384, h: 60, ch: 0, dormant: true },
-    { id: 'charge1', kind: 'plant', task: 'charges', x: 2468, y: 828, h: 60, ch: 0, dormant: true },
-    { id: 'charge2', kind: 'plant', task: 'charges', x: 2208, y: 699, h: 34, ch: 0, dormant: true },
+    // D216 (user: "the charge must sit right on its thing"): on the wagons' west sides (the boxcar 90 wide at x 2522), on
+    // the servers' crate's lid
+    { id: 'charge0', kind: 'plant', task: 'charges', x: 2468, y: 384, h: 60, ch: 0, mount: [2477, 384, 40, Math.PI, 1], dormant: true },
+    { id: 'charge1', kind: 'plant', task: 'charges', x: 2468, y: 828, h: 60, ch: 0, mount: [2477, 828, 40, Math.PI, 1], dormant: true },
+    { id: 'charge2', kind: 'plant', task: 'charges', x: 2208, y: 699, h: 34, ch: 0, mount: [2208, 712, 33, -Math.PI / 2, 0], dormant: true },
     { id: 'ammo_yard', kind: 'crate', item: 'ammo', count: 2, x: 2940, y: 2245 }, // (D172, the audit: it stood inside the pipe stack — north of it)
     { id: 'ammo_hall', kind: 'crate', item: 'ammo', count: 2, x: 1120, y: 1060 },
     { id: 'grenades_booth', kind: 'crate', item: 'grenades', count: 2, x: 3060, y: 2600 },

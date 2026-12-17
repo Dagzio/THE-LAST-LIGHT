@@ -132,7 +132,8 @@ export class HUD {
     // D161: rounds stopping on the sniper's armoured cab — what gets through (once in a while, not every round)
     let reachNote = -Infinity;
     ev.on('outOfReach', () => { const t = performance.now(); if (t - reachNote > 6000) { reachNote = t; this._showBanner('banner.armoredCab'); } });
-    ev.on('doorUnlocked', (id) => { if (id !== 'exit') this._showBanner('banner.doorOpen'); });
+    // D216 (user: "no DOOR UNLOCKED on a door opening — it is the training ground's only"): its gates teach the lessons
+    ev.on('doorUnlocked', (id) => { if (id !== 'exit' && this.game.run && this.game.run.level.id === 'training') this._showBanner('banner.doorOpen'); });
     // D210: a line on the air — the game goes on (one at a time, in order); D215: shown as a subtitle
     ev.on('radio', (who, key, secs) => { if (this.radioQ.length < 4) this.radioQ.push({ who, key, secs }); });
     ev.on('mapStarted', () => {

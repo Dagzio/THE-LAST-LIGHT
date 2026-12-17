@@ -75,8 +75,9 @@ export class PlayerController {
     } else {
       const aiming = time < player.faceAimUntil; // D79: slower while shooting / aiming
       const SP = this.speedProfile; // D85 stealth: walk (silent) / run / crouch
-      const base = SP ? (player.moveMode === 'run' ? SP.run : player.moveMode === 'crouch' ? SP.crouch : SP.walk) : PLAYER.moveSpeed;
-      const speed = base * this.speedMult * (aiming ? PLAYER.aimMoveMult : 1) * (this.groundMult ? this.groundMult(player.x, player.y) : 1); // (D165: deep snow)
+      const scoped = !!player.scoped; // D216: the sniper scope up — a slow walk, never a run (ui/ScopeView.js)
+      const base = scoped ? (SP ? SP.walk : PLAYER.moveSpeed) : SP ? (player.moveMode === 'run' ? SP.run : player.moveMode === 'crouch' ? SP.crouch : SP.walk) : PLAYER.moveSpeed;
+      const speed = base * this.speedMult * (scoped ? PLAYER.scopeMoveMult : aiming ? PLAYER.aimMoveMult : 1) * (this.groundMult ? this.groundMult(player.x, player.y) : 1); // (D165: deep snow)
       player.vx = move.x * speed; // |move| ≤ 1 → diagonal is never faster
       player.vy = move.y * speed;
     }

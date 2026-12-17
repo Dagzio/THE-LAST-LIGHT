@@ -310,7 +310,7 @@ export class MissionTasks {
   objectiveCount() {
     const o = this.objective;
     if (!o) return '';
-    if (o.type === 'plant') { const s = this._plants(o); return `${s.filter((pk) => pk.planted).length}/${s.length}`; }
+    if (o.type === 'plant') { const s = this._plants(o); return `${s.filter((pk) => this._plantCounts(pk)).length}/${s.length}`; }
     return o.step || '';
   }
 
@@ -319,7 +319,7 @@ export class MissionTasks {
     const o = this.objective;
     if (!o) return null;
     if (o.timer > 0 && Number.isFinite(this.timerEnd)) return Math.max(0, Math.ceil(this.timerEnd - this.run.lastTime)); // D165: the s left
-    if (o.type === 'plant') { const s = this._plants(o); return `${s.filter((pk) => pk.planted).length}/${s.length}`; } // D165
+    if (o.type === 'plant') { const s = this._plants(o); return `${s.filter((pk) => this._plantCounts(pk)).length}/${s.length}`; } // D165
     if (o.type === 'search' && Array.isArray(this.hidden[o.id])) return `${this._foundOf(o.id)}/${this.hidden[o.id].length}`; // D165
     if (o.type === 'clear') return this._tagged(o.tag).length + this.pending.filter((q) => q.s.tag === o.tag).length;
     if (o.type === 'inspect') { const s = this._spots(o); return `${s.filter((pk) => pk.taken).length}/${s.length}`; }
@@ -694,25 +694,48 @@ export class MissionTasks {
     if (o.gives) run.give(o.gives, time);
   }
 
-  /** D165: a charge planted — it blinks there; the last one completes the objective. */
+  /**
+   * D165: a charge planted — it blinks there; the last one completes the objective. D216 (user: "the mast blew up the
+   * moment the charge was set, and the charge stayed in the air blinking"): a charge that brings its thing down
+   * (`blast`: a relay mast) burns its fuse first (`fuse` s, TASKS.plant.fuse) — blinking faster, ticking — then goes off
+   * (_detonate): the blast, the thing down, the charge gone.
+   */
   _planted(pk, time) {
     const run = this.run, o = this.objective;
     pk.planted = true;
     pk.plantedAt = time;
     this.planted.add(pk.def.id);
     run.events.emit('planted', pk.def.id);
-    // D210: a relay mast blown — the upload falls back (the lighthouse); its words
-    // (D213, the UX review: blown early the setback was lost at 0 — it is banked: the upload starts again from below 0)
-    if (pk.def.rollback > 0 && this.upload) { this.upload.t = Math.max(-3 * pk.def.rollback, this.upload.t - pk.def.rollback); run.events.emit('uploadBack', pk.def.id); }
-    if (pk.def.blast) run.events.emit('grenadeBlast', 'frag', pk.def.x, pk.def.y, 120);
-    // (D213, the UX review: the lines follow how many are down, not which one — `#` the count)
-    if (pk.def.say) this.radio(pk.def.say[0], pk.def.say[1].replace('#', String(run.pickups.filter((q) => q.def.kind === 'plant' && q.def.task === pk.def.task && q.planted).length)));
-    if (pk.def.gives && pk.def.kind === 'plant') run.give(pk.def.gives, time); // D213: the mast it brought down (its picture: `when` / `unless`)
+    if (pk.def.blast) { pk.fuseAt = time + (pk.def.fuse ?? TASKS.plant.fuse); pk.blown = false; run.events.emit('chargeArmed', pk.def.id, pk.fuseAt - time); return; }
     if (o && o.type === 'breach' && o.id === pk.def.task) { this.fuseAt = time + (o.fuse || TASKS.breach.fuse); run.events.emit('breachArmed', pk.def.id); return; } // D165
-    if (o && o.type === 'plant' && o.id === pk.def.task && this._plants(o).every((q) => q.planted)) {
+    this._plantDone(pk, time);
+  }
+
+  /** D216: a charge's work done (planted — or, a `blast` one, gone off): its fact, the objective once all are. */
+  _plantDone(pk, time) {
+    const run = this.run, o = this.objective;
+    if (pk.def.gives && pk.def.kind === 'plant') run.give(pk.def.gives, time); // D213: the mast it brought down (its picture: `when` / `unless`)
+    if (o && o.type === 'plant' && o.id === pk.def.task && this._plants(o).every((q) => this._plantCounts(q))) {
       if (o.gives) run.give(o.gives, time);
       if (o.done) run.has[o.done] = true;
     }
+  }
+
+  /** D216: a spot counted as done — planted; a `blast` charge only once it has gone off. */
+  _plantCounts(pk) { return !!pk.planted && (!pk.def.blast || !!pk.blown); }
+
+  /** D216: a `blast` charge's fuse burnt — the blast at its place, the thing down, the upload set back, the words. */
+  _detonate(pk, time) {
+    const run = this.run;
+    pk.blown = true; pk.fuseAt = Infinity;
+    const m = pk.def.mount;
+    run.events.emit('grenadeBlast', 'frag', m ? m[0] : pk.def.x, m ? m[1] : pk.def.y, 120);
+    // D210: a relay mast blown — the upload falls back (the lighthouse); its words
+    // (D213, the UX review: blown early the setback was lost at 0 — it is banked: the upload starts again from below 0)
+    if (pk.def.rollback > 0 && this.upload) { this.upload.t = Math.max(-3 * pk.def.rollback, this.upload.t - pk.def.rollback); run.events.emit('uploadBack', pk.def.id); }
+    // (D213, the UX review: the lines follow how many are down, not which one — `#` the count)
+    if (pk.def.say) this.radio(pk.def.say[0], pk.def.say[1].replace('#', String(run.pickups.filter((q) => q.def.kind === 'plant' && q.def.task === pk.def.task && this._plantCounts(q)).length)));
+    this._plantDone(pk, time);
   }
 
   /** D148: a spot of the scene looked at — its words; the last one completes the objective. */
@@ -893,6 +916,7 @@ export class MissionTasks {
     if (run.over) return;
     if (time >= this.timerEnd && !(this.chase && (this.chase.inAir || this.chase.landed))) { this._timeOut(o); return; } // D165 (QA D190: not in the air over the water — the jump is made)
     if (time >= this.fuseAt) this._breach(o, time); // D165
+    for (const pk of this.run.pickups) if (pk.fuseAt <= time && !pk.blown) this._detonate(pk, time); // D216: a charge's fuse burnt
     if (!this.blackoutDone && time >= this.blackoutAt + (o.duration || TASKS.blackout.duration)) this._afterBlackout(o, time); // D165
     this._alarmUpdate(time); // D146
     this._disguiseUpdate(o, time); // D197
@@ -1137,7 +1161,7 @@ export class MissionTasks {
     // D148: the scene's spots seen, the dispatcher taken, the woken sniper; the objective's own enemies come again
     for (const id of cp.inspected || []) this.inspected.add(id);
     for (const d of run.doors) if ((cp.forced || []).includes(d.id)) { d.locked = false; d.forced = true; d.open = 1; d.shape.on = false; } // D165
-    for (const pk of run.pickups) if ((cp.planted || []).includes(pk.def.id)) { pk.planted = true; pk.plantedAt = 0; pk.taken = true; this.planted.add(pk.def.id); } // D165
+    for (const pk of run.pickups) if ((cp.planted || []).includes(pk.def.id)) { pk.planted = true; pk.plantedAt = 0; pk.taken = true; this.planted.add(pk.def.id); if (pk.def.blast) { pk.blown = true; pk.fuseAt = Infinity; } } // D165 (D216: a blast one saved — gone off)
     for (const e of run.enemies) if ((cp.captured || []).includes(e.spawnIdx)) this.capture(e);
     for (let i = 0; i <= cp.objectiveIndex; i++) { const o = run.level.objectives[i]; for (const e of run.enemies) if (o && e.wakeOn === o.id) e.active = true; }
     for (let i = 0; i < cp.objectiveIndex; i++) { const o = run.level.objectives[i]; const c = o && o.type === 'tail' && this._tailOf(o); if (c) { c.ai.tailDone = true; this._tailGone(o, c); } } // (D176: the tail behind — Sokol already gone down)

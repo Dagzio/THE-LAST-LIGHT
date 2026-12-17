@@ -143,6 +143,7 @@ export const LAB = {
   height: 2840,
   wallHeight: 96,
   wallThickness: 20,
+  doorHeight: 74, doorCasing: { max: 110, mat: 'frameWhite' }, // (user: "every doorway — its frame, realistic": the lab's white steel frames, the wall over each doorway (D216))
   outdoor: true,
   playerSpawn: { x: 160, y: 2060, angle: 0 }, // out of the lab's lift
   menuModes: ['mission'],

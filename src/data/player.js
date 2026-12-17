@@ -6,6 +6,7 @@ export const PLAYER = {
   maxHp: 100,
   moveSpeed: 95,            // units/s
   aimMoveMult: 0.75,        // × while shooting / aiming
+  scopeMoveMult: 0.42,      // D216 (user: "let him move in the scope — a slow walk"): × of the walk with the sniper scope up (no running)
   // D82 (user request): Space = a dive roll (the user's clips). Moving: rolls where he moves; standing: where his arms
   // point. The hero travels along the clip's own path (curve: travelled fraction at every 1/13 of the roll, measured
   // from the clip's Hips — no foot sliding), cannot shoot meanwhile and is untouchable while diving / rolling.

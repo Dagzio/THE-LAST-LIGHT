@@ -735,6 +735,15 @@ export class Renderer3D {
           glow.position.copy(blink.position);
           charge.add(blink, glow);
           charge.position.y = def.bug ? (def.h || 48) - 12 : def.ch || 0; // (its height on the wagon's side; D197: a bug on the furniture's top)
+          // D216 (user: "the charge must sit right on its thing — it hung in the air"): `mount` [x, y, z, face, wall] — the
+          // point of the thing's face it is stuck on (z over the spot's own height), the way its front looks; `wall` —
+          // stood on a vertical face (its back on it, its light out), else lying on a top
+          if (def.mount) {
+            const [mx, my, mz, face, wall] = def.mount, n = new THREE.Vector3(Math.cos(face), 0, Math.sin(face)), t = new THREE.Vector3(-Math.sin(face), 0, Math.cos(face)), up = new THREE.Vector3(0, 1, 0);
+            charge.position.set(mx - def.x, mz, my - def.y);
+            charge.quaternion.setFromRotationMatrix(wall ? new THREE.Matrix4().makeBasis(t, n, up) : new THREE.Matrix4().makeBasis(t, up, n.clone().negate()));
+            if (wall) charge.position.y -= 4; // (its 8-high body centred on z)
+          }
           charge.userData.blink = [blink, glow];
           charge.visible = false;
           root.add(charge);
@@ -880,8 +889,12 @@ export class Renderer3D {
           v.root.visible = !st.planted && this._pickupShown(v.def);
           if (v.root.visible) { const on = ((time + i * 0.37) % TASKS.plant.blink) < 0.16; for (const q of v.charge.userData.blink) q.visible = on; }
         } else if (st.planted) {
-          v.root.visible = true;
-          const on = ((time - (st.plantedAt || 0)) % TASKS.plant.blink) < 0.16;
+          // D216: a `blast` charge — faster as its fuse burns down; gone once it has gone off
+          v.root.visible = !st.blown;
+          v.charge.visible = !st.blown && !v.def.bug;
+          const left = Number.isFinite(st.fuseAt) ? Math.max(0, st.fuseAt - time) : -1;
+          const per = left >= 0 ? Math.max(0.16, TASKS.plant.blink * (left / (v.def.fuse ?? TASKS.plant.fuse))) : TASKS.plant.blink;
+          const on = ((time - (st.plantedAt || 0)) % per) < Math.min(0.16, per * 0.5);
           for (const b of v.charge.userData.blink) b.visible = on;
         }
       }

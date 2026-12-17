@@ -49,6 +49,7 @@ export const LIGHTHOUSE = {
   height: 5100,
   wallHeight: 78,
   wallThickness: 20,
+  doorHeight: 66, doorCasing: { max: 110, mat: 'frameSteel' }, // (user: "every doorway — its frame, realistic": the sheds' steel door frames, the wall over each doorway (D216))
   outdoor: true,
   playerSpawn: { x: 1300, y: 2070, angle: -PI / 2 }, // on the jetty
   menuModes: ['mission'],
@@ -57,7 +58,7 @@ export const LIGHTHOUSE = {
   enemyTypes: ['shadow', 'shadowMarksman', 'elliotSniper', 'elliotHunter', 'elliotLens'],
   ambience: { rain: true },
   indoor: { areas: ['lens'] }, // (the lamp room is glazed: no rain in it, the storm muffled)
-  sounds: ['rainLoop'],
+  sounds: ['rainLoop', 'bombTick'], // (D216: a mast's charge ticks on its fuse)
   lighting: STORM_LIGHT,
   // the lamp room: the lens's own warm light
   areaLighting: { island: STORM_LIGHT, lens: { hemi: 0.74, key: 0.36, exposure: 1.1, sky: 0xbfc8dc, ground: 0x2a2620, sun: 0xffc47a, background: 0x030406 } },
@@ -114,7 +115,9 @@ export const LIGHTHOUSE = {
   pickups: [
     ...STAIRS.map(doorSpot),
     // (D213: at its cabinet; blown — its fact: the mast lies on the ground, its beacon out)
-    ...SK.masts.map(([x, y], i) => ({ id: `mast${i}`, kind: 'plant', task: 'masts', x: x + 30, y: y + 64, h: 30, ch: 30, rollback: 80, blast: true, gives: `mast${i}Down`, say: ['mirek', 'radio.sk.mast#'], dormant: true })), // (# — how many are down: systems/MissionTasks.js)
+    // (D216, user: "the mast blew at once, its charge left blinking in the air": the charge on the mast's cabinet — its
+    // front face (the cabinet 17 × 12 × 28 at the mast + (30, 40)), the fuse first: TASKS.plant.fuse)
+    ...SK.masts.map(([x, y], i) => ({ id: `mast${i}`, kind: 'plant', task: 'masts', x: x + 30, y: y + 64, h: 30, ch: 30, mount: [x + 30, y + 46, 14, PI / 2, 1], rollback: 80, blast: true, gives: `mast${i}Down`, say: ['mirek', 'radio.sk.mast#'], dormant: true })), // (# — how many are down: systems/MissionTasks.js)
     { id: 'switch', kind: 'inspect', task: 'genny', x: 772, y: 800, h: 44, label: 'hud.switchOff', dormant: true },
     { id: 'destroy', kind: 'activate', task: 'choice', x: LX - 75, y: LY - 262, h: 40, label: 'hud.destroy', ending: 'destroy', dormant: true },
     { id: 'take', kind: 'activate', task: 'choice', x: LX + 75, y: LY - 262, h: 40, label: 'hud.take', ending: 'take', dormant: true },

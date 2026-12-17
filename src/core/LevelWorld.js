@@ -26,6 +26,16 @@ const DOOR_BLOCKS = { glass: BLOCK.MOVE | BLOCK.BULLET, gate: BLOCK.MOVE, bar: B
  */
 const LEAF = { r: 2.6, step: 5, blocks: BLOCK.ALL, tall: 40 };
 
+/**
+ * D216: a hinged (`swing`) door's room side — +1 / −1 across its wall, its second zone's side — and its hinge end (`hinge`:
+ * +1 the +x / +y end of the doorway, −1 the other). Shared by its body (here) and its picture (render3d/OfficeScene.js).
+ */
+export function doorSwing(level, d) {
+  const z = d.zones && level.zones.find((q) => q.id === d.zones[1]);
+  const c = z ? (d.axis === 'x' ? (z.rect[1] + z.rect[3]) / 2 - d.y : (z.rect[0] + z.rect[2]) / 2 - d.x) : 1;
+  return [c < 0 ? -1 : 1, d.hinge || 1];
+}
+
 export class LevelWorld {
   /** @param {object} level data/levels/*.js */
   constructor(level) {
@@ -85,7 +95,16 @@ export class LevelWorld {
       const shape = d.axis === 'x'
         ? this.world.addBox(d.x - hw, d.y - h + 2, d.x + hw, d.y + h - 2, 'door', DOOR_BLOCKS[d.kind] ?? BLOCK.ALL)
         : this.world.addBox(d.x - h + 2, d.y - hw, d.x + h - 2, d.y + hw, 'door', DOOR_BLOCKS[d.kind] ?? BLOCK.ALL);
-      return { def: d, id: d.id, shape, open: 0, target: 0, locked: !!d.lock, nearAt: -Infinity, lastChangeAt: 0 };
+      // D216 (user: "every door has its body — he must not walk through it"): a hinged door open stands across its room
+      // from its hinge — that leaf is a body while it is open
+      let openShape = null;
+      if (d.swing) {
+        const [side, hg] = doorSwing(level, d), hx = d.axis === 'x' ? d.x + hg * hw : d.x, hy = d.axis === 'x' ? d.y : d.y + hg * hw;
+        const a = h + 1, b = d.width - 8, lo = Math.min(side * a, side * b), hi = Math.max(side * a, side * b);
+        openShape = d.axis === 'x' ? this.world.addBox(hx - hg * 4 - 2.5, hy + lo, hx - hg * 4 + 2.5, hy + hi, 'door', BLOCK.MOVE) : this.world.addBox(hx + lo, hy - hg * 4 - 2.5, hx + hi, hy - hg * 4 + 2.5, 'door', BLOCK.MOVE);
+        openShape.on = false;
+      }
+      return { def: d, id: d.id, shape, openShape, open: 0, target: 0, locked: !!d.lock, nearAt: -Infinity, lastChangeAt: 0 };
     });
     this.zones = level.zones;
     this._buildLinks();
@@ -240,6 +259,7 @@ export class LevelWorld {
       else if (d.target < d.open) d.open = Math.max(d.target, d.open - step);
       if (prevOpen === 0 && d.open > 0) d.lastChangeAt = time;
       d.shape.on = d.open < DOOR.passable;
+      if (d.openShape) d.openShape.on = d.open > 0.7; // (D216: the hinged leaf open — its body)
     }
   }
 

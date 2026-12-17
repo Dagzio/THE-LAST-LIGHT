@@ -198,6 +198,7 @@ export const FLAT = {
   height: 1800,
   wallHeight: 78,
   doorHeight: 66, // D156: a doorway's head — the wall goes on above it (render3d/OfficeScene.js lintels)
+  doorCasing: { max: 110 }, // D216 (user: "every doorway — its frame"): the flat's wooden casings
   outside: 'setts', // D157: the street below between the houses (no black void)
   blocks: BLOCKS,   // D157: the neighbouring houses
   wallThickness: 14,

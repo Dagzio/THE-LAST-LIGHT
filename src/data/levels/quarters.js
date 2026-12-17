@@ -14,7 +14,7 @@
 // Section 2 (the helipad): [СЦЕНА] the server container — the signal goes to the Skerry lighthouse → [МИНИ-БОСС] Varga,
 // the Shadows' commander, on the pad in the storm (one phase, the wave across its middle) → the team's commander:
 // "Ten minutes. Then I have to look for you."
-import { QUARTERS_PROPS, QUARTERS_ZONES, QUARTERS_WALLS, QUARTERS_OPENINGS, QUARTERS_DOORS_X, QUARTERS_HUT } from './quarters.props.js';
+import { QUARTERS_PROPS, QUARTERS_ZONES, QUARTERS_WALLS, QUARTERS_OPENINGS, QUARTERS_DOORS_X, QUARTERS_OPEN_DOORS_X, QUARTERS_ECAB_X, QUARTERS_NB, QUARTERS_HUT } from './quarters.props.js';
 
 const PI = Math.PI;
 const HY = 3000; // the area 'helipad' lies this far south (tools/build-platform-layout.py)
@@ -25,7 +25,7 @@ const PAD = ['h_n', 'h_m', 'h_s'];
 // the emergency door of the east lobby ↔ the helipad's stair hut (open once the diary is read)
 const EDOOR = (x, y, rot) => ({ x, y, elev: 0, view: 'tq_emergency_door_closed', rot, frame: 0x2c2f36 });
 const STAIRS = [
-  { id: 'q_up', walk: true, area: 'quarters', needs: 'diaryRead', door: EDOOR(1875, 210.75, 0), out: [1875, 262, PI / 2], to: 'h_down', forward: true, leads: ['helipad'], label: 'hud.goUp' },
+  { id: 'q_up', walk: true, area: 'quarters', needs: 'diaryRead', door: EDOOR(1875, QUARTERS_NB + 10.75, 0), out: [1875, QUARTERS_NB + 62, PI / 2], to: 'h_down', forward: true, leads: ['helipad'], label: 'hud.goUp' },
   { id: 'h_down', walk: true, area: 'helipad', door: EDOOR(QUARTERS_HUT[2] + 0.75, HY + 995, 3), out: [QUARTERS_HUT[2] + 52, HY + 995, 0], to: 'q_up', leads: ['quarters'], label: 'hud.goDown' },
 ];
 const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, x: s.door.x, y: s.door.y, elev: 0, view: s.door.view, rot: s.door.rot, frame: s.door.frame, label: s.label });
@@ -60,7 +60,7 @@ export const QUARTERS = {
     helipad: STORM_LIGHT,
   },
   outside: 'tp_sea',
-  scenes: { inside: ['quarters'], wallTop: 'light', outY: { helipad: -150 } },
+  scenes: { inside: ['quarters'], wallTop: 'steel', outY: { helipad: -150 } }, // (D216: the walls' tops — the blue-grey steel frame of the reference)
   stairs: STAIRS,
   spriteWalls: { rail: 'tq_rail_bay' },
   // the storm is the helipad's: from the moment he is out on it
@@ -77,41 +77,52 @@ export const QUARTERS = {
 
   zones: QUARTERS_ZONES.map((z) => ({ wallLights: false, ...(z.area === 'helipad' ? { light: 'dark' } : {}), ...z })),
   walls: QUARTERS_WALLS.map(W),
+  // D216 (user: "the doors as in the reference"): the cabins' steel crew doors in their frames, hinged — swinging into the
+  // cabin (open: its leaf against its side, a body); the three to breach blown open by their charges
   doors: [
-    // the three cabins: armoured doors — blown by their charges (the objectives 'cab1'…'cab3')
-    ...CABINS.map((id, i) => ({ id: `${id}_door`, x: QUARTERS_DOORS_X[i], y: 500, axis: 'x', width: 56, kind: 'secure', lock: id, zones: ['q_cor', `q_${id}`] })),
+    ...CABINS.map((id, i) => ({ id: `${id}_door`, x: QUARTERS_DOORS_X[i], y: 500, axis: 'x', width: 56, kind: 'crew', swing: true, lock: id, zones: ['q_cor', `q_${id}`] })),
+    ...['cab4', 'cab5'].map((id, i) => ({ id: `${id}_door`, x: QUARTERS_OPEN_DOORS_X[i], y: 500, axis: 'x', width: 56, kind: 'crew', swing: true, zones: ['q_cor', `q_${id}`] })),
     // Elliot's cabin: shut until the mess hall is cleared
-    { id: 'ecab_door', x: 1620, y: 500, axis: 'x', width: 56, kind: 'metal', lock: 'ecabOpen', zones: ['q_cor', 'q_ecab'] },
+    { id: 'ecab_door', x: QUARTERS_ECAB_X, y: 500, axis: 'x', width: 56, kind: 'crew', swing: true, lock: 'ecabOpen', zones: ['q_cor', 'q_ecab'] },
+  ],
+  doorHeight: 66,
+  doorCasing: { max: 110, mat: 'frameSteel' }, // (the doorways' steel frames, as the reference's)
+  // D216 (user: "the rooms he must get into — not seen through before: a ceiling, no gap in it, gone once the door is
+  // blown"): over the three cabins to breach and Elliot's shut cabin (each to its walls' outer faces)
+  ceilings: [
+    ...CABINS.map((id) => { const z = QUARTERS_ZONES.find((q) => q.id === `q_${id}`); return { rect: z.rect, unless: id }; }),
+    { rect: QUARTERS_ZONES.find((q) => q.id === 'q_ecab').rect, unless: 'ecabOpen' },
   ],
   openings: QUARTERS_OPENINGS,
   props: QUARTERS_PROPS,
 
   decals: [
-    { t: 'hazard', x: 262, y: 590, w: 50, d: 60, r: PI / 2 }, { t: 'hazard', x: 1875, y: 232, w: 50, d: 16 },
+    { t: 'hazard', x: 262, y: 590, w: 50, d: 60, r: PI / 2 }, { t: 'hazard', x: 1875, y: QUARTERS_NB + 22, w: 50, d: 16 },
     { t: 'blood', x: 1500, y: 1000, w: 46 }, { t: 'bloodSmear', x: 1410, y: 640, w: 60, r: 0.3 }, { t: 'scuff', x: 900, y: 590, w: 120 },
   ],
   lights: [
-    { x: 1690, y: 330, kind: 'desk', sx: 1.4, sz: 1.2 }, { x: 1875, y: 250, kind: 'red', sx: 0.7, sz: 0.7 }, { x: 240, y: 590, kind: 'red', sx: 0.6, sz: 0.8 },
+    { x: 1735, y: 412, kind: 'desk', sx: 1.4, sz: 1.2 }, { x: 1875, y: QUARTERS_NB + 40, kind: 'red', sx: 0.7, sz: 0.7 }, { x: 240, y: 590, kind: 'red', sx: 0.6, sz: 0.8 },
     { x: 1100, y: HY + 700, kind: 'flood', sx: 1.6, sz: 1.4 }, { x: 800, y: HY + 240, kind: 'rack', sx: 2.2, sz: 1.4 },
   ],
 
   enemies: [
     // --- the cabins: the Shadows holed up behind their doors (they wait for the blast)
     // (D213: unseen until their door is blown — `behind`: the cabins are not looked into through their walls; fewer men drawn at once)
-    SHADOW('shadow', 340, 300, PI / 2, { behind: 'cab1' }), SHADOW('shadow', 300, 420, 0, { behind: 'cab1' }),
-    SHADOW('shadowHeavy', 590, 310, PI / 2, { behind: 'cab2' }), SHADOW('shadow', 540, 430, 0, { behind: 'cab2' }),
-    SHADOW('shadowHeavy', 840, 300, PI / 2, { behind: 'cab3' }), SHADOW('shadowMarksman', 780, 420, 0.3, { behind: 'cab3' }),
-    // --- the corridor and the gym: the ones who heard the hatch
-    SHADOW('shadow', 700, 600, PI), SHADOW('shadow', 1120, 380, PI / 2), SHADOW('shadowMarksman', 1380, 330, PI / 2),
+    // (D216: the cabins 170 × 180 — two men in each, facing the door)
+    SHADOW('shadow', 262, 446, PI / 2, { behind: 'cab1' }), SHADOW('shadow', 318, 404, PI * 0.6, { behind: 'cab1' }),
+    SHADOW('shadowHeavy', 432, 446, PI / 2, { behind: 'cab2' }), SHADOW('shadow', 488, 404, PI * 0.6, { behind: 'cab2' }),
+    SHADOW('shadowHeavy', 602, 446, PI / 2, { behind: 'cab3' }), SHADOW('shadowMarksman', 658, 404, PI * 0.6, { behind: 'cab3' }),
+    // --- the corridor, the gym, the opened cabin: the ones who heard the hatch
+    SHADOW('shadow', 700, 600, PI), SHADOW('shadow', 900, 400, PI / 2), SHADOW('shadowMarksman', 1385, 430, PI / 2),
     SHADOW('shadow', 420, 860, -PI / 2), SHADOW('shadow', 830, 1040, -PI / 2),
   ],
   pickups: [
     ...STAIRS.map(doorSpot),
-    ...CABINS.map((id, i) => ({ id: `${id}_charge`, kind: 'plant', task: id, x: QUARTERS_DOORS_X[i], y: 526, h: 52, ch: 34, dormant: true })),
+    ...CABINS.map((id, i) => ({ id: `${id}_charge`, kind: 'plant', task: id, x: QUARTERS_DOORS_X[i], y: 526, h: 52, ch: 34, mount: [QUARTERS_DOORS_X[i], 503, 40, PI / 2, 1], dormant: true })), // (D216: on the door's leaf — 6 thick on the wall's line)
     // Elliot's cabin: where his diary may lie
-    ...[[1690, 356], [1459, 316], [1500, 240], [1778, 240], [1610, 232]].map(([x, y], i) => ({ id: `diary${i}`, kind: 'search', task: 'diary', x, y })),
+    ...[[1735, 400], [1498, 372], [1540, 352], [1786, 352], [1498, 420]].map(([x, y], i) => ({ id: `diary${i}`, kind: 'search', task: 'diary', x, y })), // (D216: the desk, the bed, the side table, the bookcase, the footlocker)
     { id: 'comms', kind: 'inspect', task: 'comms', x: 800, y: HY + 226, h: 46 },
-    { id: 'ammo_gym', kind: 'crate', item: 'ammo', count: 2, x: 1180, y: 300 },
+    { id: 'ammo_gym', kind: 'crate', item: 'ammo', count: 2, x: 1030, y: 470 },
     { id: 'ammo_med', kind: 'crate', item: 'ammo', count: 2, x: 700, y: 1080 },
     { id: 'grenades_laundry', kind: 'crate', item: 'grenades', count: 2, x: 600, y: 1060 },
     { id: 'ammo_lobby', kind: 'crate', item: 'ammo', count: 2, x: 1905, y: 440 },
@@ -131,9 +142,9 @@ export const QUARTERS = {
         SHADOW('shadow', 1420, 590, PI, { tag: 'mess' }),
       ],
     },
-    { id: 'diary', type: 'search', items: 1, room: 'q_ecab', target: [1620, 500], textKey: 'obj.qt.diary', gives: 'diary', done: 'diary', say: [[0.8, 'handler', 'radio.qt.cabin']] },
+    { id: 'diary', type: 'search', items: 1, room: 'q_ecab', target: [QUARTERS_ECAB_X, 500], textKey: 'obj.qt.diary', gives: 'diary', done: 'diary', say: [[0.8, 'handler', 'radio.qt.cabin']] },
     { id: 'read', type: 'call', textKey: 'obj.qt.diary', dialogue: 'qt.diary', done: 'diaryRead' },
-    { id: 'up', type: 'reach', room: PAD, textKey: 'obj.pf.pad', target: [1875, 211], done: 'onPad' },
+    { id: 'up', type: 'reach', room: PAD, textKey: 'obj.pf.pad', target: [1875, QUARTERS_NB + 11], done: 'onPad' },
     { id: 'comms', type: 'inspect', textKey: 'obj.qt.comms', target: [800, HY + 226], done: 'signal' },
     {
       id: 'varga', type: 'boss', boss: 'varga', tag: 'varga', mode: 'duel', textKey: 'obj.pf.varga', done: 'vargaDown',

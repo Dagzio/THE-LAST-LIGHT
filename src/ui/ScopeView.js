@@ -16,7 +16,9 @@ import { T, onLanguageChange } from '../i18n/i18n.js';
  * smaller side), back in `kickBack` s; stick — the lens's speed on a phone at a full tilt (views / s); edge — the lens's
  * centre kept this far (CSS px) inside the screen.
  */
-export const SCOPE = { zoom: 2.5, size: 0.3, min: 96, max: 300, sway: 0.009, breath: 0.35, kick: 0.07, kickBack: 0.45, stick: 0.85, edge: 28 };
+// D216 (user: "the scope half the size; let him walk in it — slowly, the scope swaying more"): size / min / max halved;
+// walking (PC) — the sway × `walk`, plus the steps' bob (`bob`, part of the smaller side), eased in / out over `ease` s
+export const SCOPE = { zoom: 2.5, size: 0.15, min: 56, max: 150, sway: 0.009, breath: 0.35, kick: 0.07, kickBack: 0.45, stick: 0.85, edge: 28, walk: 2.6, bob: 0.012, ease: 0.25 };
 
 const P = { x: 0, y: 0 }, Q = { x: 0, y: 0 };
 
@@ -95,8 +97,10 @@ export class ScopeView {
       if (lock && lock.alive) { this.wx = lock.x; this.wy = lock.y; } else { this.wx = p.x + Math.cos(a) * v.h * 0.25; this.wy = p.y + Math.sin(a) * v.h * 0.25; }
       inp.moveLock = true; // (the stick moves the lens)
     } else {
-      inp.moveLock = true; // (the scope is a stance: he stands and aims)
+      inp.moveLock = false; // (D216, user: he walks in the scope — slowly: systems/PlayerController.js `scoped`)
     }
+    p.scoped = !g.touchMode; // (on a phone the one stick moves the lens — he stands)
+    this.mv = 0;
     document.body.classList.add('scoped');
     r3.scope = this;
     this._hint();
@@ -107,6 +111,7 @@ export class ScopeView {
     if (!this.on) return;
     this.on = false;
     this.input.moveLock = false;
+    if (this.game.run) this.game.run.player.scoped = false;
     document.body.classList.remove('scoped');
     if (this.game.renderer3d) this.game.renderer3d.scope = null;
     if (this.game.touchMode) this.input.clearAim();
@@ -147,9 +152,12 @@ export class ScopeView {
     if (w && w.lastShotAt > this.lastShot) { this.lastShot = w.lastShotAt; this.kick = SCOPE.kick * m; }
     this.kick = Math.max(0, this.kick - ((SCOPE.kick * m) / SCOPE.kickBack) * dt);
     const steady = inp.isDown('run') || run.player.stance === 'crouch' ? SCOPE.breath : 1;
-    const A = SCOPE.sway * m * steady, t = this.t;
-    this.cx = bx + A * (Math.sin(t * 0.83) * 0.6 + Math.sin(t * 2.1 + 1) * 0.4);
-    this.cy = by + A * (Math.sin(t * 1.07 + 2) * 0.6 + Math.sin(t * 1.7) * 0.4) - this.kick;
+    // (D216: walking — a wider sway and the steps' bob, eased in and out)
+    const pl = run.player, walking = Math.hypot(pl.vx || 0, pl.vy || 0) > 6 ? 1 : 0;
+    this.mv = (this.mv || 0) + (walking - (this.mv || 0)) * Math.min(1, dt / SCOPE.ease);
+    const A = SCOPE.sway * m * steady * (1 + this.mv * (SCOPE.walk - 1)), B = SCOPE.bob * m * this.mv, t = this.t;
+    this.cx = bx + A * (Math.sin(t * 0.83) * 0.6 + Math.sin(t * 2.1 + 1) * 0.4) + B * Math.sin(t * 4.2);
+    this.cy = by + A * (Math.sin(t * 1.07 + 2) * 0.6 + Math.sin(t * 1.7) * 0.4) + B * Math.abs(Math.sin(t * 4.2)) - this.kick;
     this.r = R;
     inp.setAimClient(this.cx, this.cy); // (the aim stays on even with no finger down)
     // the rim and the readout follow it

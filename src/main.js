@@ -298,7 +298,7 @@ function bombTick(run, live, h) {
   let best = Infinity;
   if (live && run.pickups) {
     const p = run.player;
-    for (const pk of run.pickups) if (pk.planted && pk.def.kind === 'plant') best = Math.min(best, Math.hypot(pk.def.x - p.x, pk.def.y - p.y));
+    for (const pk of run.pickups) if (pk.planted && pk.def.kind === 'plant' && !pk.blown) best = Math.min(best, Math.hypot(pk.def.x - p.x, pk.def.y - p.y));
   }
   if (h && h.done) h = null;
   if (!Number.isFinite(best) || !Sfx.has(BOMB_TICK.sfx)) { if (h) h.stop(BOMB_TICK.fade); return null; }

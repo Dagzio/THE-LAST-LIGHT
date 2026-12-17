@@ -17,14 +17,33 @@ let currentLang = detectLang();
 
 export const getLang = () => currentLang;
 
+/**
+ * D216 (user: "+3 патронов" — the number's word in its right form): `{n|one|few|many}` — the word for the number `n`
+ * by the language's plural rules (Intl.PluralRules), its forms in this order of the language's categories.
+ */
+const PLURAL_ORDER = { ru: ['one', 'few', 'many'], uk: ['one', 'few', 'many'], ar: ['zero', 'one', 'two', 'few', 'many', 'other'], ja: ['other'] };
+const _rules = new Map();
+export function pluralForm(lang, n, forms) {
+  const order = PLURAL_ORDER[lang] || ['one', 'other'];
+  let r = _rules.get(lang);
+  if (!r) { try { r = new Intl.PluralRules(lang); } catch (e) { r = { select: (x) => (x === 1 ? 'one' : 'other') }; } _rules.set(lang, r); }
+  const i = order.indexOf(r.select(Math.abs(Number(n)) || 0));
+  return forms[i >= 0 && i < forms.length ? i : forms.length - 1];
+}
+
 /** Translate `key`, substituting `{name}` params. Fallback: lang → en → key (+ warning). Never undefined. */
 export function T(key, params) {
-  let v = LOCALES[currentLang]?.[key] ?? LOCALES.en[key];
+  const own = LOCALES[currentLang]?.[key];
+  let v = own ?? LOCALES.en[key];
   if (v === undefined) {
     console.warn('i18n missing', key);
     return key;
   }
-  if (params) v = v.replace(/\{(\w+)\}/g, (_, k) => (params[k] ?? ''));
+  if (params) {
+    const lang = own === undefined ? 'en' : currentLang;
+    v = v.replace(/\{(\w+)\|([^}]*)\}/g, (_, k, f) => pluralForm(lang, params[k], f.split('|'))); // (D216)
+    v = v.replace(/\{(\w+)\}/g, (_, k) => (params[k] ?? ''));
+  }
   return v;
 }
 

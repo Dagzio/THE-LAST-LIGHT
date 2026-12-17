@@ -13,7 +13,7 @@ import { AutoAim } from '../systems/AutoAim.js';
 import { SeededRandom } from './SeededRandom.js';
 import { LevelWorld, DOOR } from './LevelWorld.js';
 import { Particles } from '../render/Particles.js';
-import { WEAPONS, getWeapon, slotOf, weaponDrop, carriedGun } from '../data/weapons.js';
+import { WEAPONS, getWeapon, slotOf, weaponDrop, carriedGun, enemyGunStats } from '../data/weapons.js';
 import { StealthDirector } from '../systems/StealthDirector.js';
 import { STEALTH } from '../data/stealth.js'; // D199: a body taken away after a search
 import { SurvivalDirector } from '../systems/SurvivalDirector.js';
@@ -177,6 +177,7 @@ export class MissionRun {
     if (!type) return null;
     const e = new Human(type, weaponOverride || WEAPONS[type.weapon], s);
     if (e.gun) e.carryGun = carriedGun(e.gun.stats.id, (this.runSeed | 0) + (this._spawned = (this._spawned || 0) + 1) * 7919); // D204: his own gun (its sound, his drop)
+    if (e.gun && e.carryGun) { const g = e.gun; g.stats = enemyGunStats(g.stats, e.carryGun); g.ammo = g.stats.magazineSize; g.burstLeft = g.stats.burst || 1; } // D216: he fires it as it fires (its mode, its rhythm), his class's damage per second
     this.world.pushOut(e);
     this.enemies.push(e);
     if (hunting) this.ai.alert(e, this.player.x, this.player.y, this.lastTime);

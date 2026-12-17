@@ -236,6 +236,7 @@ export const MANSION = {
   height: 2500,
   wallHeight: 96,
   wallThickness: 20,
+  doorHeight: 74, doorCasing: { max: 110 }, // (user: "every doorway — its frame, realistic": the doorways' wooden casings, the wall over each (D216))
   outdoor: true,
   buildingRect: [152, 1116, 1920, 1730], // (the house)
   playerSpawn: { x: 1044, y: 2470, angle: -PI / 2 }, // at the garden's gate
@@ -308,8 +309,11 @@ export const MANSION = {
   ]).map(shutDoors), // (D203: the house's doors — level.stairs)
   doors: [
     // the strong room's armoured door — blown by the charge (objective 'vault')
-    { id: 'vault_door', x: 1166, y: 1356, axis: 'x', width: 64, kind: 'secure', lock: 'vault', zones: ['hall_c', 'vault'] },
+    // (D216, user: "the doors realistic": the vault's armoured door on its hinges — blown, it hangs open into the room)
+    { id: 'vault_door', x: 1166, y: 1356, axis: 'x', width: 64, kind: 'secure', swing: true, lock: 'vault', zones: ['hall_c', 'vault'] },
   ],
+  // D216 (user: "the rooms he must get into — not seen through before: a ceiling, gone once the door is blown"): the strong room's
+  ceilings: [{ rect: [1032, 1116, 1256, 1356], unless: 'vault' }],
   openings: ([
     ...GARDEN.openings,
     // the house
@@ -365,14 +369,15 @@ export const MANSION = {
     { type: 'enforcer', x: 1520, y: 1620, angle: -PI / 2 },
     { type: 'enforcer', x: 1720, y: 1250, angle: PI / 2, patrol: [[1720, 1250, 3, PI], [1860, 1350, 3, -PI / 2]] },
     // --- the strong room: three bodyguards; Corvin (to be taken alive — never killed by the hero's rounds / grenades)
-    { type: 'bodyguard', x: 1090, y: 1300, angle: PI / 2, tag: 'guard' }, { type: 'bodyguard', x: 1200, y: 1300, angle: PI / 2, tag: 'guard' },
-    { type: 'bodyguard', x: 1140, y: 1180, angle: PI / 2, tag: 'guard' },
-    { type: 'corvin', x: 1100, y: 1170, angle: PI / 2, tag: 'corvin', protect: true, capture: true, harmless: true },
+    // (D216: under the strong room's ceiling — unseen, and their cones, until the door is blown: `behind`)
+    { type: 'bodyguard', x: 1090, y: 1300, angle: PI / 2, tag: 'guard', behind: 'vault' }, { type: 'bodyguard', x: 1200, y: 1300, angle: PI / 2, tag: 'guard', behind: 'vault' },
+    { type: 'bodyguard', x: 1140, y: 1180, angle: PI / 2, tag: 'guard', behind: 'vault' },
+    { type: 'corvin', x: 1100, y: 1170, angle: PI / 2, tag: 'corvin', protect: true, capture: true, harmless: true, behind: 'vault' },
   ],
 
   pickups: [
     ...STAIRS.map(doorSpot), // D203
-    { id: 'vault_charge', kind: 'plant', task: 'vault', x: 1166, y: 1382, h: 52, ch: 34, dormant: true },
+    { id: 'vault_charge', kind: 'plant', task: 'vault', x: 1166, y: 1382, h: 52, ch: 34, mount: [1166, 1359, 40, Math.PI / 2, 1], dormant: true }, // (D216: on the vault door's leaf)
     // the study's spots (the phone and the ledger among them, by the run's seed): the desk, the wall safe, the globe bar,
     // a bookcase, the drinks table
     ...[[844, 340], [870, 100], [749, 205], [607, 100], [1058, 290]].map(([px, py], i) => { const [x, y] = S2(px, py); return { id: `study${i}`, kind: 'search', task: 'ledger', x, y }; }),

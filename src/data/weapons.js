@@ -254,6 +254,54 @@ export function carriedGun(enemyWeaponId, key) {
   return pool[(h >>> 0) % pool.length];
 }
 
+/**
+ * D216 (user: "the enemy's gun was a MARKSMAN DMR-14 yet he fired it like an automatic — its sound too; taken, it was
+ * the sniper rifle"): how each gun fires — 'auto' (bursts at its own rate), 'semi' (single aimed shots), 'pump' / 'bolt'
+ * (one, then its action worked), 'double' (both barrels, then the reload).
+ */
+export const FIRE_MODE = {
+  pistol: 'semi', pistol_sd: 'semi', pistol_heavy: 'semi', pistol_compact: 'semi', pistol_auto: 'auto',
+  smg: 'auto', smg_fast: 'auto', smg_heavy: 'auto', smg_pdw: 'auto',
+  rifle: 'auto', rifle_ak: 'auto', rifle_carbine: 'auto', rifle_battle: 'auto', lmg: 'auto',
+  shotgun: 'pump', shotgun_auto: 'semi', shotgun_double: 'double',
+  sniper: 'bolt', sniper_dmr: 'semi', sniper_heavy: 'bolt',
+};
+/** …an enemy's pace with it: semi — s between aimed shots at least; pump / bolt — its action at least; double — between the barrels. */
+export const ENEMY_PACE = { semi: 0.45, pump: 1.0, bolt: 1.4, double: 0.22, autoBurst: 3, burstPause: 1.0 };
+
+const _enemyGuns = new Map();
+/**
+ * D216: an enemy's gun as he fires the one he carries (`carried` — data/weapons.js id, his drop): its mode, its rhythm,
+ * its pellets, its magazine and reload — his class's damage per second kept (the balance is his class's: the damage of
+ * a shot scaled to it), his class's range, accuracy and bullet speed (dodgeable as before). The id stays the class's.
+ */
+export function enemyGunStats(cls, carried) {
+  const W = WEAPONS[carried], mode = FIRE_MODE[carried];
+  if (!cls || !W || !mode || W.hostile || /^boss_/.test(cls.id)) return cls; // (a boss keeps his fight's pattern: Varga's whole belt, then his window)
+  const key = `${cls.id}|${carried}|${cls.damage}`;
+  if (_enemyGuns.has(key)) return _enemyGuns.get(key);
+  const P = ENEMY_PACE;
+  // a gun's damage per second over its whole cycle: its bursts (spaced, then a pause), its magazine, its reload
+  const dps = (dmg, pel, burst, fi, mag, reload) => {
+    const pause = burst > 1 ? P.burstPause : fi * 1.2, cycle = (burst - 1) * fi + pause;
+    return (mag * dmg * pel) / ((mag / burst) * cycle + reload);
+  };
+  const clsBurst = cls.burst || 1, target = dps(cls.damage, Math.max(1, cls.pelletsPerShot | 0), clsBurst, cls.fireInterval, cls.magazineSize, cls.reloadDuration);
+  let burst = 1, fi;
+  if (mode === 'auto') { burst = Math.max(clsBurst, P.autoBurst); fi = W.fireInterval; }
+  else if (mode === 'double') { burst = 2; fi = P.double; }
+  else fi = Math.max(P[mode], W.fireInterval * (mode === 'semi' ? 2 : 1.3));
+  const pel = Math.max(1, W.pelletsPerShot | 0), mag = mode === 'double' ? 2 : Math.max(burst, W.magazineSize), reload = W.reloadDuration;
+  const unit = dps(1, pel, burst, fi, mag, reload);
+  const out = Object.freeze({
+    ...cls, burst, fireInterval: fi, pelletsPerShot: pel, magazineSize: mag, reloadDuration: reload,
+    damage: unit > 0 ? target / unit : cls.damage, spreadAngle: pel > 1 ? Math.max(cls.spreadAngle, W.spreadAngle) : cls.spreadAngle,
+    carried, fire: mode,
+  });
+  _enemyGuns.set(key, out);
+  return out;
+}
+
 /** D167: what an enemy with this gun drops → { id, ammo (in the magazine), reserve } or null (D204: `carried` — his own gun). */
 export function weaponDrop(enemyWeaponId, rng, carried = null) {
   const pool = DROP_POOLS[enemyWeaponId];

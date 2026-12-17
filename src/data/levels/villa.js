@@ -349,6 +349,7 @@ export const VILLA = {
   height: 2906,
   wallHeight: 96,
   wallThickness: 20,
+  doorHeight: 74, doorCasing: { max: 110 }, // (user: "every doorway — its frame, realistic": the doorways' oak casings, the wall over each (D216))
   outdoor: true,
   noCivilianKills: true, // (a guest killed — the failure)
   disguiseModel: 'alpsKane', disguiseTint: 0xffffff, // (the hero in the guards' uniform: D199 — the guard's model changed for Kane; render3d)

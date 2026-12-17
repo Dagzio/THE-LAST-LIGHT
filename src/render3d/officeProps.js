@@ -716,6 +716,15 @@ const BUILD = {
     b.tube('wall_sk_whitestone', R + 4, R - 30, 600, 0, -610, 0, 40, 90);                          // the shaft down to the sea
   },
   // D212: the platform's helipad (level 12) — the painted octagon (safety yellow, a white line inside it) and the white H
+  // D216 (the reference: the bulkheads' steel frame): a post at a joint of the walls — dark blue-grey steel, a little proud
+  // of the walls and over their tops, its flanges; a yellow line along the corridor's floor (`w` long)
+  tq_frame_post(b, p) {
+    const W = p.w || 22, H = p.h || 81;
+    b.box('frameSteel', W, H, W, 0, 0, 0).box('ceilingRim', W + 3, 3, W + 3, 0, H - 3, 0).box('ceilingRim', W + 3, 3, W + 3, 0, 0, 0);
+  },
+  tq_floor_line(b, p) {
+    b.box('safety', p.w || 100, 0.3, 2.6, 0, 0.12, 0);
+  },
   tq_helipad_marks(b) {
     const R = 340, side = 2 * R * Math.tan(Math.PI / 8);
     for (let k = 0; k < 8; k++) {

@@ -33,6 +33,7 @@ export const TASKS = {
   plant: {
     hold: 2.5,          // [САБОТАЖ] s of holding E at a charge's spot
     blink: 1.1,         // s between the planted charge's flashes
+    fuse: 5,            // D216: s from set to the blast of a charge that brings its thing down (`blast`: a relay mast)
   },
   timer: {
     warnAt: 10,         // [ОТХОД ПОД ТАЙМЕР] the last s — the objective's count turns red

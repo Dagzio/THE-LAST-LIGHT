@@ -269,7 +269,9 @@ export const TERMINAL = {
     { type: 'mt_crate', x: 2005, y: 1372 }, { type: 'mt_box', x: 2005, y: 1372, elev: 32.4, solid: false }, { type: 'mt_crate', x: 2008, y: 1412 },
     // the floodlight masts, the fences' posts and lanterns, the gates standing open
     at(Y1, 'mt_mast', 163, 231), at(Y1, 'mt_mast', 1283, 233),
-    { type: 'mt_gate_leaf', x: 360, y: 2490, rot: FACE_E, yaw: -0.6 }, { type: 'mt_gate_ped', x: 1978, y: 2490, rot: FACE_S, yaw: 0.9 },
+    // (D216, user: every door a body — the open leaves hung on their posts, swung out 90° clear of the gateways: the yard's on
+    // the road gate's west post, the pedestrian gate's on its east one)
+    { type: 'mt_gate_leaf', x: 333, y: 2519, rot: FACE_E }, { type: 'mt_gate_ped', x: 1962, y: 2498, rot: FACE_E },
     // (D200, the audit TE-05: the pier gate's decor leaves stood open through the chain-link while its door drew it shut — gone)
     ...[600, 1110, 1400, 1800].map((x) => ({ type: 'mt_fence_lantern', x, y: 1340, rot: FACE_S })), // (D200 TE-06: 1110 — the pier gate's pool its lamp)
     ...[1600, 2000].map((y) => ({ type: 'mt_fence_lantern', x: 301, y, rot: FACE_E })), // (D181: on the fence — it floated 10 off)
