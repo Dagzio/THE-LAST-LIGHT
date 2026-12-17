@@ -494,7 +494,8 @@ export class MissionRun {
         // with the gun); the gun itself is still only offered (E · TAKE / SWAP)
         const DW = WEAPONS[e.drop.id];
         if (DW && e.drop.reserve > 0) e.drop.reserve -= this.giveAmmo(DW.ammo, e.drop.reserve);
-        if (dd < gunD) { gunD = dd; gunAt = e; }
+        // D216 (user: on the chase, driving over a body, its gun was offered to be taken) — not from the car: only its rounds
+        if (dd < gunD && !this.chase) { gunD = dd; gunAt = e; }
       }
       if (!e.carries || dd > INTERACT.pickupRadius + p.radius + 6) continue;
       if (e.carries === 'keycard') this.has.keycard = true;

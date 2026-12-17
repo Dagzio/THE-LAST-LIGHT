@@ -408,7 +408,8 @@ export class UIManager {
     const clock =(v) => `${Math.floor(v / 60)}:${String(Math.round(v) % 60).padStart(2, '0')}`;
     const mode = MODES[modeId];
     document.getElementById('mapName').textContent = T(map.nameKey);
-    document.getElementById('mapDesc').textContent = T(modeId === 'mission' ? map.descKey : mode.descKey);
+    // D216: a mission's description is its story so far (what came before it) — a locked one's would tell the plot ahead
+    document.getElementById('mapDesc').textContent = T(locked ? 'map.descLocked' : modeId === 'mission' ? map.descKey : mode.descKey);
     const resolved = resolveLevel(map, modeId);
     document.getElementById('mapWaves').textContent = modeId === 'survival' ? T(mode.nameKey) : T('map.objectives', { n: resolved.objectives.length });
     const mb = (this.game.progress.profile.modeBests[map.id] || {})[modeId];

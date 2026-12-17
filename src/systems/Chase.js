@@ -28,8 +28,9 @@ import { PROP_TYPES } from '../data/props.js'; // D199: the pavements' things in
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)); // a − b, the short way round
-/** A vehicle's body by its kind (units: length along its way, width). */
-const BODY = { suv: [150, 64], bike: [66, 24], sedan: [142, 56], hatch: [118, 52], van: [158, 62], compact: [112, 50], wagon: [140, 54] };
+/** A vehicle's body by its kind (units: length along its way, width). D216: the SUV — its model's (147 × 60); a traffic
+ *  car's own — its look's (level.chase.traffic `size`), this only when it has none. */
+const BODY = { suv: [148, 60], bike: [66, 24], sedan: [142, 56], hatch: [118, 52], van: [158, 62], compact: [112, 50], wagon: [140, 54] };
 /** …its weight against the car's (1): how a knock is shared. */
 const MASS = { suv: 0.9, bike: 0.14, sedan: 0.8, hatch: 0.7, van: 1.25, compact: 0.65, wagon: 0.85 }; // (a chaser's: less than its size — it gives way, it is there to be rammed)
 const STATION_STEPS = [0, 90, 180, 270, 360, -90, 450, -180, 540]; // D186: a taken station — tried further ahead / back by these (units)
@@ -40,6 +41,54 @@ function tyre(x, slideGrip) {
   const ax = Math.abs(x);
   if (ax <= 1) return x;
   return Math.sign(x) * (1 - (1 - slideGrip) * Math.min(1, (ax - 1) / 2));
+}
+
+// D216 (user: "in a crash the models' corners go into the other things"): the bodies are the boxes they are drawn —
+// D177–D213 had them rows of circles, and a body's corners stood ~12 units out of its circles, into the other.
+const _ca = [0, 0, 0, 0, 0, 0, 0, 0];
+/** A box's corners (its middle, heading, half length / width) into `o` (x0, y0, … x3, y3). */
+function corners(x, y, a, hl, hw, o) {
+  const c = Math.cos(a), s = Math.sin(a);
+  for (let i = 0; i < 4; i++) { const l = i < 2 ? hl : -hl, w = i === 0 || i === 3 ? hw : -hw; o[i * 2] = x + c * l - s * w; o[i * 2 + 1] = y + s * l + c * w; }
+  return o;
+}
+/**
+ * Two boxes (middle, heading, half length, half width) by their separating axes: the least way apart → `out`
+ * { nx, ny (the way from A to B), pen, cx, cy (the touch: the corner of one gone deepest into the other — two nearly as
+ * deep, a side along a side: their middle) } or null.
+ */
+function boxHit(ax, ay, aa, ahl, ahw, bx, by, ba, bhl, bhw, out) {
+  const ca = Math.cos(aa), sa = Math.sin(aa), cb = Math.cos(ba), sb = Math.sin(ba), dx = bx - ax, dy = by - ay;
+  let best = Infinity, nx = 0, ny = 0, ofB = false;
+  for (let k = 0; k < 4; k++) {
+    const ux = k === 0 ? ca : k === 1 ? -sa : k === 2 ? cb : -sb, uy = k === 0 ? sa : k === 1 ? ca : k === 2 ? sb : cb;
+    const rA = ahl * Math.abs(ca * ux + sa * uy) + ahw * Math.abs(-sa * ux + ca * uy);
+    const rB = bhl * Math.abs(cb * ux + sb * uy) + bhw * Math.abs(-sb * ux + cb * uy);
+    const dist = dx * ux + dy * uy, ov = rA + rB - Math.abs(dist);
+    if (ov <= 0) return null;
+    if (ov < best) { best = ov; const sg = dist < 0 ? -1 : 1; nx = ux * sg; ny = uy * sg; ofB = k >= 2; }
+  }
+  const P = ofB ? corners(ax, ay, aa, ahl, ahw, _ca) : corners(bx, by, ba, bhl, bhw, _ca), sg = ofB ? 1 : -1;
+  let top = -Infinity;
+  for (let i = 0; i < 4; i++) top = Math.max(top, sg * (P[i * 2] * nx + P[i * 2 + 1] * ny));
+  let sx = 0, sy = 0, n = 0;
+  for (let i = 0; i < 4; i++) if (sg * (P[i * 2] * nx + P[i * 2 + 1] * ny) >= top - 2) { sx += P[i * 2]; sy += P[i * 2 + 1]; n++; }
+  out.nx = nx; out.ny = ny; out.pen = best; out.cx = sx / n; out.cy = sy / n;
+  return out;
+}
+/** A box against a circle (a post, a tree, a barrel): → `out` as boxHit's (the way from the box to the circle) or null. */
+function boxCircle(ax, ay, aa, ahl, ahw, bx, by, r, out) {
+  const c = Math.cos(aa), s = Math.sin(aa), dx = bx - ax, dy = by - ay, lx = dx * c + dy * s, ly = -dx * s + dy * c;
+  const qx = clamp(lx, -ahl, ahl), qy = clamp(ly, -ahw, ahw), ex = lx - qx, ey = ly - qy, d = Math.hypot(ex, ey);
+  let pen, nlx, nly;
+  if (d > 1e-6) { if (d >= r) return null; pen = r - d; nlx = ex / d; nly = ey / d; }
+  else { // (its middle inside the box: out by the nearer side)
+    const fx = ahl - Math.abs(lx), fy = ahw - Math.abs(ly);
+    if (fx < fy) { nlx = Math.sign(lx) || 1; nly = 0; pen = fx + r; } else { nlx = 0; nly = Math.sign(ly) || 1; pen = fy + r; }
+  }
+  out.nx = nlx * c - nly * s; out.ny = nlx * s + nly * c; out.pen = pen;
+  out.cx = ax + qx * c - qy * s; out.cy = ay + qx * s + qy * c;
+  return out;
 }
 
 export class Chase {
@@ -547,49 +596,53 @@ export class Chase {
       if (d < this.half - 4 || d > this.half + this.walk + 30) continue;
       if (this.noWalk.some(([a, b]) => bs >= a && bs <= b)) continue;
       this.at(bs, q);
-      const r = t.shape === 'circle' ? t.r : Math.max(4, Math.min(p.w || t.w, p.d || t.d) * 0.45);
-      out.push({ x: p.x, y: p.y, r, s: bs, pi, knock: !!p.knock }); // (D205: a lamp post / a bollard — knocked down: render3d/ChasePosts.js)
+      // D216: a boxed thing (a counter, a bench, a dumpster) — the box it is drawn, turned as it stands (its quarter turns
+      // and its own turn: core/LevelWorld.js); a round one — its circle. `r` — its reach (a box's: to its corners)
+      const box = t.shape !== 'circle', a = (((p.rot | 0) & 3) * Math.PI) / 2 + (p.yaw || 0), hl = (p.w || t.w || 0) / 2, hw = (p.d || t.d || 0) / 2;
+      const r = box ? Math.hypot(hl, hw) : t.r;
+      out.push({ x: p.x, y: p.y, r, s: bs, pi, knock: !!p.knock, box, a, hl, hw }); // (D205: a lamp post / a bollard — knocked down: render3d/ChasePosts.js)
     }
     out.sort((a, b) => a.s - b.s);
     return out;
   }
 
-  /** D199: the car against the pavement's things — three circles along its body; pushed out, bounced, rubbed, hurt. */
+  /**
+   * D199: the car against the pavement's things; pushed out, bounced, rubbed, hurt. D216: the car — its drawn box, the
+   * thing — its box or its circle (three circles along the car let its corners into a bench, a counter, a dumpster).
+   */
   _walkThings(time) {
     const O = this.walkObs, D = TASKS.chase.drive, k2 = D.inertia;
     if (!O || !O.length || Math.abs(this.d) < this.half - D.wide) return;
     let lo = 0, hi = O.length;
     const s0 = this.s - D.len;
     while (lo < hi) { const m = (lo + hi) >> 1; if (O[m].s < s0) lo = m + 1; else hi = m; }
-    const cs = Math.cos(this.heading), sn = Math.sin(this.heading), cr = D.wide / 2, off = D.len / 2 - cr;
+    const hl = D.len / 2, hw = D.wide / 2, reach = Math.hypot(hl, hw), T = this._hitA;
     let hit = 0, hx = 0, hy = 0;
     for (let i = lo; i < O.length && O[i].s <= this.s + D.len; i++) {
       const o = O[i];
       if (o.down) continue; // (D205: knocked down — lying on the pavement)
-      for (const k of [-1, 0, 1]) {
-        const rx = cs * off * k, ry = sn * off * k, cx = this.x + rx, cy = this.y + ry;
-        const dx = cx - o.x, dy = cy - o.y, dist = Math.hypot(dx, dy), pen = o.r + cr - dist;
-        if (pen <= 0 || dist < 1e-3) continue;
-        const nx = dx / dist, ny = dy / dist;
-        // D205 (user: "make the posts knockable"): a lamp post or a bollard hit at speed goes down where it was hit —
-        // no hurt, a little of the speed lost, a knock
-        const sp = Math.hypot(this.vx, this.vy);
-        if (o.knock && sp > D.knockFrom) {
-          o.down = true; o.downAt = time; o.fallA = Math.atan2(this.vy, this.vx);
-          this.vx *= 1 - D.knockLoss; this.vy *= 1 - D.knockLoss;
-          this.run.events.emit('chaseKnock', o.x, o.y, Math.min(0.3, sp / 1400), 'post');
-          break;
-        }
-        this.x += nx * pen; this.y += ny * pen;
-        const vcx = this.vx - this.yawRate * ry, vcy = this.vy + this.yawRate * rx, vn = vcx * nx + vcy * ny;
-        if (vn >= 0) continue;
-        const rn = rx * ny - ry * nx, j = (-(1 + D.kerbBounce) * vn) / (1 + (rn * rn) / k2);
-        this.vx += j * nx; this.vy += j * ny; this.yawRate += (j * rn) / k2;
-        const tx = -ny, ty = nx, vt = vcx * tx + vcy * ty, rt = rx * ty - ry * tx;
-        const jt = clamp(-vt / (1 + (rt * rt) / k2), -D.kerbRub * j, D.kerbRub * j);
-        this.vx += jt * tx; this.vy += jt * ty; this.yawRate += (jt * rt) / k2;
-        if (-vn > hit) { hit = -vn; hx = o.x; hy = o.y; }
+      if (Math.abs(o.x - this.x) > reach + o.r || Math.abs(o.y - this.y) > reach + o.r) continue;
+      const h = o.box ? boxHit(this.x, this.y, this.heading, hl, hw, o.x, o.y, o.a, o.hl, o.hw, T) : boxCircle(this.x, this.y, this.heading, hl, hw, o.x, o.y, o.r, T);
+      if (!h) continue;
+      // D205 (user: "make the posts knockable"): a lamp post or a bollard hit at speed goes down where it was hit —
+      // no hurt, a little of the speed lost, a knock
+      const sp = Math.hypot(this.vx, this.vy);
+      if (o.knock && sp > D.knockFrom) {
+        o.down = true; o.downAt = time; o.fallA = Math.atan2(this.vy, this.vx);
+        this.vx *= 1 - D.knockLoss; this.vy *= 1 - D.knockLoss;
+        this.run.events.emit('chaseKnock', o.x, o.y, Math.min(0.3, sp / 1400), 'post');
+        continue;
       }
+      const nx = -h.nx, ny = -h.ny, rx = h.cx - this.x, ry = h.cy - this.y; // (the push: from the thing back to the car)
+      this.x += nx * h.pen; this.y += ny * h.pen;
+      const vcx = this.vx - this.yawRate * ry, vcy = this.vy + this.yawRate * rx, vn = vcx * nx + vcy * ny;
+      if (vn >= 0) continue;
+      const rn = rx * ny - ry * nx, j = (-(1 + D.kerbBounce) * vn) / (1 + (rn * rn) / k2);
+      this.vx += j * nx; this.vy += j * ny; this.yawRate += (j * rn) / k2;
+      const tx = -ny, ty = nx, vt = vcx * tx + vcy * ty, rt = rx * ty - ry * tx;
+      const jt = clamp(-vt / (1 + (rt * rt) / k2), -D.kerbRub * j, D.kerbRub * j);
+      this.vx += jt * tx; this.vy += jt * ty; this.yawRate += (jt * rt) / k2;
+      if (-vn > hit) { hit = -vn; hx = h.cx; hy = h.cy; }
     }
     if (hit > 40) { this._hurt(hit, time); this._hit(hx, hy, hit, 0, 'kerb'); }
   }
@@ -666,7 +719,7 @@ export class Chase {
     while (this.trafficNext < T.length && T[this.trafficNext].s < this.s + TT.ahead) {
       const t = T[this.trafficNext++];
       if (t.s < this.s - TT.behind) continue;
-      const [len, wide] = BODY[t.kind] || BODY.sedan;
+      const [len, wide] = t.size || BODY[t.kind] || BODY.sedan; // (D216: its model's own footprint)
       this.traffic.push({ id: ++trafficIds, kind: t.kind, look: t.look, s: t.s, d: t.d, lane: t.d, v: t.v || 0, v0: t.v || 0, dir: t.dir || (t.v < 0 || (!t.v && !t.turn && t.d > 0) ? -1 : 1), w: 0, spin: 0, turn: t.turn || 0, turn0: t.turn || 0, len, wide, el: len, ew: wide, hp: 1, dead: false, x: 0, y: 0, a: 0 });
     }
     for (let i = this.traffic.length - 1; i >= 0; i--) {
@@ -779,24 +832,13 @@ export class Chase {
 
   // ------------------------------------------------------------------ the knocks --------------------------------------
   /**
-   * The car's body against another (at (ox, oy), heading oa, len × wide): both as rows of circles along their lengths
-   * → the deepest touch { nx, ny (from the car to it), pen, cx, cy (the point on the car) } or null.
+   * The car's body against another (at (ox, oy), heading oa, len × wide) → the touch { nx, ny (from the car to it), pen,
+   * cx, cy (the touching corner) } or null. D216 (user: "the corners go into the other cars"): both the boxes they are
+   * drawn (they were rows of circles: the corners stood out of them).
    */
   _touch(ox, oy, oa, len, wide) {
-    const D = TASKS.chase.drive, out = this._hitA, r1 = D.wide / 2, o1 = (D.len - D.wide) / 3, r2 = wide / 2, o2 = Math.max(0, (len - wide) / 2);
-    const c1 = Math.cos(this.heading), s1 = Math.sin(this.heading), c2 = Math.cos(oa), s2 = Math.sin(oa);
-    let best = 0;
-    for (let i = -1.5; i <= 1.5; i += 1) {
-      const ax = this.x + c1 * o1 * i, ay = this.y + s1 * o1 * i;
-      for (let j = -1; j <= 1; j++) {
-        const bx = ox + c2 * o2 * j, by = oy + s2 * o2 * j, dx = bx - ax, dy = by - ay, dist = Math.hypot(dx, dy), pen = r1 + r2 - dist;
-        if (pen <= best) continue;
-        best = pen;
-        if (dist > 0.01) { out.nx = dx / dist; out.ny = dy / dist; } else { out.nx = c1; out.ny = s1; }
-        out.pen = pen; out.cx = ax + out.nx * r1; out.cy = ay + out.ny * r1;
-      }
-    }
-    return best > 0 ? out : null;
+    const D = TASKS.chase.drive;
+    return boxHit(this.x, this.y, this.heading, D.len / 2, D.wide / 2, ox, oy, oa, len / 2, wide / 2, this._hitA);
   }
 
   /**
@@ -841,7 +883,7 @@ export class Chase {
     }
     // the chasers' vehicles: rammed (the closing speed hurts them — a bike goes down at once), shoved aside
     for (const e of run.enemies) {
-      if (!e.alive) continue;
+      if (!e.alive) { if (e.wreck && e.vehicle) this._wreckTouch(e, time); continue; } // (D216: a wreck slid through the car)
       if (!e.drive) { this._runOver(e, time); continue; }
       if (Math.abs(e.x - this.x) > 230 || Math.abs(e.y - this.y) > 230) continue;
       const [len, wide] = BODY[e.vehicle] || BODY.suv;
@@ -892,6 +934,24 @@ export class Chase {
       if (rammed || time - (e.drive.sparkAt || -9) > 0.3) { e.drive.sparkAt = time; this._hit(hit.cx, hit.cy, close, 0, e.vehicle); } // (QA D190: not every step of a held touch)
     }
     void dt;
+  }
+
+  /**
+   * D216 (user: "the models go into one another"): a chaser's wreck sliding on (an SUV rolling, a bike on its side) is
+   * a body the car knocks as the traffic's — it slid through the car before.
+   */
+  _wreckTouch(e, time) {
+    const W = e.wreck;
+    if (Math.abs(e.x - this.x) > 230 || Math.abs(e.y - this.y) > 230) return;
+    const [len, wide] = BODY[e.vehicle] || BODY.suv;
+    const hit = this._touch(e.x, e.y, e.driveHeading ?? 0, len, wide);
+    if (!hit) return;
+    const R = this._bump(hit, W.vx, W.vy, MASS[e.vehicle] || 0.8);
+    e.x += hit.nx * R.push; e.y += hit.ny * R.push;
+    if (R.close <= 0) return;
+    W.vx += R.dvx; W.vy += R.dvy;
+    W.spin = clamp(W.spin + ((hit.cx - e.x) * R.dvy - (hit.cy - e.y) * R.dvx) / 1500, -7, 7);
+    if (R.close > 30) { this._hurt(R.close, time); this._hit(hit.cx, hit.cy, R.close, 0); }
   }
 
   /** D189: a man on foot in the car's way (the gate's agents, a roadblock's) — run down at speed. */
@@ -1052,7 +1112,10 @@ export class Chase {
     }
     for (const e of E) {
       if (!e.drive || !e.alive) continue;
-      const A = e.drive, [l, w] = BODY[e.vehicle] || BODY.suv, es = this.s + A.ra;
+      const A = e.drive, [l0, w0] = BODY[e.vehicle] || BODY.suv, es = this.s + A.ra;
+      // (D216: its room along / across the road as it is turned — swerving, its corners went into the parked cars)
+      const tt = (e.driveHeading ?? Math.atan2(A.rty, A.rtx)) - Math.atan2(A.rty, A.rtx), ct = Math.abs(Math.cos(tt)), st = Math.abs(Math.sin(tt));
+      const l = ct * l0 + st * w0, w = st * l0 + ct * w0;
       for (const c of this.traffic) {
         const ds = c.s - es, dd = c.d - A.rd;
         const ps = (l + c.el) / 2 - Math.abs(ds), pd = (w + c.ew) / 2 + 3 - Math.abs(dd);
@@ -1072,7 +1135,10 @@ export class Chase {
     e.wreck = { vx: this.vx * 0.6 + nx * close * 0.6, vy: this.vy * 0.6 + ny * close * 0.6, spin: (e.id % 2 ? -1 : 1) * (2 + close / 120), boomAt: this.run.lastTime + 0.7 + ((Math.abs(e.id) * 37) % 50) / 100 }; // (QA D190: by its id, no Math.random — its blast is heard by the AI: the run was not the same twice)
   }
 
-  /** The wrecks slide to a stop; an SUV's goes up (the blast's look and sound — no hurt: the FX only). */
+  /**
+   * The wrecks slide to a stop; an SUV's goes up (the blast's look and sound — no hurt: the FX only). D216: a sliding
+   * wreck stops against the traffic's cars and the road's edge (the pavement's, the houses' — it slid into them).
+   */
   _wrecks(dt, time) {
     for (const e of this.run.enemies) {
       const W = e.wreck;
@@ -1081,7 +1147,30 @@ export class Chase {
       const k = Math.exp(-1.6 * dt);
       W.vx *= k; W.vy *= k; W.spin *= Math.exp(-1.2 * dt);
       e.driveHeading = (e.driveHeading || 0) + W.spin * dt;
+      if (e.drive && (Math.abs(W.vx) + Math.abs(W.vy) > 4 || Math.abs(W.spin) > 0.05) && Math.abs(e.x - this.x) + Math.abs(e.y - this.y) < 2400) this._wreckStops(e, W);
       if (e.vehicle === 'suv' && W.boomAt && time >= W.boomAt) { W.boomAt = 0; W.burning = true; this.run.events.emit('grenadeBlast', 'frag', e.x, e.y, 150); }
+    }
+  }
+
+  /** D216: a sliding wreck against the traffic's cars (they stand: it stops at them) and the road's edge. */
+  _wreckStops(e, W) {
+    const [len, wide] = BODY[e.vehicle] || BODY.suv, T = this._wrA || (this._wrA = { nx: 0, ny: 0, pen: 0, cx: 0, cy: 0 });
+    for (const c of this.traffic) {
+      if (Math.abs(c.x - e.x) > 230 || Math.abs(c.y - e.y) > 230) continue;
+      const h = boxHit(e.x, e.y, e.driveHeading || 0, len / 2, wide / 2, c.x, c.y, c.a, c.len / 2, c.wide / 2, T);
+      if (!h) continue;
+      e.x -= h.nx * h.pen; e.y -= h.ny * h.pen;
+      const vn = W.vx * h.nx + W.vy * h.ny; // (its going into the car)
+      if (vn > 0) { W.vx -= h.nx * vn * 1.2; W.vy -= h.ny * vn * 1.2; W.spin *= 0.7; }
+    }
+    const R = this._roadOf(e), es = this.s + R.ra;
+    const walk = this.walk > 0 && !this.noWalk.some(([a, b]) => es >= a && es <= b);
+    const ct = Math.abs(Math.cos((e.driveHeading || 0) - Math.atan2(R.rty, R.rtx))), across = Math.abs(Math.sin((e.driveHeading || 0) - Math.atan2(R.rty, R.rtx))) * len + ct * wide;
+    const lim = (walk ? this.half + this.walk : this.half) - across / 2;
+    if (Math.abs(R.rd) > lim) {
+      const sd = Math.sign(R.rd), over = R.rd - sd * lim, vn = (W.vx * R.rnx + W.vy * R.rny) * sd;
+      e.x -= R.rnx * over; e.y -= R.rny * over; R.rd -= over;
+      if (vn > 0) { W.vx -= R.rnx * sd * vn * 1.3; W.vy -= R.rny * sd * vn * 1.3; W.spin *= 0.7; }
     }
   }
 
