@@ -81,7 +81,7 @@ export class ScopeView {
   /** May the scope be up now — a sniper rifle in his hands, free to aim. */
   can() {
     const g = this.game, r = g.run;
-    if (!r || !g.sm.is(STATES.RUNNING) || g.dialogueOpen || g.loading || r.over || !r.weapon || !g.renderer3d) return false;
+    if (!r || !g.sm.is(STATES.RUNNING) || g.dialogueOpen || g.comicOpen || g.loading || r.over || !r.weapon || !g.renderer3d) return false;
     const p = r.player;
     return p.alive && r.weapon.stats.cls === 'sniper' && !p.dodging && !p.takedown && !r.grenadeArmed && !r.transit && !(r.grenadePreview && r.grenadePreview.active);
   }

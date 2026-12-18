@@ -22,6 +22,7 @@ import { AI_TUNING } from '../data/humans.js';
 import { nextLevelId, isLastLevel, defaultLevelSelection, isLevelOpen } from '../systems/Campaign.js';
 import { CHEATS } from '../config/constants.js';
 import { applyCheatFlags, cheatAction, CHEAT_FLAGS } from '../systems/Cheats.js';
+import { COMIC_BEFORE, COMIC_ENDING, COMIC_MODES, comicSeenId, comicsOfLevel } from '../data/comics.js';
 
 export class Game {
   /** @param {HTMLCanvasElement} canvas2d input surface of the menus @param {HTMLCanvasElement} canvas3d level run */
@@ -72,6 +73,9 @@ export class Game {
     this.events = new GameEvents();  // presentation hooks: sound, particles, HUD
     this.run = null;                 // MissionRun of the current level attempt
     this.dialogueOpen = false;       // D88: set by ui/DialogueView while a dialogue is on screen (no simulation step)
+    this.comicOpen = false;          // D220: a story comic on screen (ui/ComicView) — no simulation step, no pause
+    /** @type {((ids: string[], done: (shown: boolean) => void, opts?: object) => boolean) | null} set by ui/ComicView */
+    this.comicPlayer = null;
     this.frameListeners = new Set();
     this.progress = new Progress();  // the only owner of the profile
     this.economy = this.progress;    // (legacy name read by a few UI parts: loadStatus)
@@ -83,10 +87,7 @@ export class Game {
       if (this.run) this.progress.recordLevelResult(this.run);
       this.sm.set(STATES.MAP_DEFEAT);
     });
-    this.events.on('mapVictory', () => {
-      if (this.run) this.progress.recordLevelResult(this.run);
-      this.sm.set(STATES.MAP_VICTORY);
-    });
+    this.events.on('mapVictory', () => this._onVictory());
 
     this.sm.onChange((next) => {
       if (next === STATES.RUNNING) this.input.clearPressed(); // edge presses made while frozen must not fire on resume
@@ -110,7 +111,7 @@ export class Game {
   update(dt) {
     if (this.loading) return; // D93: the level is still loading (its loading screen is up) — nothing moves yet
     // D132: a failed run may go on a moment after its end (run.liveUntil — the failure screen fading in over it)
-    if (!(this.sm.simulating || this._afterLive()) || this.dialogueOpen) return; // D88: a dialogue on screen — the game waits
+    if (!(this.sm.simulating || this._afterLive()) || this.dialogueOpen || this.comicOpen) return; // D88 / D220: a dialogue / a comic on screen — the game waits
     if (this.renderer3d && this.renderer3d.busy()) return; // shaders compiling / context lost: the game waits
     this.clock.advance(dt);
     if (this.run) {
@@ -132,7 +133,7 @@ export class Game {
   render(alpha, frameDt) {
     this.presentationTime += frameDt;
     if (this.sm.inMap && this.run && this.renderer3d) {
-      this.renderer3d.render(this.run, frameDt, this.clock.time, !this.loading && ((!this.sm.is(STATES.RUNNING) && !this._afterLive()) || !!this.dialogueOpen), alpha);
+      this.renderer3d.render(this.run, frameDt, this.clock.time, !this.loading && ((!this.sm.is(STATES.RUNNING) && !this._afterLive()) || !!this.dialogueOpen || this.comicOpen), alpha);
       if (this.loading) this._pollLoading();
     } else {
       this.viewport.ensure(); // menus: the still picture is CSS (#menuBg); only the input surface follows the size
@@ -181,6 +182,50 @@ export class Game {
   /** D128: dialogues read or skipped once never play again (the profile keeps them). */
   isDialogueSeen(id) { return this.progress.isDialogueSeen(id); }
   markDialoguesSeen(ids) { return this.progress.markDialoguesSeen(ids); }
+
+  /** The level won: the profile first, then (D220: after the finale's comic, by the choice made) the results. */
+  _onVictory() {
+    if (this.run) this.progress.recordLevelResult(this.run);
+    const r = this.run, end = r && COMIC_MODES.includes(r.modeId) ? (COMIC_ENDING[r.mapId] || {})[r.stats.ending] : null;
+    this._showComics(end ? [end] : [], () => this.sm.set(STATES.MAP_VICTORY), { ending: true });
+  }
+
+  /** D220: the comics due before a level — its story mode only, the ones never shown (kept in the same seen list). */
+  comicsBefore(levelId, modeId) {
+    if (!COMIC_MODES.includes(modeId)) return [];
+    return (COMIC_BEFORE[levelId] || []).filter((id) => !this.isDialogueSeen(comicSeenId(id)));
+  }
+
+  /** D220: the comics a level's card can show again (STORY): the ones already seen. */
+  comicsSeen(levelId) { return comicsOfLevel(levelId).filter((id) => this.isDialogueSeen(comicSeenId(id))); }
+
+  /** D220: the level card's STORY — its comics seen before, shown again; level select stays. */
+  replayComics(levelId) {
+    if (this.comicOpen || !this.sm.is(STATES.MAP_SELECT)) return false;
+    const ids = this.comicsSeen(levelId);
+    return ids.length > 0 && this._showComics(ids, () => true, { replay: true });
+  }
+
+  /**
+   * D220: comic pages on screen (ui/ComicView) — the game waits; `then` once they have faded out (the black still up:
+   * the screen changes under it). None due / no view → `then` at once (its result returned).
+   */
+  _showComics(ids, then, opts = null) {
+    const replay = !!(opts && opts.replay);
+    const list = replay ? ids : ids.filter((id) => !this.isDialogueSeen(comicSeenId(id)));
+    if (!list.length || !this.comicPlayer || this.comicOpen) return then();
+    this.comicOpen = true;
+    this.input.releaseAll();
+    const ok = this.comicPlayer(list, (shown) => {
+      this.comicOpen = false;
+      if (shown && !replay) this.markDialoguesSeen(list.map(comicSeenId)); // read or skipped: never again (STORY replays)
+      this.input.releaseAll();
+      this.loop.resetTiming();
+      if (this.renderer3d) this.renderer3d.pausedDrawn = false;
+      then();
+    }, opts);
+    return ok !== false;
+  }
 
   /** D165 (CHEATS only): a grey mock-up level (data/levels/index.js DEV_LEVELS) started from the main menu. */
   startDevLevel(id) {
@@ -234,8 +279,10 @@ export class Game {
   /** Starts the selected (unlocked) level with a fresh run in the selected mode. Guarded against a double start. */
   beginMap() {
     const level = getLevel(this.selectedMapId);
-    if (!this.sm.is(STATES.MAP_SELECT) || !level || !this.renderer3d || !this.isMapUnlocked(level.id)) return false;
-    return this._startRun(level, this.selectedModeId);
+    if (this.comicOpen || !this.sm.is(STATES.MAP_SELECT) || !level || !this.renderer3d || !this.isMapUnlocked(level.id)) return false;
+    const modeId = this.selectedModeId;
+    // D220: the story so far as a comic first (once); the level loads after it, under its black
+    return this._showComics(this.comicsBefore(level.id, modeId), () => this.sm.is(STATES.MAP_SELECT) && this._startRun(level, modeId));
   }
 
   /**
@@ -243,13 +290,19 @@ export class Game {
    * mode); were it not open, level select with it selected.
    */
   continueCampaign() {
-    if (!this.sm.is(STATES.MAP_VICTORY) || !this.run) return false;
+    if (this.comicOpen || !this.sm.is(STATES.MAP_VICTORY) || !this.run) return false;
     const next = nextLevelId(this.run.mapId);
-    this.exitToMenu();
     const open = !!next && this.isMapUnlocked(next);
-    this.selectedMapId = open ? next : defaultLevelSelection(this.progress.profile);
-    if (!this.sm.set(STATES.MAP_SELECT)) return false;
-    return open ? this.beginMap() || true : true;
+    const go = () => {
+      if (!this.sm.is(STATES.MAP_VICTORY)) return false;
+      this.exitToMenu();
+      this.selectedMapId = open ? next : defaultLevelSelection(this.progress.profile);
+      if (!this.sm.set(STATES.MAP_SELECT)) return false;
+      return open ? this.beginMap() || true : true;
+    };
+    // D220: the next level's comic over the results (then level select and the start, all under its black)
+    const modes = open ? this.availableModes(next) : [];
+    return this._showComics(open ? this.comicsBefore(next, modes.includes(this._modeId) ? this._modeId : modes[0]) : [], go);
   }
 
   /**
@@ -360,7 +413,7 @@ export class Game {
   }
 
   /** Pause from the level; resume returns there (02_SPEC §2, C3). */
-  pause() { return this.sm.set(STATES.PAUSED); }
+  pause() { return !this.comicOpen && this.sm.set(STATES.PAUSED); } // (D220: never under a comic)
 
   resume() { return this.sm.set(STATES.RUNNING); }
 

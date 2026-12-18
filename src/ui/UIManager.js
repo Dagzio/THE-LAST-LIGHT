@@ -128,6 +128,7 @@ export class UIManager {
   }
 
   openSettings() {
+    if (this.game.comicOpen) return; // D220: no pause under a comic
     const inGame = this.game.sm.inMap;
     if (inGame) this.game.pause();
     this.settings.prepare({ inGame });
@@ -137,6 +138,7 @@ export class UIManager {
   /** Page hidden / focus lost / phone rotated: a real pause, the same path as the Pause button (H5 §5, C3). */
   autoPause() {
     const sm = this.game.sm;
+    if (this.game.comicOpen) return; // D220: a comic waits by itself (its typing stops with the frames)
     if (sm.is(STATES.RUNNING)) this.openSettings();
   }
 
@@ -181,6 +183,7 @@ export class UIManager {
       case 'newGame': this.game.openMapSelect(); break;
       case 'backToMenu': this.game.backToMenu(); break;
       case 'beginMap': this.game.beginMap(); break;
+      case 'replayStory': this.game.replayComics(btn.dataset.mapId); break; // D220: the level card's STORY
       case 'openSettings': this.openSettings(); break;
       case 'closeSettings': this._close('settings'); break;
       case 'openCredits': this._open('credits'); break;
@@ -357,6 +360,20 @@ export class UIManager {
       badge.className = 'map-card-badge';
       badge.textContent = T('map.cleared');
       card.append(badge);
+    }
+    // D220: the level's story comic seen before — STORY shows it again
+    if (!locked && this.game.comicsSeen(map.id).length) {
+      const story = document.createElement('button');
+      story.className = 'map-card-story';
+      story.dataset.action = 'replayStory';
+      story.dataset.mapId = map.id;
+      story.setAttribute('aria-label', T('aria.story'));
+      story.title = T('aria.story');
+      story.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 5.6c3-1.3 6-1.1 9 .9 3-2 6-2.2 9-.9V19c-3-1.3-6-1.1-9 .9-3-2-6-2.2-9-.9z"/><path d="M12 6.5v13.4"/></svg>';
+      const label = document.createElement('span');
+      label.textContent = T('map.story');
+      story.append(label);
+      card.append(story);
     }
     grid.replaceChildren(card);
     // the name stays on one line: long names / languages shrink (H5: shrink, never wrap a label)

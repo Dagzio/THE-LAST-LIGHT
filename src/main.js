@@ -16,6 +16,7 @@ import { Game } from './core/Game.js';
 import { UIManager } from './ui/UIManager.js';
 import { HUD } from './ui/HUD.js';
 import { DialogueView } from './ui/DialogueView.js';
+import { ComicView } from './ui/ComicView.js';
 import { LoadingView } from './ui/LoadingView.js';
 import { TouchControls } from './ui/TouchControls.js';
 import { ScopeView } from './ui/ScopeView.js';
@@ -63,13 +64,14 @@ function wireCombatSounds(events, game) {
   // horn, the takedown thud and the re-pitched UI cues (spotted, suspicion, body found, weapon switch, door) are gone
   // (D132: the stealth lesson's failure screen comes 1 s later — its sound with it)
   events.on('mapDefeat', () => { if (game.run && game.run.checkpoint) setTimeout(() => { if (game.sm.is('MAP_DEFEAT')) Sfx.play('defeat'); }, 1000); else Sfx.play('defeat'); });
-  events.on('mapVictory', () => Sfx.play('victory'));
+  // (D220: with the results — after the finale's comic, not under it)
+  game.sm.onChange((s) => { if (s === STATES.MAP_VICTORY) Sfx.play('victory'); });
   // D132 (user file): the heartbeat while his health is critical (the blood frame strong); it fades out as he heals,
   // and stops when the level is not running (pause, a dialogue, the end) or he is dead
   let beat = null;
   game.onFrame(() => {
     const run = game.run, p = run && run.player;
-    const live = !!p && p.alive && game.sm.is(STATES.RUNNING) && !game.dialogueOpen && !game.loading;
+    const live = !!p && p.alive && game.sm.is(STATES.RUNNING) && !game.dialogueOpen && !game.comicOpen && !game.loading;
     const frac = p ? p.hp / p.maxHp : 1;
     if (beat && beat.done) beat = null;
     if (!beat && live && frac <= HEARTBEAT.from) beat = Sfx.loop(HEARTBEAT.sfx);
@@ -326,6 +328,7 @@ export function startGame(boot) {
   const ui = new UIManager(game);
   new HUD(game);
   new DialogueView(game); // D88 (before game.start: its keys come before the game's input)
+  new ComicView(game); // D220: the story comic between the levels
   new LoadingView(game); // D93: the level's loading screen
   new TouchControls(game);
 new ScopeView(game); // D174 / D175: the sniper rifle's scope — a magnifier ×2.5 over the aim

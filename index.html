@@ -384,6 +384,14 @@
   <!-- Save notice (damaged save restored / reset) -->
   <div class="toast" id="toast" role="status"></div>
 
+  <!-- D220 (user): the story comic between the levels — the page, the camera on each panel (the others dimmed), Kane's
+       caption typed in the panel's corner. Tap / Space: on; SKIP / Esc: the end. Over every screen, under the toast. -->
+  <div class="comic" id="comic" role="dialog" aria-modal="true" hidden>
+    <div class="comic-page" id="comicPage"><img class="comic-img" id="comicImg" alt="" draggable="false"><i class="comic-spot" id="comicSpot"></i></div>
+    <div class="comic-cap" id="comicCap" aria-live="polite"><p class="comic-text" id="comicText"></p></div>
+    <button class="dlg-btn dlg-skip comic-skip" id="comicSkip" data-nosfx data-i18n="dlg.skip"></button>
+  </div>
+
   <!-- ===== Settings (= pause in the game scene) ===== -->
   <div class="popup" id="popup-settings" role="dialog" aria-modal="true">
     <div class="panel settings-panel">
