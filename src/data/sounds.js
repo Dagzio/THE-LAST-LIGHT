@@ -24,6 +24,24 @@ export const SYNTH_KEEP = ['throw', 'levelUp'];
 export const MUSIC_FILES = [`${DIR}bg1.mp3`, `${DIR}bg2.mp3`];
 
 /**
+ * D221 (user files): music scenes — one track each, looped while its scene lasts; the playlist above is the scene
+ * 'main' (menus, levels, results). A change fades the playing track out (`out` s), then the next fades in (`in` s);
+ * back on 'main' the playlist track goes on from where it was left (platform/Music.js; the choice: core/musicScene.js).
+ */
+export const MUSIC_SCENES = { comics: `${DIR}comics.mp3`, stealth: `${DIR}stels.mp3`, boss: `${DIR}boss.mp3` };
+export const MUSIC_FADE = { out: 1.2, in: 2 };
+/**
+ * The story comic (D220) → 'comics'. The final level (the whole of it is the fight with Elliot) → 'boss'.
+ * The stealth levels (an alarm / being seen fails a task there) → 'stealth' now and then: rolled once a visit
+ * (a restart after a defeat keeps it), `chance` — the share of visits with it.
+ */
+export const MUSIC_BOSS_LEVELS = ['lighthouse'];
+export const MUSIC_STEALTH = {
+  levels: ['office', 'terminal', 'factory', 'bazaar', 'station', 'villa', 'lab', 'platform'],
+  chance: 0.5,
+};
+
+/**
  * One-shot SFX files: name → file. The name is the Sfx name — a file named like a synth recipe replaces it
  * (`click`, `buy`, `kill`, `flare`, `defeat`, `victory`, `boom`). Played at the file's own level (gain 1); long tails are
  * kept, the voice limits in the callers keep them from piling up.
