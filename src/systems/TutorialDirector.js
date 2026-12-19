@@ -239,6 +239,16 @@ export class TutorialDirector {
     }
   }
 
+  /**
+   * D222 (user: the M4A1 was taken before the pistol's and the MP5's targets were down): a chest with a gun stays shut
+   * until the lesson that lights it has come (MissionRun never offers it before).
+   */
+  crateLocked(pk) {
+    if (!WEAPONS[pk.item]) return false;
+    const i = this.steps.findIndex((s) => s.hl && s.hl.some((h) => h.pickup === pk.def.id));
+    return i > this.index;
+  }
+
   _onCrate(item) {
     const s = this.step;
     if (!s) return;

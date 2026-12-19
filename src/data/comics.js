@@ -1,7 +1,7 @@
 // D220 (user): the story between the levels as comic pages (the user's art, NEW/comics → tools/build-comics.py →
 // assets/comics/*.webp). A page is shown panel by panel: the camera moves onto each panel, its caption (Kane's own words)
-// is typed in the panel's corner faster than a dialogue; at the end the whole page, then a fade. Every comic plays once
-// (the profile's seen list, as the dialogues: read or skipped) — the level card's STORY button shows it again.
+// is typed in the panel's corner faster than a dialogue; at the end the whole page, then a fade. D222 (user): a level's
+// comic plays every time the level is started (the intro only once — the profile's seen list; a progress reset: again).
 import { COMIC_PANELS } from './comicPanels.js';
 
 /** Letters per second of a caption (the dialogues type at 55 — the comic's text faster, the user's request). */
@@ -27,10 +27,13 @@ export const COMICS = {
   p7t: { page: 'p7-take', caps: [['comic.p7.1', 'tl'], ['comic.p7t.2', 'tl'], ['comic.p7t.3', 'tr']] },
 };
 
-/** Before which level a comic plays (the story mission only; the ones seen are left out — office: the intro if missed). */
+/** Before which level a comic plays (the story mission only; office: the intro first if it was never seen). */
 export const COMIC_BEFORE = {
   training: ['p1'], office: ['p1', 'p2'], terminal: ['p3'], bazaar: ['p4'], chase: ['p5'], platform: ['p6'],
 };
+
+/** D222: the comics shown once only (read or skipped: never again until a progress reset) — the others every start. */
+export const COMIC_ONCE = ['p1'];
 
 /** The finale (the lighthouse): its comic by the choice made (run.stats.ending), before the results. */
 export const COMIC_ENDING = { lighthouse: { destroy: 'p7d', take: 'p7t' } };
@@ -45,10 +48,3 @@ export const comicImage = (id) => `assets/comics/${COMICS[id].page}.webp`;
 
 /** A comic's panels: [x0, y0, x1, y1] as parts of the page (0…1). */
 export const comicPanels = (id) => COMIC_PANELS[COMICS[id].page] || [];
-
-/** The comics a level's card can show again (seen ones): before it, and the finale's endings on the lighthouse. */
-export function comicsOfLevel(levelId) {
-  const own = (COMIC_BEFORE[levelId] || []).filter((id) => !(levelId === 'office' && id === 'p1'));
-  const end = COMIC_ENDING[levelId] ? Object.values(COMIC_ENDING[levelId]) : [];
-  return [...own, ...end];
-}

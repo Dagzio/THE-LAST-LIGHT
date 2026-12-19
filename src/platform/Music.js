@@ -17,7 +17,8 @@ export const Music = (() => {
   // Music bed (2026-11-09): a quiet bass loop under the tracks — same gain node (Hush / switch / suspend apply to it)
   let bed = null, bedBuf = null, bedSrc = null, bedLoading = false;
   // D221: scenes
-  let scenes = {}, fades = { out: 1.2, in: 2 };
+  let scenes = {}, vols = {}, fades = { out: 1.2, in: 2 };
+  const SILENT = 'none';              // D222: the scene of no music (the training ground: its sounds only)
   let scene = 'main', want = 'main';  // the scene of the track that plays (or is being started) / the scene asked for
   let fader = null;                   // the playing track's own gain (its fades)
   let mainAt = null;                  // { url, off } — the playlist track to come back to
@@ -42,7 +43,9 @@ export const Music = (() => {
     s.loop = loop;
     s.connect(g);
     g.connect(gain);
-    if (fadeNext) { g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + fades.in); }
+    const vol = scene === 'main' ? 1 : vols[scene] > 0 ? vols[scene] : 1; // D222: a scene track's level (MUSIC_GAIN)
+    if (fadeNext) { g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + fades.in); }
+    else g.gain.value = vol;
     fadeNext = false;
     // the playlist: the next track; a scene's track loops (should it stop anyway — it starts again)
     s.onended = () => { if (src === s) { src = null; cur = null; fader = null; if (scene === 'main') next(); else sync(); } };
@@ -94,6 +97,7 @@ export const Music = (() => {
       if (p.scene === name) { play(p.buf, p.off % p.buf.duration, p.url, p.loop); return; }
       if (p.scene === 'main') mainAt = { url: p.url, off: p.off };
     }
+    if (name === SILENT) return; // D222: no music here (the playlist's place kept for later)
     const at = name === 'main' ? mainAt : null;
     const url = name === 'main' ? (at && at.url) : scenes[name];
     if (!url) { if (name === 'main') next(); return; }
@@ -191,14 +195,17 @@ export const Music = (() => {
   return {
     ctx,
     sync,
-    /** `sceneFiles`: scene → its track's url (D221); `fade`: { out, in } seconds of a scene change. */
-    init(tracks, bedCfg = null, sceneFiles = {}, fade = null) {
-      list = shuffle(tracks.slice()); i = 0; bed = bedCfg; scenes = { ...sceneFiles };
+    /**
+     * `sceneFiles`: scene → its track's url (D221); `fade`: { out, in } seconds of a scene change; `gains`: scene → its
+     * track's level (D222: matched to the playlist's loudness; 1 — the file's own).
+     */
+    init(tracks, bedCfg = null, sceneFiles = {}, fade = null, gains = {}) {
+      list = shuffle(tracks.slice()); i = 0; bed = bedCfg; scenes = { ...sceneFiles }; vols = { ...gains };
       if (fade) fades = { out: Math.max(0.05, fade.out), in: Math.max(0.05, fade.in) };
     },
-    /** D221: 'main' or a scene of init(); cheap when it is the one asked for already (called every frame). */
+    /** D221: 'main', 'none' (D222: silence) or a scene of init(); cheap when already asked for (called every frame). */
     setScene(name) {
-      const n = name !== 'main' && scenes[name] ? name : 'main';
+      const n = name === SILENT || (name !== 'main' && scenes[name]) ? name : 'main';
       if (n === want) return;
       want = n;
       sync();

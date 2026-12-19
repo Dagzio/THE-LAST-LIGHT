@@ -49,11 +49,13 @@ export const PARKING = {
     W(1560, 2620, 1560, 2860, 'formwork'),
   ],
 
+  // D222 (user: the booth's clear glass slid out through its concrete sill — "normal doors that open"): hinged steel
+  // doors (`swing`), the booth's too
   doors: [
-    { id: 'svc_archive', x: 410, y: 1700, axis: 'x', width: 80, kind: 'metal', zones: ['archive', 'service_stairs'] },
-    { id: 'svc_parking', x: 440, y: 2230, axis: 'x', width: 80, kind: 'metal', zones: ['service_stairs', 'parking_w'] },
-    { id: 'booth', x: 1850, y: 2170, axis: 'x', width: 80, kind: 'glass', zones: ['booth', 'parking_ne'] },
-    { id: 'electrical', x: 1680, y: 2620, axis: 'x', width: 80, kind: 'metal', zones: ['parking', 'electrical'] },
+    { id: 'svc_archive', x: 410, y: 1700, axis: 'x', width: 80, kind: 'metal', swing: true, zones: ['archive', 'service_stairs'] },
+    { id: 'svc_parking', x: 440, y: 2230, axis: 'x', width: 80, kind: 'metal', swing: true, hinge: -1, zones: ['service_stairs', 'parking_w'] }, // (hinged on its west end: the way from the hall is clear)
+    { id: 'booth', x: 1850, y: 2170, axis: 'x', width: 80, kind: 'metal', swing: true, frame: 'alu', zones: ['booth', 'parking_ne'] },
+    { id: 'electrical', x: 1680, y: 2620, axis: 'x', width: 80, kind: 'metal', swing: true, zones: ['parking', 'electrical'] },
   ],
   openings: [
     { x: 2160, y: 1790, zones: ['sidewalk', 'street'] },
@@ -120,13 +122,13 @@ export const PARKING = {
     { type: 'safety_box_red', x: 546.5, y: 1960, rot: 1 }, { type: 'wall_case_yellow', x: 547, y: 1990, rot: 1 },
     { type: 'lidded_bin', x: 535, y: 2150 }, { type: 'cargo_box', x: 280, y: 2190 }, { type: 'carton', x: 298, y: 2196 },
     ...[1800, 2050].map((y) => ({ type: 'strip_light', x: 262.5, y, rot: 3 })),
-    // --- on the walls: cold strip lights, louvers, the lift (out of service) by the stair door, card readers
+    // --- on the walls: cold strip lights, louvers, card readers (D222, user: the lift's doors beside the stair door — a
+    // second door in that wall — gone, with their reader)
     ...[850, 1150, 1450].map((x) => ({ type: 'strip_light', x, y: 2002.5, rot: 0 })),
     ...[700, 1100].map((x) => ({ type: 'strip_light', x, y: 2847.5, rot: 2 })),
     { type: 'strip_light', x: 262.5, y: 2520, rot: 3 }, { type: 'strip_light', x: 2127.5, y: 2520, rot: 1 },
     { type: 'strip_light', x: 1880, y: 2847.5, rot: 2 },
     { type: 'louver_tall', x: 640, y: 2001.5, rot: 0 }, { type: 'louver_wide', x: 1650, y: 2001.5, rot: 0 },
-    { type: 'lift_doors', x: 320, y: 2243, rot: 0 }, { type: 'card_reader', x: 372, y: 2241.5, rot: 0 },
     { type: 'card_reader', x: 1630, y: 2608.5, rot: 2 },
     { type: 'wall_case_yellow', x: 262.5, y: 2300, rot: 3 }, { type: 'service_panel', x: 1450, y: 2848.5, rot: 2 },
   ],
@@ -142,6 +144,14 @@ export const PARKING = {
     { t: 'scuff', x: 1400, y: 2250, w: 120 }, { t: 'scuff', x: 700, y: 2720, w: 110, r: 0.8 },
     { t: 'coffee', x: 900, y: 2110, w: 46 }, { t: 'coffee', x: 1180, y: 2500, w: 40, r: 1.2 },
   ],
+  // D222 (user: "the roads as on the container terminal"): the street's asphalt worn as the terminal's (its tyre tracks,
+  // oil, the kerbs' grime, cracks, patches: tools/build-road-wear.py) and painted — the edge lines (the south one broken
+  // by the ramp's mouth), the dashed centre line
+  overlays: [{ tex: 'marseille/road_wear.webp', rect: [1960, 1790, 2360, 1990], tile: 620 }],
+  paint: [
+    { x: 2160, y: 1798, w: 400, d: 3.5 }, { x: 2250, y: 1982, w: 220, d: 3.5 },
+    ...[2000, 2130, 2260].map((x) => ({ x, y: 1890, w: 72, d: 3.5 })),
+  ],
   lights: [
     { x: 1900, y: 2760, kind: 'dim', sx: 1.6, sz: 1.2 }, // the electrical room's one lamp
     { x: 2050, y: 2200, kind: 'dim', sx: 0.8, sz: 1.8 },  // the ramp
@@ -150,7 +160,8 @@ export const PARKING = {
   // the night shift in the parking (Ardent's guards, as upstairs)
   enemies: [
     // (posts kept off the doors — a door opens for anyone standing near it)
-    { type: 'thug', x: 1866, y: 2072, angle: -Math.PI / 2, busy: true },                                                      // in the booth, at the monitors (his back to the door)
+    // in the booth, at the desk's drawers (his back to the door; D222, user: he stood a step away from the desk)
+    { type: 'thug', x: 1840, y: 2080, angle: -Math.PI / 2, busy: true },
     { type: 'gunman', x: 700, y: 2290, angle: 0, patrol: [[700, 2290, 2, Math.PI / 2], [1650, 2290, 2, Math.PI / 2]] },     // the north aisle
     { type: 'thug', x: 420, y: 2700, angle: 0, patrol: [[420, 2700, 2.5, Math.PI / 2], [1400, 2700, 2.5, -Math.PI / 2]] },   // the south aisle
     { type: 'thug', x: 520, y: 2340, angle: 0, patrol: [[520, 2340, 3, Math.PI / 2], [700, 2350, 2, 0]] },                 // near the stair door

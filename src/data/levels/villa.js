@@ -448,11 +448,13 @@ export const VILLA = {
     // --- the mountain (8): the road's patrols, the post's guard (his pass), the parking, the garage, the locker room
     { type: 'villaGuard', x: 553, y: 2520, angle: -PI / 2, torch: true, patrol: [[553, 2520, 3, -PI / 2], [607, 2330, 0], [418, 2176, 0], [300, 2140, 3, PI], [180, 1940, 2, -PI / 2], [300, 2140, 2, 0], [418, 2176, 0], [607, 2330, 0]] }, // (D200: along the road — the rocks between the hairpins are solid now)
     { type: 'villaGuard', x: 640, y: 1720, angle: PI, patrol: [[640, 1720, 4, PI], [300, 1760, 3, PI / 2]] },
-    { type: 'villaGuard', x: 1010, y: 1790, angle: PI, tag: 'post', busy: true, carries: 'pass' }, // the post's guard at the barrier, looking down the road (D199: the pass on him — taken from his body)
+    // the post's guard at the barrier, looking down the road (D199: the pass on him — taken from his body); D222 (user:
+    // busy at nothing) — at the barrier's post, his hands on its box
+    { type: 'villaGuard', x: 1031, y: 1813, angle: PI, tag: 'post', busy: true, carries: 'pass' },
     { type: 'villaGuard', x: 1300, y: 1880, angle: 0, patrol: [[1300, 1880, 3, -PI / 2], [2050, 1880, 3, -PI / 2], [2050, 1950, 2, PI / 2]] },
     { type: 'villaGuard', x: 2140, y: 2300, angle: PI / 2, patrol: [[2140, 2300, 3, PI / 2], [2140, 2700, 3, -PI / 2]] },
     { type: 'villaGuard', x: 1300, y: 2400, angle: 0, patrol: [[1300, 2400, 3, PI / 2], [1600, 2690, 3, PI], [1100, 2660, 3, -PI / 2]] },
-    { type: 'villaGuard', x: 1720, y: 2330, angle: -PI / 2, busy: true }, // at the workbench
+    { type: 'villaGuard', x: 1787, y: 2445, angle: -PI / 2, busy: true }, // at the workbench (D222, user: he faced a bare wall away from it)
     { type: 'villaGuard', x: 1650, y: 2130, angle: PI, patrol: [[1650, 2130, 4, PI], [1000, 2130, 4, 0]] },
     // --- the reception (9 + the chief): at the private lift, the office's door, the auction hall's doors; the halls'
     // walkers; the officers who check passes up close

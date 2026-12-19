@@ -1,7 +1,7 @@
 // Game start (imported by boot.js after the preload): wires platform services, the runtime and the UI.
 // No globals are created (except window.__game while the dev viewer or the test cheats are on — never in a release).
 import { DEBUG_ENABLED, DEBUG_MODELS, CHEATS } from './config/constants.js';
-import { MUSIC_FILES, MUSIC_SCENES, MUSIC_FADE, SFX_FILES, AUDIO_DIR, ENEMY_KILL_SFX, FOOTSTEPS, STEP_SETS, CARPET_FLOORS, CARPET_PROPS, SOFT_FLOORS, FOOTSTEP_GAIN, PLAYER_HURT_SFX, HEARTBEAT, LEVEL_SFX, AMBIENCE, SHUTTER, ENGINE, WADE_HEARD, SNOW_FLOORS, BOMB_TICK, STEALTH_CUES, engineGrainAt, weaponSounds } from './data/sounds.js';
+import { MUSIC_FILES, MUSIC_SCENES, MUSIC_FADE, MUSIC_GAIN, SFX_FILES, AUDIO_DIR, ENEMY_KILL_SFX, FOOTSTEPS, STEP_SETS, CARPET_FLOORS, CARPET_PROPS, SOFT_FLOORS, FOOTSTEP_GAIN, PLAYER_HURT_SFX, HEARTBEAT, LEVEL_SFX, AMBIENCE, SHUTTER, ENGINE, WADE_HEARD, SNOW_FLOORS, BOMB_TICK, STEALTH_CUES, engineGrainAt, weaponSounds } from './data/sounds.js';
 const ENGINE_AT = { pos: 0, rate: 1 }; // D199: the engine's grain spot (reused)
 import { propBox } from './data/props.js';
 import { STATES } from './core/GameStateMachine.js';
@@ -323,7 +323,7 @@ function wireCameraShake(game) {
 /** @param {{loaded: Promise<void>, shownAt: number}} boot */
 export function startGame(boot) {
   installBrowserHygiene();
-  Music.init(MUSIC_FILES, null, MUSIC_SCENES, MUSIC_FADE);
+  Music.init(MUSIC_FILES, null, MUSIC_SCENES, MUSIC_FADE, MUSIC_GAIN);
 
   const game = new Game(document.getElementById('world'), document.getElementById('world3d'));
   const sceneOf = createMusicScenes(); // D221: the comic's / the stealth's / the boss's music — one look a frame

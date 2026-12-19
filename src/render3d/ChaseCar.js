@@ -30,6 +30,24 @@ function deckY(x) {
   return BODY[BODY.length - 1][3];
 }
 
+/**
+ * D222 (user: "the cars' fronts and backs square, unreal — real models, rounded, real sizes"): the body kinds of the
+ * code-built car — where its cabin begins and ends (the rear window's foot XA, the roof's back X1, the middle pillar XB,
+ * the roof's front X2, the windscreen's foot XC), the roof's height YR, the cabin's half width at its foot / top
+ * (HB / HT), `lift` — the whole body raised (an SUV, a van: their clearance), the wheels' radius; a van's rear sides
+ * and back panels (no glass). In the sedan's own units (140 long); YR is set per car from its real height.
+ */
+export const CAR_SHAPES = {
+  sedan: {},
+  hatch: { X1: -51, XA: -64.5, XB: -8, lift: 2 },
+  compact: { X1: -49, XA: -64, XB: -8, X2: 12, XC: 30, lift: 2 },
+  wagon: { X1: -60, XA: -67.5 },
+  coupe: { X1: -27, XA: -50, XB: -4, X2: 6, XC: 29, HT: 19.5 },
+  suv: { X1: -58, XA: -67, X2: 13, XC: 30, HT: 22.5, lift: 4, wheelR: 12.5 },
+  van: { X1: -67, XA: -69.4, XB: 14, X2: 34, XC: 50, HB: 27.6, HT: 25.8, lift: 5, wheelR: 12, panels: true },
+};
+const SHAPE0 = { XA: -45, X1: -30, XB: -6, X2: 10, XC: 27, YR: 43.4, HB: 26.6, HT: 20.5, lift: 0, wheelR: SEDAN_WHEEL.r, panels: false, lightbar: false };
+
 class Mesher {
   constructor() { this.pos = []; this.nor = []; this.col = []; this.c = new THREE.Color(); }
 
@@ -81,15 +99,15 @@ class Mesher {
   }
 }
 
-/** A wheel round its own middle (its axle along z): the tyre, the rim's two faces, the hub. */
-function wheelParts(M, x, y, z) {
-  const W = SEDAN_WHEEL;
-  M.add(new THREE.CylinderGeometry(W.r, W.r, 9, 18).rotateX(Math.PI / 2).translate(x, y, z), TYRE);
-  M.add(new THREE.CylinderGeometry(6.6, 6.6, 9.5, 14).rotateX(Math.PI / 2).translate(x, y, z), RIM);
-  M.add(new THREE.CylinderGeometry(2.2, 2.2, 10, 8).rotateX(Math.PI / 2).translate(x, y, z), TRIM);
-  for (let k = 0; k < 5; k++) { // the spokes' gaps (dark, on both faces)
-    const a = (k / 5) * Math.PI * 2, sx = Math.cos(a) * 4.3, sy = Math.sin(a) * 4.3;
-    for (const sd of [-1, 1]) M.box(1.7, 1.7, 0.4, x + sx, y + sy, z + sd * 4.75, BLACK);
+/** A wheel round its own middle (its axle along z): the tyre, the rim's two faces, the hub (D222: `r` its radius). */
+function wheelParts(M, x, y, z, r = SEDAN_WHEEL.r) {
+  const k = r / SEDAN_WHEEL.r;
+  M.add(new THREE.CylinderGeometry(r, r, 9, 18).rotateX(Math.PI / 2).translate(x, y, z), TYRE);
+  M.add(new THREE.CylinderGeometry(6.6 * k, 6.6 * k, 9.5, 14).rotateX(Math.PI / 2).translate(x, y, z), RIM);
+  M.add(new THREE.CylinderGeometry(2.2 * k, 2.2 * k, 10, 8).rotateX(Math.PI / 2).translate(x, y, z), TRIM);
+  for (let n = 0; n < 5; n++) { // the spokes' gaps (dark, on both faces)
+    const a = (n / 5) * Math.PI * 2, sx = Math.cos(a) * 4.3 * k, sy = Math.sin(a) * 4.3 * k;
+    for (const sd of [-1, 1]) M.box(1.7 * k, 1.7 * k, 0.4, x + sx, y + sy, z + sd * 4.75, BLACK);
   }
 }
 
@@ -97,7 +115,14 @@ function wheelParts(M, x, y, z) {
  * → { body: BufferGeometry, wheel: BufferGeometry (a front wheel round its own middle), material }. D199: `paint` — the body's
  * colours ({ base, hi, lo, dark, flank }: a parked car's own), `openWindow` — the front passenger's window down (Lyra's).
  */
-export function buildSedan(paint = SILVER, openWindow = true) {
+export function buildSedan(paint = SILVER, openWindow = true) { return buildCar(paint, { openWindow }); }
+
+/**
+ * D222: a car of any body kind (CAR_SHAPES; `shape` — its numbers over the sedan's), `wheelsAll` — the front wheels in the
+ * body too (a parked car). → { body, wheel, material, sky, high } (`high` — its roof's top, its own units).
+ */
+export function buildCar(paint = SILVER, opts = {}) {
+  const S = { ...SHAPE0, ...(opts.shape || {}) }, openWindow = !!opts.openWindow, lift = S.lift || 0, WR = S.wheelR;
   PAINT = paint.base; PAINT_HI = paint.hi; PAINT_LO = paint.lo; PAINT_DARK = paint.dark; FLANK = paint.flank;
   const M = new Mesher();
   // ---- the body: rings along its length, smooth
@@ -128,15 +153,16 @@ export function buildSedan(paint = SILVER, openWindow = true) {
     for (let j = 0; j + 1 < NJ; j++) M.tri(c, r[j], r[j + 1], PAINT, ringCol[j], ringCol[j + 1], [c[0] - sg * 10, c[1], 0]);
   }
   // ---- the cabin on it
-  const XA = -45, X1 = -30, XB = -6, X2 = 10, XC = 27, YR = 43.4, HB = 26.6, HT = 20.5, mid = [-8, 34, 0];
+  const { XA, X1, XB, X2, XC, YR, HB, HT } = S, mid = [-8, (YR + 24) / 2, 0];
   const base = (x, s) => [x, deckY(x) - 0.4, s * HB], top = (x, s) => [x, YR, s * HT], crown = (x) => [x, YR + 0.9, 0];
+  const REAR = S.panels ? PAINT_LO : GLASS_LO, REAR_HI = S.panels ? PAINT : GLASS_HI; // (D222: a van's back doors, its load sides — panels)
   for (const s of [-1, 1]) {
     M.quad(top(X1, s), top(X2, s), crown(X2), crown(X1), PAINT, PAINT, PAINT_HI, PAINT_HI, mid);      // the roof (its crown)
     M.quad(top(X2, s), [XC, deckY(XC) - 0.4, s * HB], [XC, deckY(XC) - 0.4, 0], crown(X2), GLASS_LO, GLASS_HI, GLASS_HI, GLASS_LO, mid); // the windscreen
-    M.quad(top(X1, s), [XA, deckY(XA) - 0.4, s * HB], [XA, deckY(XA) - 0.4, 0], crown(X1), GLASS_LO, GLASS_HI, GLASS_HI, GLASS_LO, mid); // the rear window
+    M.quad(top(X1, s), [XA, deckY(XA) - 0.4, s * HB], [XA, deckY(XA) - 0.4, 0], crown(X1), REAR, REAR_HI, REAR_HI, REAR, mid); // the rear window
     M.tri(base(XA, s), base(X1, s), top(X1, s), PAINT, PAINT, PAINT, mid);                                // the rear pillar
     const open = openWindow && s > 0; // (the front passenger's window: down — the hero in it)
-    M.quad(base(X1, s), base(XB - 2, s), top(XB - 2, s), top(X1, s), GLASS_HI, GLASS_HI, GLASS_LO, GLASS_LO, mid); // the rear door's glass
+    M.quad(base(X1, s), base(XB - 2, s), top(XB - 2, s), top(X1, s), REAR_HI, REAR_HI, REAR, REAR, mid); // the rear door's glass
     M.quad(base(XB - 2, s), base(XB + 2, s), top(XB + 2, s), top(XB - 2, s), PAINT, PAINT, PAINT, PAINT, mid);     // the middle pillar
     M.quad(base(XB + 2, s), base(X2, s), top(X2, s), top(XB + 2, s), open ? CABIN : GLASS_HI, open ? CABIN : GLASS_HI, open ? CABIN : GLASS_LO, open ? CABIN : GLASS_LO, mid);
     M.tri(base(X2, s), base(XC, s), top(X2, s), open ? CABIN : GLASS_HI, open ? CABIN : GLASS_HI, open ? CABIN : GLASS_LO, mid);
@@ -157,11 +183,10 @@ export function buildSedan(paint = SILVER, openWindow = true) {
     for (const x of [12, -19]) M.box(3.4, 1, 0.6, x, 24.6, s * 29.3, CHROME);                            // handles
     M.box(104, 3, 0.5, -1, 9.6, s * 28.9, TRIM);                                                         // the sill
     for (const x of [SEDAN_WHEEL.x, -SEDAN_WHEEL.x]) { // the arches (dark half rounds on the sides)
-      const g = new THREE.CircleGeometry(13.4, 14, 0, Math.PI);
+      const g = new THREE.CircleGeometry(WR + 2.9, 14, 0, Math.PI);
       if (s < 0) g.rotateY(Math.PI);
       M.add(g.translate(x, SEDAN_WHEEL.y - 1, s * 29.16), BLACK);
     }
-    wheelParts(M, -SEDAN_WHEEL.x, SEDAN_WHEEL.y, s * SEDAN_WHEEL.z);                                      // the rear wheels
     M.box(0.8, 0.45, 15, 25.4, deckY(25.4) + 0.75, s * 9.5, BLACK);                                      // a wiper
   }
   M.box(4.4, 7, 55, 68.4, 12.4, 0, TRIM); M.box(1.2, 5.4, 22, 70.3, 19.2, 0, BLACK); M.box(1, 2.6, 30, 70.6, 10.6, 0, BLACK); // the front bumper, the grille, the intake
@@ -170,16 +195,44 @@ export function buildSedan(paint = SILVER, openWindow = true) {
   M.add(new THREE.CylinderGeometry(1.7, 1.7, 5, 8).rotateZ(Math.PI / 2).translate(-70.5, 8.6, -15), CHROME); // the exhaust
   M.box(0.7, 0.35, 52, 28.4, deckY(28.4) + 0.15, 0, PAINT_DARK);   // the bonnet's back edge (the scuttle)
   M.box(0.6, 0.35, 44, 63.5, deckY(63.5) + 0.15, 0, PAINT_DARK);   // …its front edge
-  M.box(0.6, 0.35, 50, -46.5, deckY(-46.5) + 0.15, 0, PAINT_DARK); // the boot's lid
+  if (XA > -50) M.box(0.6, 0.35, 50, -46.5, deckY(-46.5) + 0.15, 0, PAINT_DARK); // the boot's lid (a saloon's)
   M.box(0.6, 0.35, 46, -66, deckY(-66) + 0.2, 0, PAINT_DARK);
+  if (S.lightbar) { // D222: a police car's light bar across its roof (its lamps flash: render3d/LevelFx.js)
+    M.box(9, 2.6, 34, -6, YR + 2.2, 0, TRIM);
+    for (const s of [-1, 1]) M.box(7.4, 2.4, 13, -6, YR + 2.6, s * 8.6, 0x1d4fd8);
+  }
+  // D222: a body on longer legs (an SUV, a van) — all of it raised, its wheels bigger
+  if (lift) for (let i = 1; i < M.pos.length; i += 3) M.pos[i] += lift;
+  for (const s of [-1, 1]) {
+    wheelParts(M, -SEDAN_WHEEL.x, WR, s * SEDAN_WHEEL.z, WR);                                             // the rear wheels
+    if (opts.wheelsAll) wheelParts(M, SEDAN_WHEEL.x, WR, s * SEDAN_WHEEL.z, WR);                          // (parked: the front pair too)
+  }
   const body = M.build();
   PAINT = SILVER.base; PAINT_HI = SILVER.hi; PAINT_LO = SILVER.lo; PAINT_DARK = SILVER.dark; FLANK = SILVER.flank; // (the module's own silver back)
   const W = new Mesher();
-  wheelParts(W, 0, 0, 0);
+  wheelParts(W, 0, 0, 0, WR);
   const wheel = W.build();
   const sky = skyTexture();
   const material = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x4c525a, envMap: sky, combine: THREE.MixOperation, reflectivity: 0.12 });
-  return { body, wheel, material, sky };
+  return { body, wheel, material, sky, high: YR + lift + 0.9 };
+}
+
+/**
+ * D222: a car's geometry sized as a real one — `spec` { kind, paint: [base, hi, lo, dark, flank], police }, `len` / `wide` /
+ * `high` in game units (1 m ≈ 30): one scale for its length and height (round wheels), its width its own; the roof put
+ * where its height wants it. Its nose +x, its foot at y 0, all four wheels in it. → { geo, material, sky }.
+ */
+export function buildCarSized(spec, len, wide, high) {
+  const k = len / SEDAN_SIZE.len, sh = { ...(CAR_SHAPES[spec.kind] || {}) };
+  if (spec.police) sh.lightbar = true;
+  const lift = sh.lift || 0;
+  sh.YR = Math.max(lift + 30, high / k - lift - 0.9); // (its roof: the real height over the scale)
+  const [base, hi, lo, dark, flank] = spec.paint;
+  const r = buildCar({ base, hi, lo, dark, flank }, { shape: sh, wheelsAll: true });
+  r.wheel.dispose();
+  r.body.scale(k, k, wide / SEDAN_SIZE.wide);
+  r.body.computeBoundingSphere();
+  return { geo: r.body, material: r.material, sky: r.sky };
 }
 
 /**

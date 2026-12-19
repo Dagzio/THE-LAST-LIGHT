@@ -18,7 +18,8 @@ import { VIEW_ATLASES, propViewTexture } from './propViews.js';
 import { OFFICE_BUILDS } from './officeBuilds.js';
 import { sceneTexture } from './OfficeScene.js';
 import { VEHICLE_HULLS } from '../data/vehicleHulls.js';
-import { buildSedan, SEDAN_SIZE, SEDAN_WHEEL } from './ChaseCar.js';
+import { buildSedan, buildCarSized, SEDAN_SIZE, SEDAN_WHEEL } from './ChaseCar.js';
+import { CAR_LOOKS } from '../data/carLooks.js'; // D222
 import { TASKS } from '../data/tasks.js';
 
 const SKIDS = 700, SMOKE = 140, GLOW = 160, CONES = 40, SPARKS = 120;
@@ -63,8 +64,12 @@ export class ChaseVehicles {
     this.smokeAcc = 0;
   }
 
-  /** A car body of an atlas' hull (null when the atlas or its hull is not there). */
+  /**
+   * A car body of an atlas' hull (null when the atlas or its hull is not there). D222 (user: "the cars' fronts and backs
+   * square — real, rounded models of real sizes"): a car of data/carLooks.js is the code-built one of its kind / paint.
+   */
   _hull(key, tint, lift = 1) {
+    if (CAR_LOOKS[key]) return this._car(key);
     const [atlas, view] = key.split('/'), A = VIEW_ATLASES[atlas], item = A && A.items[view];
     if (!item) return null;
     let g = this.geos.get(key);
@@ -83,6 +88,22 @@ export class ChaseVehicles {
     let m = this.mats.get(mk);
     if (!m) { m = new THREE.MeshLambertMaterial({ map: propViewTexture(4, atlas), color: tint, alphaTest: 0.5 }); m.color.multiplyScalar(lift); this.mats.set(mk, m); }
     const mesh = new THREE.Mesh(g.geo, m);
+    mesh.castShadow = true;
+    mesh.userData.size = g;
+    return mesh;
+  }
+
+  /** D222: a traffic / chaser car built in code (its nose +x, sized as a real one), its geometry kept per look. */
+  _car(key) {
+    const L = CAR_LOOKS[key];
+    let g = this.geos.get(key);
+    if (!g) {
+      const [len, wide, high] = L.size, r = buildCarSized(L, len, wide, high);
+      if (!this.carMat) { this.carMat = r.material; this.carSky = r.sky; } else { r.material.dispose(); r.sky.dispose(); }
+      g = { geo: r.geo, len, wide, high };
+      this.geos.set(key, g);
+    }
+    const mesh = new THREE.Mesh(g.geo, this.carMat);
     mesh.castShadow = true;
     mesh.userData.size = g;
     return mesh;

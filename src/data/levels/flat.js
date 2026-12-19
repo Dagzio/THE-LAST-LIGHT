@@ -164,14 +164,52 @@ const BLOCKS = [
   { rect: [979, 1663, 1098, 1666], h: 11, wall: 'masonry', roof: 'flat', top: 'sidewalk', lip: false },
   { rect: [1437, 1663, 1740, 1666], h: 11, wall: 'masonry', roof: 'flat', top: 'sidewalk', lip: false },
 ];
-/** D157: their street fronts — a row of shuttered windows under the eaves. */
+/**
+ * D222 (user: "the houses a storey high: down the stairs he went into a cellar — from the street only one storey"): the
+ * street lies as far below each floor's slice as that floor is up — under the 4th (A) three storeys down, under the 3rd
+ * (B) two, at the ground floor (C) its own level; the houses between the slices reach over it (the steps between its
+ * stretches behind them), the fronts under the 4th and the 3rd floors go down to it, a row of windows a storey, and the
+ * lanes between the houses are as deep (level.outY). The floors themselves stay where they are — the game on them is
+ * the same: all this is render only (nobody walks the street).
+ */
+const STOREY = 90;
+const STREET = [{ x0: -140, x1: 472, base: -3 * STOREY }, { x0: 588, x1: 979, base: -2 * STOREY }, { x0: 1098, x1: 1740, base: 0 }];
+const LANES_Y = -3 * STOREY - 5;
+const streetBase = (x) => { const s = STREET.find((q) => x >= q.x0 - 0.5 && x <= q.x1 + 0.5); return s ? s.base : 0; };
+const BETWEEN = [[472, 588], [979, 1098]]; // (the houses between the slices)
+function sinkStreet(blocks) {
+  const out = [];
+  for (const B of blocks) {
+    const [x0, y0, x1, y1] = B.rect;
+    if (y0 >= 1600 && x1 - x0 > 1500) { // a layer of the street right across: a piece a stretch, at its depth
+      for (const s of STREET) out.push({ ...B, rect: [s.x0, y0, s.x1, y1], h: B.h + s.base });
+      continue;
+    }
+    if (y0 >= 1600 && y1 <= 1700 && B.h <= 12) { // a socle at a house's foot: on its stretch of the street
+      if (BETWEEN.some(([a, b]) => x0 >= a && x1 <= b)) continue;
+      out.push({ ...B, h: B.h + streetBase((x0 + x1) / 2) });
+      continue;
+    }
+    if (BETWEEN.some(([a, b]) => x0 === a && x1 === b)) { out.push({ ...B, rect: [x0, y0, x1, 1960] }); continue; } // over the street
+    out.push(B);
+  }
+  // the fronts under the 4th and the 3rd floors, from their floor down to their street
+  out.push({ rect: [93, 1654, 472, 1668], h: -1, wall: 'limestone', roof: 'flat', lip: false });
+  out.push({ rect: [588, 1654, 979, 1668], h: -1, wall: 'limestone', roof: 'flat', lip: false });
+  return out;
+}
+const HOUSES = sinkStreet(BLOCKS);
+
+/** D157: their street fronts — a row of shuttered windows under the eaves (D222: a row a storey down to the street). */
 function blockWindows() {
   const out = [];
-  for (const B of BLOCKS) {
+  for (const B of HOUSES) {
     const [x0, , x1, y1] = B.rect, n = Math.floor((x1 - x0 - 30) / 95);
     if (n < 1 || B.h < 70) continue;
-    const step = (x1 - x0) / n;
-    for (let k = 0; k < n; k++) out.push({ type: 'mf_window_facade', x: x0 + step * (k + 0.5), y: y1 + 0.75, rot: FACE_S, elev: B.h - 68 });
+    const step = (x1 - x0) / n, low = y1 >= 1600 && y1 < 1700 ? streetBase((x0 + x1) / 2) : B.h - 1;
+    for (let e = B.h - 68; e >= low + 14; e -= STOREY) {
+      for (let k = 0; k < n; k++) out.push({ type: 'mf_window_facade', x: x0 + step * (k + 0.5), y: y1 + 0.75, rot: FACE_S, elev: e });
+    }
   }
   return out;
 }
@@ -200,7 +238,11 @@ export const FLAT = {
   doorHeight: 66, // D156: a doorway's head — the wall goes on above it (render3d/OfficeScene.js lintels)
   doorCasing: { max: 110 }, // D216 (user: "every doorway — its frame"): the flat's wooden casings
   outside: 'setts', // D157: the street below between the houses (no black void)
-  blocks: BLOCKS,   // D157: the neighbouring houses
+  outY: LANES_Y,    // D222: the lanes between the houses — the street's depth under the 4th floor
+  // D222 (user: "the roads as on the container terminal"): the carriageway's wear (one lane: tools/build-road-surfaces.py)
+  // over each stretch of the street at its depth (over its slab's top, 0.3)
+  overlays: STREET.map((s) => ({ tex: 'marseille/road_wear_lane.webp', rect: [s.x0, 1700, s.x1, 1757], tile: 620, elev: s.base + 0.3, opacity: 0.8 })),
+  blocks: HOUSES,   // D157: the neighbouring houses (D222: the street sunk under the upper floors)
   wallThickness: 14,
   buildingRect: [100, 1220, 1480, 1662],
   nightWindows: false, // (the office's lit night windows do not fit the old house: its own window pictures instead)
@@ -236,7 +278,7 @@ export const FLAT = {
     A.z('a_kitchen', 0, 135, 120, 247, 'terracotta'),
     A.z('a_bed', 0, 247, 120, 353, 'floorboards'),
     A.z('a_living', 120, 135, 292, 353, 'floorboards'),
-    A.z('a_street', 0, 360, 292, 440, 'setts', { area: null }),
+    A.z('a_street', 0, 360, 292, 440, 'setts', { area: null, elev: -3 * STOREY }), // (D222: three storeys down)
     // ===== B — the 3rd floor
     B.z('b_left', 0, 0, 106, 220, 'terracotta'),
     B.z('b_up_steps', 106, 0, 157, 56, 'floorboards', { steps: B.steps('y', 18, 0, 4), flight: 'mf_flight_wood' }),                  // up (north) to its door (the 4th)
@@ -245,7 +287,7 @@ export const FLAT = {
     B.z('b_hall', 106, 140, 208, 220, 'encaustic', { light: 'dim' }),
     B.z('b_right', 208, 0, 302, 220, 'encaustic'),
     B.z('b_bottom', 0, 220, 302, 353, 'encaustic'),
-    B.z('b_street', 0, 360, 302, 440, 'setts', { area: null }),
+    B.z('b_street', 0, 360, 302, 440, 'setts', { area: null, elev: -2 * STOREY }), // (D222: two storeys down)
     // ===== C — the ground floor, the alley, the fire escape
     C.z('c_hall', 0, 0, 136, 349, 'encaustic', { light: 'dim' }),
     C.z('c_stair_steps', 136, 0, 188, 56, 'floorboards', { steps: C.steps('y', 18, 0, 4), flight: 'mf_flight_wood' }),               // up (north) to its door (the 3rd)
@@ -523,6 +565,19 @@ export const FLAT = {
 };
 FLAT.props.push(...FLAT.zones.filter((z) => z.flight).map(flightOf)); // D151: the flights' pictures over their stairs
 FLAT.props.push(...blockWindows()); // D157: the neighbouring houses' windows
+{ // D222: the street's things down at its depth; under the 4th and the 3rd floors their windows and pipes a storey each
+  const LOWER = new Set(['mf_bollard', 'mf_ac', 'mf_neon_cyan', 'mf_neon_pink', 'mf_moss']), REPEAT = new Set(['mf_window_facade', 'mf_window_guard', 'mf_flower_box', 'mf_downpipe']);
+  const extra = [];
+  for (const p of FLAT.props) {
+    if (!(p.y > 1662 && p.y < 1800)) continue;
+    const base = streetBase(p.x);
+    if (!(base < 0)) continue;
+    if (LOWER.has(p.type)) { p.elev = (p.elev || 0) + base; continue; }
+    if (!REPEAT.has(p.type) || (p.elev || 0) !== 0) continue;
+    for (let e = -STOREY; e >= base; e -= STOREY) if (!(p.type === 'mf_flower_box' && e === base)) extra.push({ ...p, elev: e }); // (the ground floor: no flower box)
+  }
+  FLAT.props.push(...extra);
+}
 
 // D172 (the audit): the room-scaled placement left four things touching a wall's slab (1 unit) — nudged off it; the
 // study's chair north of its desk faced away from it (FACE_N) — turned to the desk

@@ -478,5 +478,6 @@ export const TERMINAL = {
   ],
   exit: { rect: [2180, 400, 2272, 478], x: 2226, y: 440 },
   // D151: the ship's crew (the user's model) at the top of their gangway — drawn only, they take no part
-  actors: [{ model: 'crew', x: 2150, y: 452, angle: PI / 2 + 0.3 }, { model: 'crew', x: 2306, y: 446, angle: PI / 2 - 0.5, busy: true }],
+  // (D222, user: busy at nothing — the second one at the mooring post now, working its line)
+  actors: [{ model: 'crew', x: 2150, y: 452, angle: PI / 2 + 0.3 }, { model: 'crew', x: 2358, y: 446, angle: 0, busy: true }],
 };

@@ -81,16 +81,19 @@ export const OFFICE = {
 
   // doors in the wall gaps: axis 'x' = the door spans along x (a horizontal wall). lock: null (opens for anyone
   // near), 'keycard' / 'drive' (opens once the player has it), 'never' (decoration). kind → look.
+  // D222 (user: "normal doors that open" — the leaves slid into the walls, the glass ones through the glass): every
+  // door of the floor hinged (`swing`, render3d/OfficeScene.js) — into its second zone, on its `hinge` end; the glass
+  // one between the conference and the print room a wooden leaf now
   doors: [
-    { id: 'break', x: 500, y: 1130, axis: 'x', width: 80, kind: 'wood', zones: ['corridor', 'break'] },
-    { id: 'archive', x: 500, y: 1450, axis: 'x', width: 80, kind: 'wood', zones: ['break', 'archive'] },
-    { id: 'security', x: 1900, y: 1130, axis: 'x', width: 80, kind: 'metal', zones: ['corridor', 'security'] },
-    { id: 'manager', x: 1900, y: 1450, axis: 'x', width: 80, kind: 'wood', zones: ['security', 'manager'] },
-    { id: 'print', x: 1550, y: 950, axis: 'x', width: 80, kind: 'wood', zones: ['corridor', 'print'] },
-    { id: 'server', x: 1975, y: 950, axis: 'x', width: 80, kind: 'secure', lock: 'keycard', zones: ['corridor', 'server'] },
-    { id: 'confprint', x: 1550, y: 620, axis: 'x', width: 80, kind: 'glass', zones: ['conference', 'print'] },
-    { id: 'confopen', x: 1300, y: 430, axis: 'y', width: 80, kind: 'wood', zones: ['open', 'conference'] },
-    { id: 'exit', x: 250, y: 400, axis: 'y', width: 80, kind: 'secure', lock: 'drive', zones: ['open', 'stairs'] },
+    { id: 'break', x: 500, y: 1130, axis: 'x', width: 80, kind: 'wood', swing: true, zones: ['corridor', 'break'] },
+    { id: 'archive', x: 500, y: 1450, axis: 'x', width: 80, kind: 'wood', swing: true, zones: ['break', 'archive'] },
+    { id: 'security', x: 1900, y: 1130, axis: 'x', width: 80, kind: 'metal', swing: true, zones: ['corridor', 'security'] },
+    { id: 'manager', x: 1900, y: 1450, axis: 'x', width: 80, kind: 'wood', swing: true, zones: ['security', 'manager'] },
+    { id: 'print', x: 1550, y: 950, axis: 'x', width: 80, kind: 'wood', swing: true, zones: ['corridor', 'print'] },
+    { id: 'server', x: 1975, y: 950, axis: 'x', width: 80, kind: 'secure', swing: true, lock: 'keycard', zones: ['corridor', 'server'] },
+    { id: 'confprint', x: 1550, y: 620, axis: 'x', width: 80, kind: 'wood', swing: true, zones: ['conference', 'print'] },
+    { id: 'confopen', x: 1300, y: 430, axis: 'y', width: 80, kind: 'wood', swing: true, zones: ['open', 'conference'] },
+    { id: 'exit', x: 250, y: 400, axis: 'y', width: 80, kind: 'secure', swing: true, hinge: -1, lock: 'drive', zones: ['stairs', 'open'] }, // (swings into the floor — the stairwell is the flight's — on its north end: the way from the floor clear)
     { id: 'entrance', x: 1200, y: 1700, axis: 'x', width: 120, kind: 'glass', lock: 'never', zones: [] },
     ...PARKING.doors, // D145
   ],
@@ -249,6 +252,7 @@ export const OFFICE = {
     { x: 1975, y: 920, kind: 'red', sx: 0.8, sz: 0.6 },
     ...PARKING.lights, // D145
   ],
+  overlays: PARKING.overlays, paint: PARKING.paint, // D222: the street's wear and its lines (as the terminal's road)
 
   // enemies: type (data/humans.js), post, facing (rad: 0 east, π/2 south, π west, −π/2 north), optional patrol loop
   // D161 (user, the audit: level 1 was the densest of all — 16 on the floor): 5 taken off where two shared a room or a
@@ -262,9 +266,10 @@ export const OFFICE = {
     { type: 'heavy', x: 1990, y: 1300, angle: Math.PI, carries: null },
     // D118 (user: he searches the cabinet by the door — the hero can sneak up behind him): his back to the room, facing
     // the bookcase, going through it (usy); unaware he can be taken down silently (F)
-    { type: 'thug', x: 1730, y: 1500, angle: -Math.PI / 2, busy: true },
+    { type: 'thug', x: 1740, y: 1491, angle: -Math.PI / 2, busy: true }, // (D222, user: at it — off the floor lamp)
     { type: 'thug', x: 300, y: 540, angle: 0, patrol: [[300, 540], [1200, 540]] },
-    { type: 'thug', x: 350, y: 300, angle: 0, busy: true }, // D83: going through the files
+    // D83: going through the files (D222, user: he rummaged in the air by the window — at the filing cabinets now)
+    { type: 'thug', x: 300, y: 657, angle: Math.PI, busy: true },
     { type: 'gunman', x: 600, y: 840, angle: 0, patrol: [[600, 840], [1100, 840]] },
     { type: 'thug', x: 1700, y: 330, angle: Math.PI },
     { type: 'gunman', x: 1400, y: 800, angle: 0, patrol: [[1400, 800], [1700, 800]] },

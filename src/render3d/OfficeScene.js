@@ -831,7 +831,7 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
     if (d.kind === 'bar') continue; // D173: a door with no leaf nor frame (the gangway's foot)
     // (D216: a level with its doorways' frames — the door's is that frame, under the wall's lintel)
     if (d.kind !== 'glass' && d.kind !== 'gate' && level.doorHeight && level.doorCasing && d.width <= (level.doorCasing.max || 110)) continue;
-    const hw = d.width / 2, gl = d.kind === 'glass';
+    const hw = d.width / 2, gl = d.kind === 'glass' || d.frame === 'alu'; // (D222: a hinged door in a glass wall — its slim frame)
     for (const s of [-1, 1]) {
       pb.place(d.axis === 'x' ? d.x + s * (hw + 1) : d.x, d.axis === 'x' ? d.y : d.y + s * (hw + 1), d.axis === 'x' ? 0 : 1);
       if (gl) pb.box('alu', 2.4, H, 4, 0, 0, 0); // D173: a glass door's jambs — the frame's aluminium, as slim as its mullions
@@ -922,7 +922,7 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
     const g = new THREE.PlaneGeometry(m.w, m.d);
     g.rotateX(-Math.PI / 2);
     g.rotateY(m.r || 0);
-    g.translate(m.x, 0.45, m.y);
+    g.translate(m.x, 0.45 + (m.elev || 0), m.y); // (D222: `elev` — a road lying lower)
     put('paint', g.toNonIndexed());
   }
 
@@ -978,7 +978,7 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
     }
     const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0);
     g.rotateX(-Math.PI / 2);
-    g.translate((x0 + x1) / 2, 0.3, (z0 + z1) / 2);
+    g.translate((x0 + x1) / 2, 0.3 + (o.elev || 0), (z0 + z1) / 2); // (D222: `elev` — over a road's slab / a road lying lower)
     const pa = g.attributes.position, uv = g.attributes.uv;
     for (let i = 0; i < pa.count; i++) uv.setXY(i, pa.getX(i) / o.tile, (z1 - pa.getZ(i)) / (z1 - z0));
     const om = new THREE.Mesh(g, mats[key]);
@@ -1075,28 +1075,56 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
   const LH = level.doorHeight ? level.doorHeight - 3 : H - 8;
   const leafGeo = new THREE.BoxGeometry(1, LH, 6);
   leafGeo.translate(0, LH / 2, 0);
-  let crewGeo = null;
-  if (level.doors.some((d) => d.kind === 'crew')) {
+  // a door leaf of its own colours (vertex colours, unit long on x — scaled to the doorway): the leaf, both faces' parts
+  const colouredLeaf = (build) => {
     const parts = [], col = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3), cc = new THREE.Color(c); for (let i = 0; i < n; i++) { a[i * 3] = cc.r; a[i * 3 + 1] = cc.g; a[i * 3 + 2] = cc.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g); };
-    col(new THREE.BoxGeometry(1, LH, 4).translate(0, LH / 2, 0).toNonIndexed(), COLORS.crewLeaf);
-    for (const z of [-2.2, 2.2]) {
-      col(new THREE.BoxGeometry(0.34, LH * 0.2, 0.6).translate(-0.05, LH * 0.7, z).toNonIndexed(), COLORS.crewWindow);   // the window, both faces
-      col(new THREE.BoxGeometry(0.42, 1.6, 0.5).translate(-0.05, LH * 0.84, z * 1.02).toNonIndexed(), COLORS.frameSteel); // its frame's head
-      col(new THREE.BoxGeometry(0.07, 2.2, 1.6).translate(0.36, LH * 0.47, z * 1.15).toNonIndexed(), COLORS.crewHandle);  // the handle
-    }
+    build(col);
     const pos = [], nor = [], cl = [];
     for (const g of parts) { g.computeVertexNormals(); pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); cl.push(...g.attributes.color.array); }
-    crewGeo = new THREE.BufferGeometry();
-    crewGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); crewGeo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); crewGeo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3));
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3));
+    return geo;
+  };
+  let crewGeo = null;
+  if (level.doors.some((d) => d.kind === 'crew')) {
+    crewGeo = colouredLeaf((col) => {
+      col(new THREE.BoxGeometry(1, LH, 4).translate(0, LH / 2, 0).toNonIndexed(), COLORS.crewLeaf);
+      for (const z of [-2.2, 2.2]) {
+        col(new THREE.BoxGeometry(0.34, LH * 0.2, 0.6).translate(-0.05, LH * 0.7, z).toNonIndexed(), COLORS.crewWindow);   // the window, both faces
+        col(new THREE.BoxGeometry(0.42, 1.6, 0.5).translate(-0.05, LH * 0.84, z * 1.02).toNonIndexed(), COLORS.frameSteel); // its frame's head
+        col(new THREE.BoxGeometry(0.07, 2.2, 1.6).translate(0.36, LH * 0.47, z * 1.15).toNonIndexed(), COLORS.crewHandle);  // the handle
+      }
+    });
+  }
+  // D222 (user: "normal doors that open" — a hinged leaf read as a grey slab): a hinged wooden / steel / security door —
+  // its leaf with a lighter edge band round it (its stile and rails), a lever handle and its plate on both faces, a kick
+  // plate at the foot; a security door a little window too
+  const HINGED = { wood: [0x6e4a2e, 0x8a5e3b], metal: [0x7d848c, 0x9aa1a8], secure: [0x3b4048, 0x545b64] };
+  const hingedGeo = {};
+  for (const kind of Object.keys(HINGED)) {
+    if (!level.doors.some((d) => d.kind === kind && d.swing)) continue;
+    const [leaf, band] = HINGED[kind];
+    hingedGeo[kind] = colouredLeaf((col) => {
+      col(new THREE.BoxGeometry(1, LH, 4).translate(0, LH / 2, 0).toNonIndexed(), leaf);
+      for (const z of [-2.05, 2.05]) {
+        col(new THREE.BoxGeometry(0.9, LH * 0.62, 0.3).translate(0, LH * 0.52, z).toNonIndexed(), band);                 // the panel
+        col(new THREE.BoxGeometry(0.92, LH * 0.09, 0.3).translate(0, LH * 0.06, z * 1.02).toNonIndexed(), 0x8d9399);      // the kick plate
+        col(new THREE.BoxGeometry(0.05, 7, 0.6).translate(0.39, LH * 0.46, z * 1.12).toNonIndexed(), 0x4b4f55);           // the handle's plate
+        col(new THREE.BoxGeometry(0.11, 1.3, 1.6).translate(0.35, LH * 0.48, z * 1.6).toNonIndexed(), 0xd6d9dc);          // the lever
+        if (kind === 'secure') col(new THREE.BoxGeometry(0.16, LH * 0.14, 0.45).translate(0, LH * 0.74, z * 1.1).toNonIndexed(), COLORS.crewWindow);
+      }
+    });
   }
   const kinds = {};
-  for (const d of level.doors) if (d.kind !== 'bar') (kinds[d.kind] = kinds[d.kind] || []).push(d);
+  for (const d of level.doors) if (d.kind !== 'bar') { const k = d.swing && hingedGeo[d.kind] ? `${d.kind}:hinged` : d.kind; (kinds[k] = kinds[k] || []).push(d); }
   const doorViews = [];
   // D88: the training ground's gates — the user's mesh gate picture (both sides, alpha cut) as the sliding leaf
   const gateGeo = kinds.gate ? gateLeafGeometry(H) : null;
-  for (const [kind, list] of Object.entries(kinds)) {
+  const vcMat = () => mats.crewDoor || (mats.crewDoor = new THREE.MeshLambertMaterial({ vertexColors: true }));
+  for (const [key, list] of Object.entries(kinds)) {
+    const kind = key.split(':')[0], hinged = key.endsWith(':hinged') && hingedGeo[kind];
     const gate = kind === 'gate' && gateGeo, crew = kind === 'crew' && crewGeo;
-    const im = new THREE.InstancedMesh(gate ? gateGeo : crew ? crewGeo : leafGeo, gate ? mats.propViewsTraining : crew ? (mats.crewDoor || (mats.crewDoor = new THREE.MeshLambertMaterial({ vertexColors: true }))) : mats[`door_${kind}`] || mats.door_wood, list.length);
+    const im = new THREE.InstancedMesh(gate ? gateGeo : crew ? crewGeo : hinged || leafGeo, gate ? mats.propViewsTraining : crew || hinged ? vcMat() : mats[`door_${kind}`] || mats.door_wood, list.length);
     im.castShadow = shadows && kind !== 'glass';
     im.frustumCulled = false;
     if (kind === 'glass') im.renderOrder = 5;

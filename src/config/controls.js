@@ -14,10 +14,11 @@ export const KEY_BINDINGS = {
   throwGrenade: ['KeyG'],
   switchWeapon: [],
   cover: ['KeyQ'],
-  // D85 stealth: Shift — run (walking is silent), C — crouch, F — takedown from behind
+  // D85 stealth: Shift — run (walking is silent), C — crouch; D222 (user: every interaction on E): the takedown from
+  // behind is E too (the interact key — a takedown in reach comes first: systems/MissionTakedown.js, StealthDirector.js)
   run: ['ShiftLeft', 'ShiftRight'],
   crouch: ['KeyC'],
-  takedown: ['KeyF'],
+  takedown: [],
   weapon1: ['Digit1', 'Numpad1'],
   weapon2: ['Digit2', 'Numpad2'],
   weapon3: ['Digit3', 'Numpad3'], // D88: the M4A1

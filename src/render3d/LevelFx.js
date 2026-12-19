@@ -13,7 +13,8 @@ const MAX_CONES = 24, MAX_LIGHTS = 8, MAX_LASERS = 9; // (D173: + the hero's; D1
 // D173: the police light bars — their height (units), the strobes' offset across the roof, a strobe's glow size, the
 // blue light's disc on the ground round the car
 const MAX_STROBES = 16;
-const FLASHERS = { mf_police_car: { h: 49, across: 11, size: 34, pool: 230 }, mf_police_van: { h: 75, across: 14, size: 38, pool: 260 } };
+// (D222: at the code-built police cars' light bars — data/carLooks.js)
+const FLASHERS = { mf_police_car: { h: 48, across: 9, size: 34, pool: 230 }, mf_police_van: { h: 72, across: 11, size: 38, pool: 260 } };
 // D185: the station's alarm lamps — a red pulse on each and its red light on the floor in front, while the alarm rings
 const ALARM_LAMPS = { rs_wall_alarm_off: { h: 70.5, size: 30, pool: 170, ahead: 46 }, rs_wall_alarm_on: { h: 70.5, size: 30, pool: 170, ahead: 46 } };
 // D173: fires — the flames' foot height, their size, the light's disc on the ground (units)

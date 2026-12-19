@@ -32,7 +32,10 @@ export class ComicView {
   constructor(game) {
     this.game = game;
     const $ = (id) => document.getElementById(id);
-    this.el = { root: $('comic'), page: $('comicPage'), img: $('comicImg'), spot: $('comicSpot'), cap: $('comicCap'), text: $('comicText'), skip: $('comicSkip') };
+    this.el = {
+      root: $('comic'), page: $('comicPage'), img: $('comicImg'), spot: $('comicSpot'), cap: $('comicCap'), text: $('comicText'),
+      btns: $('comicBtns'), skip: $('comicSkip'), next: $('comicNext'),
+    };
     this.open = false;
     this.phase = null;      // in · pageIn · move · type · read · overview · pageOut · out
     this.wait = 0;          // real seconds until `then`
@@ -41,10 +44,11 @@ export class ComicView {
     this.reduced = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
     game.comicPlayer = (ids, done, opts) => this.play(ids, done, opts);
     this.el.skip.addEventListener('click', (e) => { e.stopPropagation(); Sfx.play('click'); this.skip(); });
-    // a tap anywhere: the caption whole / the next panel (the overlay covers the screen: nothing under it is touched;
-    // the window's own listeners — the audio's unlock — still hear it)
+    this.el.next.addEventListener('click', (e) => { e.stopPropagation(); Sfx.play('click'); this.advance(); }); // D222
+    // a tap anywhere else: the caption whole / the next panel (the overlay covers the screen: nothing under it is
+    // touched; the window's own listeners — the audio's unlock — still hear it)
     this.el.root.addEventListener('pointerdown', (e) => {
-      if (e.target === this.el.skip) return;
+      if (e.target === this.el.skip || e.target === this.el.next) return;
       e.preventDefault();
       if (e.button === 0 || e.pointerType !== 'mouse') this.advance();
     });
@@ -59,6 +63,7 @@ export class ComicView {
   /** Shows the comics `ids` in order; `done(shown)` once the last page has faded out (the black still up). */
   play(ids, done, opts = null) {
     const list = (ids || []).filter((id) => COMICS[id] && comicPanels(id).length);
+    if (this.open && this.phase === 'out' && list.length) this._close(); // (D222: the last one's black still fading — done with it)
     if (this.open || !list.length) { if (done) done(false); return false; }
     const T0 = COMIC_TIMES;
     this.open = true;
@@ -224,13 +229,15 @@ export class ComicView {
   // ---------------- the camera ----------------
   _moving() { return !(this.reduced && this.reduced.matches); }
 
-  /** The page's area on screen: the safe area less a margin. */
+  /** The page's area on screen: the safe area less a margin, above the buttons (D222: SKIP / NEXT at the bottom). */
   _view() {
     const root = this.el.root, cs = getComputedStyle(root), m = 10;
     const l = parseFloat(cs.paddingLeft) || 0, r = parseFloat(cs.paddingRight) || 0;
-    const t = parseFloat(cs.paddingTop) || 0, b = parseFloat(cs.paddingBottom) || 0;
-    const W = root.clientWidth, H = root.clientHeight;
-    return { x: l + m, y: t + m, w: Math.max(40, W - l - r - 2 * m), h: Math.max(40, H - t - b - 2 * m) };
+    const t = parseFloat(cs.paddingTop) || 0;
+    const W = root.clientWidth, y = t + m;
+    const bb = this.el.btns.getBoundingClientRect(), rb = root.getBoundingClientRect();
+    const bottom = bb.height ? bb.top - rb.top - 8 : root.clientHeight - (parseFloat(cs.paddingBottom) || 0) - m;
+    return { x: l + m, y, w: Math.max(40, W - l - r - 2 * m), h: Math.max(40, bottom - y) };
   }
 
   /** The page's transform showing `r` (page px) whole and centred in `area`. */
@@ -246,15 +253,7 @@ export class ComicView {
     this.target = index;
     const r = index < 0 ? { x: 0, y: 0, w: this.pw, h: this.ph } : this._panelRect(index);
     const area = this._view();
-    let f = this._fit(r, area);
-    // the SKIP button is never over the panel (so never over its caption): the panel under it or beside it — the bigger
-    const sk = this.el.skip.getBoundingClientRect();
-    if (sk.width && f.x < sk.right && f.x + f.w > sk.left && f.y < sk.bottom && f.y + f.h > sk.top) {
-      const below = { x: area.x, y: sk.bottom + 6, w: area.w, h: area.y + area.h - sk.bottom - 6 };
-      const left = { x: area.x, y: area.y, w: sk.left - 6 - area.x, h: area.h };
-      const a = below.h > 40 ? this._fit(r, below) : null, b = left.w > 40 ? this._fit(r, left) : null;
-      if (a || b) f = !b || (a && a.s >= b.s) ? a : b;
-    }
+    const f = this._fit(r, area); // (the area ends above SKIP / NEXT: a button is never over the panel or its caption)
     this.view = f;
     const page = this.el.page, spot = this.el.spot;
     page.classList.toggle('move', !!animate && this._moving());

@@ -14,6 +14,7 @@
 // in another thing (one register of the pavements' spots), the houses follow the bends in steps; the traffic never
 // starts in another car; roadblocks (the agency's cars across a lane, its men in the road) and twice the chasers.
 // Fixed data — no randomness at play.
+import { CAR_LOOKS } from '../carLooks.js'; // D222: the traffic's cars — their sizes
 
 const PI = Math.PI;
 const HALF = 180;   // the road's half width (two lanes each way)
@@ -338,12 +339,8 @@ for (let s = S_AV + 100, k = 0; s < S_SERP - 200; s += 170, k++) for (const side
 const LOOKS = { sedan: ['marseille_l01/dark_gray_sedan', 'marseille_l01/black_sedan', 'marseille_l01/silver_sedan', 'europe_l05/sedan_burgundy_lights_on'],
   hatch: ['marseille_l01/silver_hatchback', 'marseille_l01/red_compact'], wagon: ['marseille_l01/blue_wagon'], van: ['marseille_l01/white_van', 'istanbul_l07/van_white_off'] };
 // D216 (user: "in a crash the corners go into the other cars"): each look's own footprint [length, width] — its body as
-// drawn (render3d/officeBuilds.js `hull`: the atlas' size × the plan of data/vehicleHulls.js), the collision's box
-const LOOK_SIZE = {
-  'marseille_l01/dark_gray_sedan': [140, 52], 'marseille_l01/black_sedan': [143, 54], 'marseille_l01/silver_sedan': [145, 53],
-  'europe_l05/sedan_burgundy_lights_on': [150, 57], 'marseille_l01/silver_hatchback': [122, 50], 'marseille_l01/red_compact': [116, 49],
-  'marseille_l01/blue_wagon': [143, 53], 'marseille_l01/white_van': [162, 61], 'istanbul_l07/van_white_off': [159, 60],
-};
+// drawn, the collision's box. D222: the code-built cars' own sizes (data/carLooks.js)
+const LOOK_SIZE = Object.fromEntries(Object.values(LOOKS).flat().map((k) => [k, CAR_LOOKS[k].size.slice(0, 2)]));
 const KINDS = ['sedan', 'hatch', 'sedan', 'wagon', 'van', 'sedan', 'hatch'];
 const traffic = [];
 let carN = 0;

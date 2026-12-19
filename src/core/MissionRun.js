@@ -460,6 +460,7 @@ export class MissionRun {
       const d = Math.hypot(p.x - pk.def.x, p.y - pk.def.y);
       if (pk.def.kind === 'crate') {
         if (pk.def.for && !this.inventory.includes(pk.def.for)) continue; // D161: a box for a gun not carried yet waits
+        if (this.mode && this.mode.crateLocked && this.mode.crateLocked(pk)) continue; // D222: the training's chest before its lesson
         if (pk.openedAt < 0 && d <= INTERACT.radius + p.radius && d < bestD) { best = pk; bestD = d; }
       } else if (pk.def.kind === 'terminal' || pk.def.kind === 'search' || pk.def.kind === 'activate' || pk.def.kind === 'inspect' || pk.def.kind === 'plant' || pk.def.kind === 'door') { // (D148: a scene's spot; D150: a stairs door; D165: a charge's spot)
         // D85 stealth: the copy is held at the terminal (the stealth director advances it) — not a walk-over pickup;

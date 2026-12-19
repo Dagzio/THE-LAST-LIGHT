@@ -123,10 +123,11 @@ export class StealthDirector {
       this.runNoiseAt = time + STEALTH.runNoise.every;
       run.noise(p.x, p.y, STEALTH.runNoise.radius, 'quiet');
     }
-    // takedown: F, or E (the touch context button) when no crate / terminal is in reach
+    // takedown: E / the touch context button (D222, user: every interaction on E — no F; a takedown in reach comes
+    // before a crate / terminal, as its label shows)
     this.takedownTarget = this._findTakedown();
     if (this.takedownTarget) {
-      const viaE = !run.interactTarget && input.consumePressed('interact');
+      const viaE = input.consumePressed('interact');
       if (input.consumePressed('takedown') || viaE) this._startTakedown(this.takedownTarget, time);
     } else input.consumePressed('takedown');
     // the copy: hold E (the button) at the terminal; letting go keeps the progress

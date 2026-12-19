@@ -22,7 +22,7 @@ import { AI_TUNING } from '../data/humans.js';
 import { nextLevelId, isLastLevel, defaultLevelSelection, isLevelOpen } from '../systems/Campaign.js';
 import { CHEATS } from '../config/constants.js';
 import { applyCheatFlags, cheatAction, CHEAT_FLAGS } from '../systems/Cheats.js';
-import { COMIC_BEFORE, COMIC_ENDING, COMIC_MODES, comicSeenId, comicsOfLevel } from '../data/comics.js';
+import { COMIC_BEFORE, COMIC_ENDING, COMIC_MODES, COMIC_ONCE, comicSeenId } from '../data/comics.js';
 
 export class Game {
   /** @param {HTMLCanvasElement} canvas2d input surface of the menus @param {HTMLCanvasElement} canvas3d level run */
@@ -190,35 +190,26 @@ export class Game {
     this._showComics(end ? [end] : [], () => this.sm.set(STATES.MAP_VICTORY), { ending: true });
   }
 
-  /** D220: the comics due before a level — its story mode only, the ones never shown (kept in the same seen list). */
+  /**
+   * D220: the comics due before a level — its story mode only. D222 (user): every start of the level; the intro
+   * (COMIC_ONCE) only while never seen (kept in the dialogues' seen list — a progress reset shows it again).
+   */
   comicsBefore(levelId, modeId) {
     if (!COMIC_MODES.includes(modeId)) return [];
-    return (COMIC_BEFORE[levelId] || []).filter((id) => !this.isDialogueSeen(comicSeenId(id)));
-  }
-
-  /** D220: the comics a level's card can show again (STORY): the ones already seen. */
-  comicsSeen(levelId) { return comicsOfLevel(levelId).filter((id) => this.isDialogueSeen(comicSeenId(id))); }
-
-  /** D220: the level card's STORY — its comics seen before, shown again; level select stays. */
-  replayComics(levelId) {
-    if (this.comicOpen || !this.sm.is(STATES.MAP_SELECT)) return false;
-    const ids = this.comicsSeen(levelId);
-    return ids.length > 0 && this._showComics(ids, () => true, { replay: true });
+    return (COMIC_BEFORE[levelId] || []).filter((id) => !COMIC_ONCE.includes(id) || !this.isDialogueSeen(comicSeenId(id)));
   }
 
   /**
    * D220: comic pages on screen (ui/ComicView) — the game waits; `then` once they have faded out (the black still up:
    * the screen changes under it). None due / no view → `then` at once (its result returned).
    */
-  _showComics(ids, then, opts = null) {
-    const replay = !!(opts && opts.replay);
-    const list = replay ? ids : ids.filter((id) => !this.isDialogueSeen(comicSeenId(id)));
+  _showComics(list, then, opts = null) {
     if (!list.length || !this.comicPlayer || this.comicOpen) return then();
     this.comicOpen = true;
     this.input.releaseAll();
     const ok = this.comicPlayer(list, (shown) => {
       this.comicOpen = false;
-      if (shown && !replay) this.markDialoguesSeen(list.map(comicSeenId)); // read or skipped: never again (STORY replays)
+      if (shown) this.markDialoguesSeen(list.map(comicSeenId)); // read or skipped (the once-only intro: never again)
       this.input.releaseAll();
       this.loop.resetTiming();
       if (this.renderer3d) this.renderer3d.pausedDrawn = false;
@@ -276,13 +267,17 @@ export class Game {
     return true;
   }
 
-  /** Starts the selected (unlocked) level with a fresh run in the selected mode. Guarded against a double start. */
-  beginMap() {
+  /**
+   * Starts the selected (unlocked) level with a fresh run in the selected mode. Guarded against a double start.
+   * `comicShown`: its comic has just played (CONTINUE shows it over the results) — not again.
+   */
+  beginMap(comicShown = false) {
     const level = getLevel(this.selectedMapId);
     if (this.comicOpen || !this.sm.is(STATES.MAP_SELECT) || !level || !this.renderer3d || !this.isMapUnlocked(level.id)) return false;
     const modeId = this.selectedModeId;
-    // D220: the story so far as a comic first (once); the level loads after it, under its black
-    return this._showComics(this.comicsBefore(level.id, modeId), () => this.sm.is(STATES.MAP_SELECT) && this._startRun(level, modeId));
+    // D220: the story so far as a comic first (D222: every start); the level loads after it, under its black
+    const ids = comicShown === true ? [] : this.comicsBefore(level.id, modeId);
+    return this._showComics(ids, () => this.sm.is(STATES.MAP_SELECT) && this._startRun(level, modeId));
   }
 
   /**
@@ -298,7 +293,7 @@ export class Game {
       this.exitToMenu();
       this.selectedMapId = open ? next : defaultLevelSelection(this.progress.profile);
       if (!this.sm.set(STATES.MAP_SELECT)) return false;
-      return open ? this.beginMap() || true : true;
+      return open ? this.beginMap(true) || true : true; // (its comic has just played over the results)
     };
     // D220: the next level's comic over the results (then level select and the start, all under its black)
     const modes = open ? this.availableModes(next) : [];

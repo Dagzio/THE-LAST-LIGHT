@@ -45,8 +45,8 @@ export const TUTORIAL = {
       // "well done, take their rounds if you need them" — once his fall has played out (afterDeaths, TUTORIAL.fallTime)
       aside: { dialogue: 'tut.loot', afterDeaths: ['cover2'] } },
     // D116 (user): both guards (they patrol in opposite directions); fully spotted — the lesson fails (its checkpoint)
-    { id: 'takedown', touchKey: 'tut.tobj.stealth', textKey: 'tut.obj.stealth', keys: ['F'], dialogue: 'tut.stealth', target: [1250, 540], opens: 'gD', need: 2,
-      hl: [{ tag: 'stealth' }], ui: { takedown: 'F' } }, // D107: no crouch button (he sneaks by himself here)
+    { id: 'takedown', touchKey: 'tut.tobj.stealth', textKey: 'tut.obj.stealth', keys: ['E'], dialogue: 'tut.stealth', target: [1250, 540], opens: 'gD', need: 2,
+      hl: [{ tag: 'stealth' }], ui: { takedown: 'E' } }, // D107: no crouch button (he sneaks by himself here); D222: E (no F)
     { id: 'grenades', touchKey: 'tut.tobj.grenadeTake', textKey: 'tut.obj.grenadeTake', keys: ['E'], dialogue: 'tut.grenade', target: [1970, 430], hl: [{ pickup: 'grenade_chest' }], ui: { interact: 'E' } },
     { id: 'kill', tag: 'grenade', touchKey: 'tut.tobj.grenadeThrow', textKey: 'tut.obj.grenadeThrow', keys: ['G', 'key.lmb'], target: [1970, 240], opens: 'gE', hl: [{ tag: 'grenade' }], ui: { grenade: 'G' } },
     // D116 (user): the way to roll runs ALONG the mats (west → east), not across them

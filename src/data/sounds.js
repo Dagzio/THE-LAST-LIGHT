@@ -31,6 +31,13 @@ export const MUSIC_FILES = [`${DIR}bg1.mp3`, `${DIR}bg2.mp3`];
 export const MUSIC_SCENES = { comics: `${DIR}comics.mp3`, stealth: `${DIR}stels.mp3`, boss: `${DIR}boss.mp3` };
 export const MUSIC_FADE = { out: 1.2, in: 2 };
 /**
+ * D222 (user: "as loud as the old tracks"): the scene tracks' levels — measured (BS.1770 integrated loudness): bg1 −23.1,
+ * bg2 −23.5 LUFS; comics −11.6, stels −13.0, boss −13.0 LUFS → each brought down to −23.3 LUFS.
+ */
+export const MUSIC_GAIN = { comics: 0.261, stealth: 0.307, boss: 0.306 };
+/** D222 (user): the training ground has no music — its own sounds only (its comic still has the comic's track). */
+export const MUSIC_SILENT_LEVELS = ['training'];
+/**
  * The story comic (D220) → 'comics'. The final level (the whole of it is the fight with Elliot) → 'boss'.
  * The stealth levels (an alarm / being seen fails a task there) → 'stealth' now and then: rolled once a visit
  * (a restart after a defeat keeps it), `chance` — the share of visits with it.

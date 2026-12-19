@@ -380,8 +380,8 @@ export class HUD {
         el.ctxKey.textContent = 'E';
         el.ctxText.textContent = T(how === 'swap' ? 'hud.gunSwap' : 'hud.gunTake'); // D168 (user): only the gun's icon, no name
         if (el.ctxIcon) el.ctxIcon.src = gunIcon(id);
-      } else if (key === 'takedown') { el.ctxKey.textContent = 'F'; el.ctxText.textContent = T('hud.takedown'); }
-      else if (key === 'capture') { el.ctxKey.textContent = 'F'; el.ctxText.textContent = T('hud.capture'); } // D148
+      } else if (key === 'takedown') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.takedown'); } // (D222: E, not F)
+      else if (key === 'capture') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.capture'); } // D148
       else if (key.startsWith('own:')) { const [, lk, pc] = key.split(':'); el.ctxKey.textContent = 'E'; el.ctxText.textContent = pc ? `${T(lk)} ${pc}%` : T(lk); } // D212
       else if (key === 'inspect') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.inspect'); }
       else if (key === 'plant') { el.ctxKey.textContent = 'E'; el.ctxText.textContent = T('hud.plant'); } // D165
