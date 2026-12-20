@@ -387,10 +387,31 @@ export class Renderer3D {
   _loadLevelModels(level) {
     const keys = [...this._levelTypes(level).map((t) => HUMAN_TYPES[t] && HUMAN_TYPES[t].model), ...(level.actors || []).map((a) => a.model), level.disguiseModel]; // (D151: + its actors; D199: + the hero's disguise)
     const want = new Set(keys.filter((k) => k && HUMAN_MODELS[k] && !this.templates[k]));
-    if (!want.size) return Promise.resolve();
+    // D222: a level with unarmed people (the bazaar's passers-by, the reception's guests, Mirek, the crews…) brings the
+    // civil set (assets/anims/civil.json, once) — added to their models' templates (render3d/humans.js addClips)
+    const civKeys = this._civilKeys(level);
+    const civP = civKeys.size ? this._loadCivil() : Promise.resolve(null);
     const ref = this.templates.hero ? this.templates.hero.rest : null;
-    return Promise.all([...want].map((k) => fetch(HUMAN_MODELS[k].file).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)
-      .then((buf) => this._makeTemplate(k, buf, ref)))).then(() => {});
+    const modelsP = !want.size ? Promise.resolve() : Promise.all([...want].map((k) => fetch(HUMAN_MODELS[k].file).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)
+      .then((buf) => this._makeTemplate(k, buf, ref))));
+    return Promise.all([modelsP, civP]).then(([, civ]) => {
+      if (!civ) return;
+      for (const k of civKeys) if (this.templates[k]) { try { this.templates[k].addClips(civ); } catch (e) { console.error('civil clips failed', k, e); } }
+    });
+  }
+
+  /** D222: the models of a level's unarmed people (its unarmed types, its actors with no gun). */
+  _civilKeys(level) {
+    const out = new Set();
+    for (const t of this._levelTypes(level)) { const T = HUMAN_TYPES[t]; if (T && T.unarmed && T.model && HUMAN_MODELS[T.model]) out.add(T.model); }
+    for (const a of level.actors || []) if (!a.gun && a.model && HUMAN_MODELS[a.model]) out.add(a.model);
+    return out;
+  }
+
+  /** D222: the civil clip set (fetched once; null if missing — the unarmed keep their old pose). */
+  _loadCivil() {
+    if (!this._civilP) this._civilP = fetch(HUMAN_ANIM.civilFile).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    return this._civilP;
   }
 
   /** Shared skinned material per template + tint. */
@@ -1159,6 +1180,7 @@ export class Renderer3D {
       v.group.visible = this._onScreen(a.x, a.y) && this._shown(a.x, a.y);
       if (!v.group.visible) continue;
       ACTOR_ST.busy = !!a.busy; ACTOR_ST.unarmed = !a.gun; ACTOR_ST.aim = !!a.aim; ACTOR_ST.crouch = !!a.crouch;
+      ACTOR_ST.act = a.gun ? null : a.act || null; // D222: what he does (the civil set: talking, seated, at his work…)
       v.update(dt, ACTOR_ST);
       v.group.position.set(a.x, a.elev || this._elevAt(run, a.x, a.y), a.y);
       v.group.rotation.y = -(a.angle - v.aimYaw);
@@ -1579,6 +1601,10 @@ export class Renderer3D {
         crouch: e.alive && !rides && ((e.crouch && sp < 2) || kicked), // D117: crouched in place (the grenade yard's dummies); D161: kicked down
         kneelAim: !!e.crouch && !e.captured, // D126: …kneeling, the pistol aimed in both hands (D148: a captive just kneels)
         tied: !!e.tied, // D159: the captive's hands tied behind his back
+        // D222: an unarmed man's own clips — what he does standing (his spawn's `act`), scared (running to hide / away,
+        // terrified where he hides)
+        act: !unarmed || !e.alive ? null : ai.mode === 'cast' ? 'pickup' : ai.mode === 'hide' || ai.mode === 'flee' || ai.mode === 'follow' ? null : e.act || null, // (the dispatcher casting off: at the line; freed and following: his idle)
+        scared: unarmed && e.alive && (ai.mode === 'hide' || ai.mode === 'flee'),
       });
       // D92 (user: the dead must not fall through walls / furniture / the floor): the fall goes where there is room (a
       // turn of up to 90° eased in while he staggers); with no room he fades out right after the fall. Bodies no

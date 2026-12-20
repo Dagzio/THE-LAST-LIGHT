@@ -372,7 +372,7 @@ export const MANSION = {
     // (D216: under the strong room's ceiling — unseen, and their cones, until the door is blown: `behind`)
     { type: 'bodyguard', x: 1090, y: 1300, angle: PI / 2, tag: 'guard', behind: 'vault' }, { type: 'bodyguard', x: 1200, y: 1300, angle: PI / 2, tag: 'guard', behind: 'vault' },
     { type: 'bodyguard', x: 1140, y: 1180, angle: PI / 2, tag: 'guard', behind: 'vault' },
-    { type: 'corvin', x: 1100, y: 1170, angle: PI / 2, tag: 'corvin', protect: true, capture: true, harmless: true, behind: 'vault' },
+    { type: 'corvin', x: 1100, y: 1170, angle: PI / 2, tag: 'corvin', protect: true, capture: true, harmless: true, behind: 'vault', act: 'phone' }, // (D222: on his phone behind the vault's door)
   ],
 
   pickups: [

@@ -76,6 +76,9 @@ export const enemyModelOf = (level) => (level && HUMAN_MODELS[level.enemyModel] 
  */
 export const HUMAN_ANIM = {
   file: 'assets/anims/human.json',
+  // D222 (the user's clips for the unarmed — need.txt): standing, walking, running scared, terrified, talking, at a stall,
+  // seated, turning (tools/convert-anims.mjs --civil); loaded with the levels that have unarmed people
+  civilFile: 'assets/anims/civil.json',
   srcHipsCm: 55.0,
   // presentation tuning (D79)
   blendRate: 10,        // 1/s — how fast the layer weights follow the state

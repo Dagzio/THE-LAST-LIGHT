@@ -325,6 +325,16 @@ const ZONE1 = ['pass', 'uniform', 'lift'];
  * stroll their rounds — the lounge, from the cocktail tables to the bar, along the bar, round the pool deck, up the
  * auction's aisle — lingering at each stop (`[x, y, wait s, face]`), the others talk in their twos.
  */
+/** D222: what the guests standing in their twos do, in turn (render3d/humans.js CIVIL_ACTS). */
+const GUEST_ACTS = ['talk', 'drink', 'greet', 'talk2', 'drink', 'talk3', 'drink', 'talk', 'no'];
+/**
+ * D222: the auction's bidders in its rows (drawn only: the civil set's seated takes — talking, clapping, waiting), on
+ * the chairs of regularHall (two blocks of five, nine rows 32.5 apart; they face the stage, north).
+ */
+const BIDDERS = [
+  ['corvin', 255, 547.5, 'sitTalk'], ['moro', 278, 547.5, 'sit'], ['stationAgent', 428, 580, 'sitClap'],
+  ['corvin', 451, 612.5, 'sit'], ['stationAgent', 301, 645, 'sitTalk'], ['moro', 474, 515, 'sitClap'],
+].map(([model, x, y, act]) => ({ model, x, y: y - 4, angle: -Math.PI / 2, act }));
 const GUESTS = [
   // the lounge round the fireplace and the rug
   ['guestA', 760, 330, 0.4, [[760, 330, 7, 0.4], [880, 420, 5, PI / 2], [700, 450, 6, -PI / 2]]], ['guestB', 800, 300, PI + 0.4],
@@ -444,6 +454,7 @@ export const VILLA = {
     { x: 1855, y: 500, kind: 'lamp', sx: 0.8, sz: 0.9 },
   ],
 
+  actors: BIDDERS, // D222: the auction's seated bidders (drawn only)
   enemies: [
     // --- the mountain (8): the road's patrols, the post's guard (his pass), the parking, the garage, the locker room
     { type: 'villaGuard', x: 553, y: 2520, angle: -PI / 2, torch: true, patrol: [[553, 2520, 3, -PI / 2], [607, 2330, 0], [418, 2176, 0], [300, 2140, 3, PI], [180, 1940, 2, -PI / 2], [300, 2140, 2, 0], [418, 2176, 0], [607, 2330, 0]] }, // (D200: along the road — the rocks between the hairpins are solid now)
@@ -468,7 +479,8 @@ export const VILLA = {
     // the security chief: his round — his office, the bar, the lounge, the pool's gate (the key in his pocket)
     { type: 'villaChief', x: 1570, y: 560, angle: PI, tag: 'chief', patrol: [[1570, 560, 5, PI / 2], [1350, 560, 0], [1000, 900, 6, PI / 2], [892, 518, 5, -PI / 2], [1284, 484, 4, -PI / 2]] },
     // the guests
-    ...GUESTS.map(([type, x, y, angle, patrol]) => ({ type, x, y, angle, noCone: true, ...(patrol ? { patrol } : {}), civilian: { hide: [x, y], hideFace: angle, calm: 12, near: 480 } })),
+    // (D222: the reception's guests with their glasses, talking, greeting; the strollers sip at their stops)
+    ...GUESTS.map(([type, x, y, angle, patrol], i) => ({ type, x, y, angle, noCone: true, act: patrol ? 'drink' : GUEST_ACTS[i % GUEST_ACTS.length], ...(patrol ? { patrol } : {}), civilian: { hide: [x, y], hideFace: angle, calm: 12, near: 480 } })),
   ],
 
   pickups: [

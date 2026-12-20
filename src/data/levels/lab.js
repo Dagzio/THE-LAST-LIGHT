@@ -232,7 +232,7 @@ export const LAB = {
     { type: 'responseGuard', x: 400, y: 2720, angle: 0, torch: true, patrol: [[400, 2720, 3, PI], [1600, 2720, 3, 0], [1600, 2260, 2, PI], [400, 2260, 2, 0]] },
     { type: 'responseGuard', x: 1180, y: 1990, angle: PI, patrol: [[1180, 1990, 5, PI], [1180, 2180, 4, PI]] },
     // Mirek in his cell — freed, he keeps after Kane (`follow`); dead: the failure
-    { type: 'mirek', x: 2000, y: 2100, angle: PI, tag: 'mirek', protect: 'mirekKilled', follow: { when: 'cellOpen' } },
+    { type: 'mirek', x: 2000, y: 2100, angle: PI, tag: 'mirek', protect: 'mirekKilled', follow: { when: 'cellOpen' }, act: 'terrified' }, // (D222: shut in his cell, terrified — then he follows)
   ],
 
   pickups: [

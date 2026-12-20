@@ -27,6 +27,7 @@ export class Human {
     this.faceAngle = Number.isFinite(spawn.angle) ? spawn.angle : 0; // where the body / eyes look
     this.illuminated = false; // DamageCalculator contract (no beam in KILL LIST)
     this.busy = !!spawn.busy; // D83 presentation: a posted enemy going through the files until alerted
+    this.act = spawn.act || null; // D222 presentation: what an unarmed man does standing (render3d/humans.js CIVIL_ACTS)
     // D85 stealth: an item he carries (loot on his body), his body found by another, how he died
     this.carries = spawn.carries || null;
     this.found = false;

@@ -108,19 +108,38 @@ export class HumanTemplate {
     this.scale = height / (headTop + 0.02);
     this.height = height;
     this.anims = anims;
+    this.ref = ref;
     this.clips = this._buildClips(anims, ref);
     // ground speed of each clip (units/s): its travel, or (D86, "In Place" clips) the speed its planted foot implies;
     // gait — the phase of the left foot's swing (looping clips are played in step by it)
     this.rootSpeed = {};
     this.gait = {};
+    this._measure(anims);
+    this.mounts = { rifle: this._mount('rifle'), pistol: this._mount('pistol') };
+    this.mount = this.mounts.rifle; // (dev viewer info)
+  }
+
+  _measure(anims) {
     const unitsPerCm = this.hipsK * this.scale;
     for (const id in anims.clips) {
       const c = anims.clips[id];
       this.rootSpeed[id] = (c.rootSpeed > 1 ? c.rootSpeed : (c.stride || 0) * HUMAN_ANIM.strideK) * unitsPerCm;
       if (Number.isFinite(c.off)) this.gait[id] = c.off;
     }
-    this.mounts = { rifle: this._mount('rifle'), pistol: this._mount('pistol') };
-    this.mount = this.mounts.rifle; // (dev viewer info)
+  }
+
+  /**
+   * D222: another clip set on the same rig (assets/anims/civil.json — the unarmed people's), added to this template once
+   * (retargeted as the main set). The views made from now on — and the ones already out (HumanView._civil) — use it.
+   */
+  addClips(anims) {
+    if (!anims || !anims.clips || anims.fps !== this.anims.fps) return false;
+    const fresh = Object.fromEntries(Object.entries(anims.clips).filter(([id]) => !this.clips[id]));
+    if (!Object.keys(fresh).length) return false;
+    const set = { ...anims, clips: fresh };
+    Object.assign(this.clips, this._buildClips(set, this.ref));
+    this._measure(set);
+    return true;
   }
 
   /**
@@ -179,9 +198,9 @@ export class HumanTemplate {
     this.hipsK = hips.getWorldPosition(_v).y / HUMAN_ANIM.srcHipsCm;
     const corr = this._corrections(ref);
     this.retargeted = !!corr;
-    this.hipsLocal = {};
-    this.hipsPos = {};
-    this.localQ = {};
+    this.hipsLocal = this.hipsLocal || {}; // (D222: additive — a second set joins the first)
+    this.hipsPos = this.hipsPos || {};
+    this.localQ = this.localQ || {};
     const out = {};
     for (const [id, c] of Object.entries(anims.clips)) {
       const n = c.frames;
@@ -347,7 +366,9 @@ export class HumanTemplate {
     mesh.material = material;
     mesh.castShadow = true;
     mesh.frustumCulled = false;
-    return new HumanView(this, root, mesh, byName, pickClips(this.clips, variant, mixed));
+    const v = new HumanView(this, root, mesh, byName, pickClips(this.clips, variant, mixed));
+    v.variant = variant; // (D222: his idle / walk among the civil set's)
+    return v;
   }
 }
 
@@ -371,6 +392,21 @@ function pickClips(C, variant, mixed) {
     turnR: C.eTurnR ? 'eTurnR' : 'turnR', turnL: C.eTurnL ? 'eTurnL' : 'turnL',
   };
 }
+
+/**
+ * D222 (the user's clips for the unarmed — need.txt): what a man without a gun does standing (`act` of his spawn / actor
+ * data) → the civil set's clip (assets/anims/civil.json). Standing idle — one of the idles; walking / running scared —
+ * the set's own gaits; hiding — terrified; turning on the spot — the turn clips.
+ */
+export const CIVIL_ACTS = {
+  talk: 'cTalk', talk2: 'cTalk2', talk3: 'cTalk3', argue: 'cArgue', no: 'cNo', point: 'cPoint', text: 'cText', phone: 'cPhone',
+  phonePace: 'cPhonePace', pickup: 'cPickup', drink: 'cDrink', greet: 'cGreet', clap: 'cClap', look: 'cLook',
+  sit: 'cSitIdle', sitTalk: 'cSitTalk', sitClap: 'cSitClap', terrified: 'cTerrified',
+};
+const CIVIL_IDLES = ['cIdle', 'cIdle2', 'cLook', 'cIdle'];
+const CIVIL_WALKS = ['cWalk', 'cWalk2'];
+const CIVIL_IDS = [...new Set([...Object.values(CIVIL_ACTS), ...CIVIL_IDLES, ...CIVIL_WALKS, 'cRun', 'cvTurnL', 'cvTurnR'])];
+const CIVIL_GAITS = new Set([...CIVIL_WALKS, 'cRun']);
 
 // leg / upper-body layers by ROLE (the clip of a role comes from pickClips); the rest are fixed clips
 const LEGS = ['back', 'backRun', 'strafeL', 'strafeR', 'pWalk', 'pRun', 'pStrafeL', 'pStrafeR'];
@@ -506,7 +542,7 @@ export class HumanView {
     this.trans = null;       // { a: action, from, to (clip s), dur (s), age (s) } — a stand ↔ kneel transition playing
     this.lowWas = false;
     this.busy = loop('files'); // D83: a posted enemy going through the files (until alerted)
-    this.w = { move: 0, run: 0, aim: 0, reload: 0, dead: 0, throw: 0, dodge: 0, low: 0, high: 0, lowAim: 0, busy: 0, coverReload: 0, turn: 0, f: 1, b: 0, l: 0, r: 0, tied: 0 };
+    this.w = { move: 0, run: 0, aim: 0, reload: 0, dead: 0, throw: 0, dodge: 0, low: 0, high: 0, lowAim: 0, busy: 0, coverReload: 0, turn: 0, f: 1, b: 0, l: 0, r: 0, tied: 0, civ: 0 }; // (D222: civ — the civil set's share)
     this.dodgeId = 'dodge';
     // D84: the user's two pistol reloads ("Pistol Reload" with a step, "Pistol Reloading Idle" in place): upper body +
     // its own legs while standing (no twist against Pistol Idle's hips); the time follows the reload's progress
@@ -608,6 +644,58 @@ export class HumanView {
     spine.quaternion.copy(_tq.invert().multiply(_q));
   }
 
+  /**
+   * D222: the unarmed's own clips (the civil set — once the template has it: render3d/Renderer3D.js loads it with a level
+   * that has unarmed people) — made on first use; null without the set (the old way: the walk's torso, his own arms).
+   */
+  _civil() {
+    if (this.civ) return this.civ;
+    const C = this.tpl.clips;
+    if (!C.cIdle) return null;
+    const acts = {}, w = {}, h = (Math.imul(Math.abs(this.variant | 0) + 3, 2654435761) >>> 0);
+    for (const id of CIVIL_IDS) {
+      if (!C[id]) continue;
+      const a = this.mixer.clipAction(C[id].full);
+      a.play(); a.setEffectiveWeight(0);
+      a.time = (((h >>> 3) % 997) / 997) * C[id].duration; // (each one somewhere else in his take — the crowds never in step)
+      this.acts.push(a); this.idOf.set(a, id); a.upperDriver = true;
+      acts[id] = a; w[id] = 0;
+    }
+    const idle = CIVIL_IDLES[h % CIVIL_IDLES.length], walk = CIVIL_WALKS[(h >>> 5) % CIVIL_WALKS.length];
+    this.civ = { acts, w, idle: acts[idle] ? idle : 'cIdle', walk: acts[walk] ? walk : 'cWalk', yaw: null, turnT: 0, turnDir: 1 };
+    w[this.civ.idle] = 1;
+    return this.civ;
+  }
+
+  /**
+   * D222: the civil set's clip of this moment, crossfaded in — walking / running (scared or fast: the run), terrified
+   * where he hides, a step round on the spot while he turns, his `act` (talking, the phone, a drink, seated…) or his idle;
+   * `total` — the weight the layers leave it.
+   */
+  _civilStep(dt, st, sp, total, k) {
+    const c = this.civ, yaw = this.group.rotation.y;
+    const dy = c.yaw === null ? 0 : wrapA(yaw - c.yaw);
+    c.yaw = yaw;
+    const rate = dt > 1e-4 ? dy / dt : 0;
+    if (Math.abs(rate) > 1.1 && sp < 4 && !st.scared) { c.turnT = 0.4; c.turnDir = Math.sign(rate); } else c.turnT = Math.max(0, c.turnT - Math.max(0, dt));
+    const actId = st.act ? CIVIL_ACTS[st.act] : null;
+    let target;
+    if (sp > 4) target = (st.scared || sp > HUMAN_ANIM.runFrom) && c.acts.cRun ? 'cRun' : c.walk;
+    else if (st.scared && c.acts.cTerrified) target = 'cTerrified';
+    else if (c.turnT > 0 && c.acts.cvTurnL && !(actId && /^cSit/.test(actId))) target = c.turnDir > 0 ? 'cvTurnL' : 'cvTurnR';
+    else target = actId && c.acts[actId] ? actId : c.idle;
+    const a = Math.min(1, k * 1.4);
+    for (const id in c.acts) {
+      c.w[id] += ((id === target ? 1 : 0) - c.w[id]) * a;
+      c.acts[id].setEffectiveWeight(c.w[id] * total);
+    }
+    // the gaits in step with the ground speed (the other takes run at their own pace)
+    const gaits = [];
+    for (const id of CIVIL_GAITS) if (c.acts[id] && c.w[id] > 1e-3) gaits.push(c.acts[id]);
+    if (gaits.length) this._gaitStep(dt, sp, gaits);
+    for (const id of CIVIL_GAITS) if (c.acts[id] && c.w[id] <= 1e-3) c.acts[id].timeScale = 0;
+  }
+
   /** Adds a gun model (shared geometry, baked: grip at 0, barrel +X, game units) for weapon key `id`. */
   addGun(id, geometry, material, k = 1) {
     if (!this.hand) return;
@@ -656,6 +744,7 @@ export class HumanView {
     const k = Math.min(1, Math.max(0, dt) * A.blendRate);
     const dead = st.deadAge >= 0;
     const unarmed = !!st.unarmed && !!this.U.uWalk; // D161: no gun in his hands — his own arms
+    const civ = unarmed ? this._civil() : null;     // D222: …and his own clips (the civil set), once it is there
     const pistol = this.set === 'pistol' && !unarmed;
     const ease = (key, target, rate = 1) => { w[key] += (target - w[key]) * Math.min(1, k * rate); return w[key]; };
 
@@ -684,7 +773,7 @@ export class HumanView {
     const highOn = !dead && !rolling && st.cover === 'high' && (!st.aim || peekK > 0) && !!(cv.peekL || cv.peekR);
     const lowW = ease('low', lowOn ? 1 : 0, 1.3) * (1 - dg) * kneelK;
     const highW = ease('high', highOn ? 1 : 0, 1.3) * (1 - dg) * (1 - lowW) * (1 - smooth(0, 1, peekK));
-    const busyW = ease('busy', st.busy && !dead && this.busy ? 1 : 0, 0.8) * (1 - dg) * (1 - lowW) * (1 - highW);
+    const busyW = ease('busy', st.busy && !(civ && st.act) && !dead && this.busy ? 1 : 0, 0.8) * (1 - dg) * (1 - lowW) * (1 - highW); // (D222: a civilian's own work clip instead)
     // stand ↔ kneel: the user's transition clips, a short part of each, blended over the layers
     if (lowOn !== this.lowWas) {
       this.lowWas = lowOn;
@@ -702,7 +791,12 @@ export class HumanView {
       }
     }
     const fullW = lowW + highW + busyW;
-    const normal = live * (1 - dg) * (1 - fullW) * (1 - tr) * (1 - riseClipW); // what is left for the leg + upper-body layers
+    const left0 = live * (1 - dg) * (1 - fullW) * (1 - tr) * (1 - riseClipW); // what is left for the leg + upper-body layers
+    // D222: an unarmed man (the civil set loaded) — his own full-body clips take it all (not crouched, tied, rolling, at
+    // his files)
+    const civOn = !!civ && !dead && !rolling && !tdOn && !st.tied && !lowOn && !highOn && !(st.busy && !st.act);
+    const civK = civ ? ease('civ', civOn ? 1 : 0, 1.2) : 0;
+    const civW = left0 * civK, normal = left0 * (1 - civK);
 
     // ---- legs: direction weights (forward / back / left / right) and walk → run by speed
     const sp = dead ? 0 : st.speed;
@@ -760,7 +854,7 @@ export class HumanView {
     // own stance (procedural, the feet put by IK); crouched — the crouch turn clips. Here: the clip's weight and frame
     const TS = A.turnSteps;
     const crouchTurn = lowOn && !!st.crouch;
-    this.legsOk = !dead && !rolling && !tdOn && sp < TS.below && st.cover !== 'low' && st.cover !== 'high' && !this.trans && riseK <= 0;
+    this.legsOk = !dead && !rolling && !tdOn && sp < TS.below && st.cover !== 'low' && st.cover !== 'high' && !this.trans && riseK <= 0 && civK < 0.5; // (D222: a civilian's own clips step for him)
     this.legsCrouch = crouchTurn;
     this.legsDt = Math.max(0, dt);
     if (!this.legsOk && this.legSeq) this.legSeq = null;
@@ -775,6 +869,9 @@ export class HumanView {
       for (const a of [L.pIdle, L.fire, L.idle, PR && PR.l]) if (a) a.setEffectiveWeight(a.getEffectiveWeight() * (1 - tw));
       turnLegs(stand);
     }
+
+    // D222: the civil set's clip (its weight — what the layers above leave)
+    if (civ) this._civilStep(dt, st, sp, civW, k);
 
     // ---- upper body
     const reloading = !dead && st.reload >= 0;

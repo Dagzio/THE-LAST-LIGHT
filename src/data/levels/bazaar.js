@@ -44,6 +44,8 @@ const STAIRS = [
 const doorSpot = (s) => ({ id: `door_${s.id}`, kind: 'door', stairs: s.id, x: s.door.x, y: s.door.y, elev: s.door.elev, view: s.door.view, rot: s.door.rot || 0, label: s.down ? 'hud.goDown' : 'hud.goUp' });
 
 /** The passers-by: [type, x, y, look, patrol?] — they stand in twos and threes (a walker goes his round), hide when it starts. */
+/** D222: what the passers-by standing about do, in turn (render3d/humans.js CIVIL_ACTS). */
+const PASSER_ACTS = ['talk', 'talk2', 'point', 'phone', 'talk3', 'argue', 'text', 'no', 'look', 'talk2', 'drink', 'talk', 'phone', 'point'];
 const PASSERS = [
   // QA D176: the crowds stand on the lines Sokol looks back along (his long looks: the court's fountain, the café, the
   // top of the stair) — a follower steps behind them
@@ -290,7 +292,15 @@ export const BAZAAR = {
     { type: 'courierMan', x: 2150, y: 300, angle: PI, patrol: [[2150, 300, 3, PI], [2400, 300, 3, PI]] },
     { type: 'courierMan', x: 2760, y: 1480, angle: -PI / 2, patrol: [[2760, 1480, 6, -PI / 2], [2761, 1480, 4, PI]] }, // (QA D176: at the lane's south end)
     // --- the passers-by
-    ...PASSERS.map(([type, x, y, angle, patrol]) => ({ type, x, y, angle, patrol, noCone: true, civilian: { hide: nearestHide(x, y), hideFace: angle, calm: 10, near: 520 } })),
+    // (D222: the ones standing about do something — talk in their groups, argue, point at the stalls, phone, text, sip
+    // their tea: the civil set, render3d/humans.js CIVIL_ACTS; the walkers walk)
+    ...PASSERS.map(([type, x, y, angle, patrol], i) => ({ type, x, y, angle, patrol, noCone: true, act: patrol ? null : PASSER_ACTS[i % PASSER_ACTS.length], civilian: { hide: nearestHide(x, y), hideFace: angle, calm: 10, near: 520 } })),
+  ],
+  // D222: the café's regulars at their tables (drawn only: the civil set's seated takes, facing their table)
+  actors: [
+    { model: 'passerIstB', x: 2307, y: 1146, angle: 0, act: 'sitTalk' }, { model: 'passerIstD', x: 2416, y: 1156, angle: PI, act: 'sitTalk' },
+    { model: 'passerIstC', x: 2183, y: 1308, angle: 0, act: 'sit' }, { model: 'passerIstE', x: 2286, y: 1302, angle: PI, act: 'sitTalk' },
+    { model: 'passerIstA', x: 2355, y: 1392, angle: 0, act: 'sit' },
   ],
 
   pickups: [
