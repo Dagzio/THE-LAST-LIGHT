@@ -10,19 +10,20 @@ const W = (x0, y0, x1, y1, style, gaps = [], extra = {}) => ({ x0, y0, x1, y1, s
 
 const BOOTH_SILL = { sill: 32, sillStyle: 'formwork' };
 
+// D224: `lightArea` — the parking's own (darker) light in office.js areaLighting (render only)
 export const PARKING = {
   zones: [
-    { id: 'sidewalk', rect: [1960, 1710, 2360, 1790], floor: 'sidewalk', light: 'dark', wallLights: false },
-    { id: 'street', rect: [1960, 1790, 2360, 1990], floor: 'road', light: 'dark', wallLights: false },
-    { id: 'ramp', rect: [1960, 1990, 2140, 2420], floor: 'ramp', light: 'dim', wallLights: false },
-    { id: 'service_stairs', rect: [250, 1700, 560, 2230], floor: 'concrete', light: 'dim', wallLights: false },
-    { id: 'parking', rect: [560, 1990, 1760, 2620], floor: 'parking', light: 'cool', wallLights: false },
-    { id: 'booth', rect: [1760, 1990, 1960, 2170], floor: 'parking', light: 'dark', wallLights: false },
-    { id: 'parking_ne', rect: [1760, 2170, 1960, 2620], floor: 'parking', light: 'cool', wallLights: false },
-    { id: 'parking_e', rect: [1960, 2420, 2140, 2620], floor: 'parking', light: 'cool', wallLights: false },
-    { id: 'parking_w', rect: [250, 2230, 560, 2620], floor: 'parking', light: 'cool', wallLights: false },
-    { id: 'parking_s', rect: [250, 2620, 1560, 2860], floor: 'parking', light: 'cool', wallLights: false },
-    { id: 'electrical', rect: [1560, 2620, 2140, 2860], floor: 'epoxy', light: 'dark', wallLights: false },
+    { id: 'sidewalk', rect: [1960, 1710, 2360, 1790], floor: 'sidewalk', light: 'dark', wallLights: false, lightArea: 'parking' },
+    { id: 'street', rect: [1960, 1790, 2360, 1990], floor: 'road', light: 'dark', wallLights: false, lightArea: 'parking' },
+    { id: 'ramp', rect: [1960, 1990, 2140, 2420], floor: 'ramp', light: 'dim', wallLights: false, lightArea: 'parking' },
+    { id: 'service_stairs', rect: [250, 1700, 560, 2230], floor: 'concrete', light: 'dim', wallLights: false, lightArea: 'parking' },
+    { id: 'parking', rect: [560, 1990, 1760, 2620], floor: 'parking', light: 'cool', wallLights: false, lightArea: 'parking' },
+    { id: 'booth', rect: [1760, 1990, 1960, 2170], floor: 'parking', light: 'dark', wallLights: false, lightArea: 'parking' },
+    { id: 'parking_ne', rect: [1760, 2170, 1960, 2620], floor: 'parking', light: 'cool', wallLights: false, lightArea: 'parking' },
+    { id: 'parking_e', rect: [1960, 2420, 2140, 2620], floor: 'parking', light: 'cool', wallLights: false, lightArea: 'parking' },
+    { id: 'parking_w', rect: [250, 2230, 560, 2620], floor: 'parking', light: 'cool', wallLights: false, lightArea: 'parking' },
+    { id: 'parking_s', rect: [250, 2620, 1560, 2860], floor: 'parking', light: 'cool', wallLights: false, lightArea: 'parking' },
+    { id: 'electrical', rect: [1560, 2620, 2140, 2860], floor: 'epoxy', light: 'dark', wallLights: false, lightArea: 'parking' },
   ],
 
   walls: [

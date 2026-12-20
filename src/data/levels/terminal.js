@@ -165,6 +165,9 @@ export const TERMINAL = {
   // D199 (user: the light by the time of the story — night darker, dusk / sunset a little darker and warm, rain darker; indoors the lamps keep theirs, the rest darker): the rain before dawn
   // D200 (the audit, TE-01: a neutral midday overcast, no dawn): the low sun under the rain clouds from the east, warm
   lighting: { hemi: 1.05, key: 0.78, exposure: 1.36, /* D203 (user: the dark levels a little lighter — the sniper, the paths seen) */ sky: 0x8c94b0, ground: 0x2a2622, sun: 0xffb27a, background: 0x1a1418, sunDir: [560, 180, -120] }, // (the wet quay is darker itself — the light a touch up from the audit's)
+  // D224 (the lighting audit L3: the dawn sun's long wall shadows across the rooms): the dispatch office lit from its
+  // ceiling — a near-vertical key, the fill −10 %; the exposure as outside
+  areaLighting: { office: { hemi: 0.95, key: 0.35, exposure: 1.36, sky: 0x9ca4bc, ground: 0x2a2622, sun: 0xffe6c8, sunDir: [-60, 900, 80] } },
 
   zones: ([
     // --- the water and the ship (its deck raised over the water, the bridge house a block)

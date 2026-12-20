@@ -208,6 +208,57 @@ export function zoneElev(z, x, y) {
   const k = s.axis === 'x' ? (x - x0) / (x1 - x0 || 1) : (y - y0) / (y1 - y0 || 1);
   return s.from + (s.to - s.from) * Math.max(0, Math.min(1, k));
 }
+
+/** D224: a floor's top at a point — a stair's tread there (buildSteps: each step's top is its higher end), else its elev. */
+function treadAt(z, x, y) {
+  const s = z.steps;
+  if (!s) return z.elev || 0;
+  const n = s.n || 6, [x0, y0, x1, y1] = z.rect, t = s.axis === 'x' ? (x - x0) / (x1 - x0 || 1) : (y - y0) / (y1 - y0 || 1);
+  const i = Math.min(n - 1, Math.max(0, Math.floor(t * n)));
+  return s.from + ((s.to - s.from) * (i + 0.5)) / n + Math.abs(s.to - s.from) / n / 2;
+}
+
+/**
+ * D224 (the lighting audit L6: a lamp over a raised walkway, a stair, a sunk street lit the ground at 0 — its pool hidden
+ * under the floor or hanging in the air): the pieces of a light's floor pool `{ x0, z0, x1, z1, y, k, u0, u1, v0, v1 }`
+ * (k: its strength — a raised grating's weaker). A
+ * pool over floors of other heights is cut along their edges (and a stair's steps); each piece lies on its floor — the
+ * first zone of its middle, as the simulation's (LevelWorld.zoneAt) — and keeps its part of the pool's picture (u / v;
+ * v0 at its north edge). A piece over no zone (under a wall) lies at the ground, or on the light's own floor when that
+ * is sunk below it; a sunk lamp's light does not climb to a floor over 60 above its own (the flat's neon on its sunk
+ * street lit the room behind the façade 180 up). A pool over floors all at 0 — one piece, as before. Render only (the
+ * stealth light map is 2D).
+ */
+export function poolPieces(level, l) {
+  const R = LIGHT_KINDS[l.kind].radius, hw = R * l.sx, hd = R * l.sz;
+  const px0 = l.x - hw, px1 = l.x + hw, pz0 = l.z - hd, pz1 = l.z + hd;
+  const zones = level.zones.filter((z) => { const r = z.rect; return r[0] < px1 && r[2] > px0 && r[1] < pz1 && r[3] > pz0; });
+  if (!zones.some((z) => z.elev || z.steps)) return [{ x0: px0, z0: pz0, x1: px1, z1: pz1, y: 0.35, k: 1, u0: 0, u1: 1, v0: 1, v1: 0 }];
+  const xs = new Set([px0, px1]), zs = new Set([pz0, pz1]);
+  const cut = (set, v, a, b) => { if (v > a && v < b) set.add(v); };
+  for (const z of zones) {
+    const r = z.rect;
+    cut(xs, r[0], px0, px1); cut(xs, r[2], px0, px1); cut(zs, r[1], pz0, pz1); cut(zs, r[3], pz0, pz1);
+    const s = z.steps, n = s ? s.n || 6 : 0;
+    for (let i = 1; i < n; i++) {
+      if (s.axis === 'x') cut(xs, r[0] + ((r[2] - r[0]) * i) / n, px0, px1);
+      else cut(zs, r[1] + ((r[3] - r[1]) * i) / n, pz0, pz1);
+    }
+  }
+  const at = (x, y) => zones.find((z) => { const r = z.rect; return x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]; });
+  const own = at(l.x, l.z), rest = Math.min(0, own ? zoneElev(own, l.x, l.z) : 0);
+  const X = [...xs].sort((a, b) => a - b), Z = [...zs].sort((a, b) => a - b), out = [];
+  for (let i = 0; i + 1 < X.length; i++) for (let j = 0; j + 1 < Z.length; j++) {
+    const x0 = X[i], x1 = X[i + 1], z0 = Z[j], z1 = Z[j + 1], z = at((x0 + x1) / 2, (z0 + z1) / 2);
+    const y = z ? treadAt(z, (x0 + x1) / 2, (z0 + z1) / 2) : rest;
+    if (rest < 0 && y > rest + 60) continue;
+    // (a raised grating — its dark holes painted: the full pool lifted them as its bars, the pattern gone — a weaker one)
+    const k = z && (z.elev || z.steps) && /grating/.test(z.floor || '') ? 0.45 : 1;
+    out.push({ x0, z0, x1, z1, y: y + 0.35, k,
+      u0: (x0 - px0) / (2 * hw), u1: (x1 - px0) / (2 * hw), v0: 1 - (z0 - pz0) / (2 * hd), v1: 1 - (z1 - pz0) / (2 * hd) });
+  }
+  return out;
+}
 // plain colours with a sheen (merged into the vcShiny mesh); the rest of COLORS are dull (vc mesh)
 const SHINY = { leather: 0x34373d, cushion: 0x41444a, chrome: 0xbfc5cc, black: 0x17191d, metal: 0x7f858d, metalDark: 0x2c3037, stone: 0x36373c, alu: 0xaeb5bd }; // (D173: alu — the glass walls' frames)
 const COLORS = {
@@ -857,17 +908,23 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
   }
 
   // D83: the baked lights — a soft additive pool per light, in its own colour / strength (render3d/officeLights.js)
+  // D224 (L6): each piece of it on the floor it lights (poolPieces)
   const lights = levelLights({ ...level, props: allProps });
   for (const l of lights) {
-    const K = LIGHT_KINDS[l.kind], R = K.radius;
-    const g = new THREE.PlaneGeometry(R * 2 * l.sx, R * 2 * l.sz);
-    g.rotateX(-Math.PI / 2);
-    g.translate(l.x, 0.35, l.z);
-    const ng = g.toNonIndexed(), n = ng.attributes.position.count, a = new Float32Array(n * 3);
+    const K = LIGHT_KINDS[l.kind];
     const k = K.power * POOL_GAIN * (level.lampGain ?? 1); // (D189: a level by daylight — its lamps hardly show yet)
-    for (let i = 0; i < n; i++) { a[i * 3] = K.color[0] * k; a[i * 3 + 1] = K.color[1] * k; a[i * 3 + 2] = K.color[2] * k; }
-    ng.setAttribute('color', new THREE.BufferAttribute(a, 3));
-    put('lightPool', ng);
+    for (const p of poolPieces(level, l)) {
+      const g = new THREE.PlaneGeometry(p.x1 - p.x0, p.z1 - p.z0), uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, p.u0 + (p.u1 - p.u0) * uv.getX(i), p.v1 + (p.v0 - p.v1) * uv.getY(i));
+      g.rotateX(-Math.PI / 2);
+      g.translate((p.x0 + p.x1) / 2, p.y, (p.z0 + p.z1) / 2);
+      const ng = g.toNonIndexed(), n = ng.attributes.position.count, a = new Float32Array(n * 3);
+      const pk = k * p.k;
+      for (let i = 0; i < n; i++) { a[i * 3] = K.color[0] * pk; a[i * 3 + 1] = K.color[1] * pk; a[i * 3 + 2] = K.color[2] * pk; }
+      ng.setAttribute('color', new THREE.BufferAttribute(a, 3));
+      g.dispose();
+      put('lightPool', ng);
+    }
   }
   // D83: floor decals of the level (blood, stains, scuffs, floor markings)
   for (const d of level.decals || []) {

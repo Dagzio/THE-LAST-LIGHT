@@ -214,9 +214,11 @@ export const STATION = {
   // (the ground's colour is the stone's own bounce onto the walls' faces: they stood dark)
   // D199 (user: the light by the time of the story — night darker, dusk / sunset a little darker and warm, rain darker; indoors the lamps keep theirs, the rest darker): night (the user: more dark)
   lighting: { hemi: 0.7, key: 0.42, exposure: 1.08, /* D203 (user: the night levels a little lighter) */ sky: 0x8a92ac, ground: 0x4a4036, sun: 0xb4c0da, background: 0x03050a, sunDir: [-300, 520, 220] },
+  // D224 (the lighting audit L4: the key too weak for shadows — the rooms flat): indoors a near-vertical key from the
+  // ceiling (short soft shadows under the furniture and the people), the fill −10 %
   areaLighting: {
-    ground: { hemi: 0.62, key: 0.14, exposure: 1.04, sky: 0xffe2c2, ground: 0xa88a66, sun: 0xffd8b0, background: 0x04060a },
-    upper: { hemi: 0.6, key: 0.12, exposure: 1.04, sky: 0xffe0bc, ground: 0xa08660, sun: 0xffd6a8, background: 0x020203 },
+    ground: { hemi: 0.56, key: 0.28, exposure: 1.04, sky: 0xffe2c2, ground: 0xa88a66, sun: 0xffd8b0, background: 0x04060a, sunDir: [-60, 900, 80] },
+    upper: { hemi: 0.54, key: 0.26, exposure: 1.04, sky: 0xffe0bc, ground: 0xa08660, sun: 0xffd6a8, background: 0x020203, sunDir: [-60, 900, 80] },
     yard: { hemi: 0.7, key: 0.42, exposure: 1.08, sky: 0x8a90a8, ground: 0x3e3c3a, sun: 0xb4bcd4, background: 0x020306 },
   },
   stairs: STAIRS,

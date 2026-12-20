@@ -56,7 +56,8 @@ export const QUARTERS = {
   lighting: STORM_LIGHT,
   // the living block's own light (its strips: bright, cold); the helipad in the storm
   areaLighting: {
-    quarters: { hemi: 0.8, key: 0.2, exposure: 0.98, sky: 0xdfe6f2, ground: 0x8a8f98, sun: 0xdde6ff, background: 0x020305 },
+    // D224 (the lighting audit L4): a near-vertical key from the ceiling (short soft shadows), the fill −10 %
+    quarters: { hemi: 0.72, key: 0.28, exposure: 0.98, sky: 0xdfe6f2, ground: 0x8a8f98, sun: 0xdde6ff, background: 0x020305, sunDir: [-60, 900, 80] },
     helipad: STORM_LIGHT,
   },
   outside: 'tp_sea',

@@ -33,6 +33,12 @@ export const OFFICE = {
   wallThickness: 20,
   buildingRect: [250, 250, 2150, 1700], // (the office floor itself — its façade gets the night windows)
   playerSpawn: { x: 2100, y: 1756, angle: Math.PI / 2 }, // D145: on the street, by the parking ramp
+  // D224 (user, the lighting audit L2: the night office a little darker — the fill and the key −15 %, the exposure as it
+  // was; the parking −35 %: its zones' `lightArea`, render only — the stealth LightMap is the lamps' and stays the same).
+  // The parking's light fades in / out over 0.6 s at the archive's door (one floor: no stairs' fade to hide the switch)
+  lighting: { hemi: 0.58, key: 1.02, exposure: 1.3 },
+  areaLighting: { parking: { hemi: 0.44, key: 0.78 } },
+  areaLightFade: 0.6,
   // D85: the modes of this demo level (data/modes.js resolveLevel): mission = this file as it is
   modes: { mission: {}, stealth: OFFICE_STEALTH, survival: OFFICE_SURVIVAL },
   menuModes: ['mission'], // D141 (user): one story level — the stealth / survival rules live on as its sub-tasks

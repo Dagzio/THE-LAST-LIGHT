@@ -263,10 +263,11 @@ export const FLAT = {
   lighting: { hemi: 0.7, key: 0.68, exposure: 1.18, /* D203 (user: the night levels a little lighter) */ sky: 0xa8b8d8, ground: 0x1c1f26, sun: 0xc4d0ea, background: 0x04060a },
   // D199 (the audit FL-01: the house lit like an overcast afternoon): inside, a night lit by its lamps — the fill and the
   // key low and warm (the lamps' pools keep theirs: data/lighting.js)
+  // D224 (the lighting audit L4: the key too weak for shadows): a near-vertical key from the ceiling, the fill −10 %
   areaLighting: {
-    A: { hemi: 0.56, key: 0.17, exposure: 1.05, sky: 0xffe2c4, ground: 0x5a4636, sun: 0xffd6a8 },
-    B: { hemi: 0.56, key: 0.17, exposure: 1.05, sky: 0xffe2c4, ground: 0x5a4636, sun: 0xffd6a8 },
-    C: { hemi: 0.58, key: 0.2, exposure: 1.05, sky: 0xffe0c0, ground: 0x4e4034, sun: 0xffd2a0 },
+    A: { hemi: 0.5, key: 0.27, exposure: 1.05, sky: 0xffe2c4, ground: 0x5a4636, sun: 0xffd6a8, sunDir: [-60, 900, 80] },
+    B: { hemi: 0.5, key: 0.27, exposure: 1.05, sky: 0xffe2c4, ground: 0x5a4636, sun: 0xffd6a8, sunDir: [-60, 900, 80] },
+    C: { hemi: 0.52, key: 0.28, exposure: 1.05, sky: 0xffe0c0, ground: 0x4e4034, sun: 0xffd2a0, sunDir: [-60, 900, 80] },
   },
 
   zones: [

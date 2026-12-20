@@ -60,8 +60,8 @@ export const LIGHTHOUSE = {
   indoor: { areas: ['lens'] }, // (the lamp room is glazed: no rain in it, the storm muffled)
   sounds: ['rainLoop', 'bombTick'], // (D216: a mast's charge ticks on its fuse)
   lighting: STORM_LIGHT,
-  // the lamp room: the lens's own warm light
-  areaLighting: { island: STORM_LIGHT, lens: { hemi: 0.74, key: 0.36, exposure: 1.1, sky: 0xbfc8dc, ground: 0x2a2620, sun: 0xffc47a, background: 0x030406 } },
+  // the lamp room: the lens's own warm light (D224, the lighting audit L4: from above — the fill −10 %)
+  areaLighting: { island: STORM_LIGHT, lens: { hemi: 0.67, key: 0.36, exposure: 1.1, sky: 0xbfc8dc, ground: 0x2a2620, sun: 0xffc47a, background: 0x030406, sunDir: [-60, 900, 80] } },
   outside: 'sk_sea',
   // each area its own picture; the sea at the island's feet — and far below the lamp room
   scenes: { inside: [], outY: { island: SK.sea, lens: -620 } }, // (D213, the QA: the sea at −12 drowned the jetty — it lies under it now)

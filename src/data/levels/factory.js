@@ -175,6 +175,9 @@ export const FACTORY = {
   outside: 'snow',
   // (a winter night: the snow is white — the light kept low and cold, the lamps' pools warm)
   lighting: { hemi: 0.66, key: 0.7, exposure: 0.92, /* D203 (user: the night levels a little lighter) */ sky: 0x8ea4cc, ground: 0x1c2029, sun: 0xb8c8e6, background: 0x04060a },
+  // D224 (the lighting audit L3/L4: the hall was lit by the moon outside): its lamps' cold light from the roof — a
+  // near-vertical key, the fill as it was; the exposure as outside
+  areaLighting: { hall: { hemi: 0.66, key: 0.4, exposure: 0.92, sky: 0xb4c0d4, ground: 0x2a2c30, sun: 0xd8e0ee, sunDir: [-60, 900, 80] } },
   // the deep snow: the yard and the field but the trodden roads (no prints there — the patrols' ways)
   snow: { deep: [[0, 1130, 3500, 3020]], paths: PATHS },
   // the plant round the level (render only): its other shops west and east of the hall, behind it; the tracks' beds on

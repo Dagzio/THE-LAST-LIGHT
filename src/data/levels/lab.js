@@ -156,9 +156,10 @@ export const LAB = {
   // the night round the villa cold (the snow white); the burning floor warm (its fires' own light — LevelFx); the lab cool
   // D199 (user: the light by the time of the story — night darker, dusk / sunset a little darker and warm, rain darker; indoors the lamps keep theirs, the rest darker): night (the lab underground, the villa on fire)
   lighting: { hemi: 0.72, key: 0.42, exposure: 1.1, /* D203 (user: the night levels a little lighter) */ sky: 0x8c9cb8, ground: 0x4e525c, sun: 0xb8c6e2, background: 0x03050a, sunDir: [-260, 520, 180] },
+  // D224 (the lighting audit L4): indoors a near-vertical key from the ceiling (short soft shadows), the fill −10 %
   areaLighting: {
-    lab: { hemi: 0.72, key: 0.14, exposure: 1.05, sky: 0xd8e4fa, ground: 0x8894a8, sun: 0xd8e6ff, background: 0x020305 },
-    villa: { hemi: 0.74, key: 0.24, exposure: 1.07, sky: 0xffc89a, ground: 0x8a5a40, sun: 0xffa86c, background: 0x05060c },
+    lab: { hemi: 0.65, key: 0.28, exposure: 1.05, sky: 0xd8e4fa, ground: 0x8894a8, sun: 0xd8e6ff, background: 0x020305, sunDir: [-60, 900, 80] },
+    villa: { hemi: 0.67, key: 0.3, exposure: 1.07, sky: 0xffc89a, ground: 0x8a5a40, sun: 0xffa86c, background: 0x05060c, sunDir: [-60, 900, 80] },
     ledge: { hemi: 0.72, key: 0.42, exposure: 1.1, sky: 0x96a6c2, ground: 0x4e525e, sun: 0xb8c6e2, background: 0x03050a },
   },
   stairs: STAIRS,

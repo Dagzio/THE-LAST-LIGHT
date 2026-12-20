@@ -255,6 +255,9 @@ export const MANSION = {
   },
   outside: 'snow',
   lighting: { hemi: 0.66, key: 0.7, exposure: 0.94, /* D203 (user: the night levels a little lighter) */ sky: 0x8ea4cc, ground: 0x1c2029, sun: 0xb8c8e6, background: 0x04060a },
+  // D224 (the lighting audit L3/L4: the house was lit by the moon outside): its lamps' warm light from the ceiling —
+  // a near-vertical key (short soft shadows under the furniture), the fill a touch lower; the exposure as outside
+  areaLighting: { house: { hemi: 0.57, key: 0.3, exposure: 0.94, sky: 0xe6d8c4, ground: 0x4a3e34, sun: 0xffe2c0, sunDir: [-60, 900, 80] } },
   blocks: [
     ...PATHS.map((r) => ({ rect: r, h: 0.3, wall: 'masonry', roof: 'flat', top: 'em_gravel', lip: false })),
     // (D205, user: "the steps with their rails that lead nowhere — remove them altogether": the grand stair gone)

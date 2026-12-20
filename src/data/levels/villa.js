@@ -375,8 +375,11 @@ export const VILLA = {
   // the mountain at night (cold, the warm lamps along the road and the villa's front); the villa's floor warm
   // D199 (user: the light by the time of the story — night darker, dusk / sunset a little darker and warm, rain darker; indoors the lamps keep theirs, the rest darker): a snowy night
   lighting: { hemi: 0.72, key: 0.42, exposure: 1.1, /* D203 (user: the night levels a little lighter) */ sky: 0x8c9cb8, ground: 0x4e525c, sun: 0xb8c6e2, background: 0x03050a, sunDir: [-260, 520, 180] },
+  // D224 (the lighting audit L4): indoors a near-vertical key from the ceiling (short soft shadows), the fill −10 %
   areaLighting: {
-    villa: { hemi: 0.68, key: 0.16, exposure: 1.05, sky: 0xffe0c0, ground: 0xa88a6c, sun: 0xffdcb4, background: 0x05070c },
+    villa: { hemi: 0.61, key: 0.28, exposure: 1.05, sky: 0xffe0c0, ground: 0xa88a6c, sun: 0xffdcb4, background: 0x05070c, sunDir: [-60, 900, 80] },
+    // (L3: the garage and the lockers were lit by the moon outside — their strip lights' cold light from the ceiling)
+    service: { hemi: 0.65, key: 0.3, exposure: 1.1, sky: 0x9ca8c0, ground: 0x4e525c, sun: 0xdde4f0, background: 0x03050a, sunDir: [-60, 900, 80] },
   },
   road: { path: ROAD, half: VILLA_ROAD_HALF, walk: 0, along: 720, tex: { road: 'alps/road_mountain.webp' }, rails: ROAD_RAILS }, // (D200: smooth, railed on its bends)
   // the deep snow: the slopes and the strip below the garage (the road, the plaza, the ramp, the garage trodden)

@@ -53,6 +53,18 @@ const SUN_Y = SUN_Z.clone().cross(SUN_X);
 // hard to see"): exposure 1.0 → 1.3 (ACES keeps the lamps from blowing out), a brighter fill; the characters get a
 // little self-light of their own texture and a rim along the silhouette (hero cool, enemies warm) — readable in any room
 const LIGHTING = { hemi: 0.68, key: 1.2, exposure: 1.3 };
+// the colours a level's light leaves out (_applyLight) — the night office's
+const LIGHT_COLOURS = { sky: 0xc9d6ec, ground: 0x2b2722, sun: 0xffe6c8, background: 0x07090d };
+const MIX_A = new THREE.Color(), MIX_B = new THREE.Color();
+/** D224: a light between two (a = 0 … b = 1) — the fade between two light areas (only while it runs). */
+function mixLight(a, b, k) {
+  const n = (f) => a[f] + (b[f] - a[f]) * k;
+  const m = { hemi: n('hemi'), key: n('key'), exposure: n('exposure') };
+  for (const c of Object.keys(LIGHT_COLOURS)) m[c] = MIX_A.set(a[c] ?? LIGHT_COLOURS[c]).lerp(MIX_B.set(b[c] ?? LIGHT_COLOURS[c]), k).getHex();
+  const da = a.sunDir || SUN_DIR.toArray(), db = b.sunDir || SUN_DIR.toArray();
+  m.sunDir = [0, 1, 2].map((i) => da[i] + (db[i] - da[i]) * k);
+  return m;
+}
 // D161 (user, the audit: at night the characters were lost on the dark ground; the enemy types could not be told
 // apart): brighter rims and self light; the armoured types (the heavy, the shield trooper) — a red rim at a glance
 const CHAR_LOOK = {
@@ -330,8 +342,8 @@ export class Renderer3D {
     this.sunDir = d; const z = d.clone().normalize(); this.sunX = new THREE.Vector3(0, 1, 0).cross(z).normalize(); this.sunY = z.clone().cross(this.sunX);
     this.hemi.intensity = Lt.hemi; this.sun.intensity = Lt.key; this.renderer.toneMappingExposure = Lt.exposure;
     this.levelExposure = Lt.exposure; // D165: the blackout scene dims it (the HUD stays lit)
-    this.hemi.color.set(Lt.sky ?? 0xc9d6ec); this.hemi.groundColor.set(Lt.ground ?? 0x2b2722); this.sun.color.set(Lt.sun ?? 0xffe6c8);
-    this.scene.background.set(Lt.background ?? 0x07090d);
+    this.hemi.color.set(Lt.sky ?? LIGHT_COLOURS.sky); this.hemi.groundColor.set(Lt.ground ?? LIGHT_COLOURS.ground); this.sun.color.set(Lt.sun ?? LIGHT_COLOURS.sun);
+    this.scene.background.set(Lt.background ?? LIGHT_COLOURS.background);
     // D199: the colours the alarm's red pulse returns to
     this._baseSky = this.hemi.color.clone(); this._baseGround = this.hemi.groundColor.clone(); this._baseSun = this.sun.color.clone();
     this._alarmK = 0;
@@ -1097,6 +1109,7 @@ export class Renderer3D {
     // D176: a level of floors may light each its own way (the bazaar at sunset, the dark cistern under it): its
     // `areaLighting` over the level's light — set when the hero's floor changes (the stairs' fade hides the switch)
     this.baseLight = Lt; this.areaLight = level.areaLighting || null; this._litArea = undefined;
+    this._litNow = Lt; this._lightFade = null; // D224: the light shown now; the fade to an area's (level.areaLightFade s)
     this.office = buildOfficeScene(level, { aniso: pr.aniso, shadows: true });
     this._sceneNow = undefined; this._sceneOut = true; // D203: a level of scenes — the hero's area shown (_showScene)
     this.zoneById = new Map(level.zones.map((z) => [z.id, z])); // D148: raised platforms, the camera's zoom by zone
@@ -1431,6 +1444,38 @@ export class Renderer3D {
   }
 
   /**
+   * D224 (user: the office's parking darker than its floor): the key of a ground point's light in `areaLighting` — its
+   * zone's `lightArea` (render only: the simulation's floors stay as they are), else its floor (`area`, D176), else none.
+   */
+  _lightAreaAt(x, y) {
+    const L = this.map;
+    if (!L) return null;
+    const floors = !!(L.stairs || L.scenes);
+    for (const z of L.zones) { const r = z.rect; if (x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]) return z.lightArea || (floors && z.area) || null; }
+    return null;
+  }
+
+  /**
+   * D176 / D224: the light of the hero's area — at once (a level of floors / scenes: the stairs' fade, the scene's cut
+   * hide the switch), or faded over `level.areaLightFade` s of frame time (a level of one floor: no cut to hide it).
+   */
+  _areaLightSync(p) {
+    const ar = this._lightAreaAt(p.x, p.y);
+    if (ar !== this._litArea) {
+      const to = { ...this.baseLight, ...(this.areaLight[ar] || {}) }, dur = this.map.areaLightFade || 0;
+      this._lightFade = this._litArea !== undefined && dur > 0 ? { from: this._litNow, to, t: 0, dur } : null;
+      this._litArea = ar;
+      if (!this._lightFade) { this._litNow = to; this._applyLight(to); }
+    }
+    const F = this._lightFade;
+    if (!F) return;
+    F.t = Math.min(1, F.t + (this.frameDt || 0) / F.dur);
+    this._litNow = F.t >= 1 ? F.to : mixLight(F.from, F.to, F.t * F.t * (3 - 2 * F.t));
+    this._applyLight(this._litNow);
+    if (F.t >= 1) this._lightFade = null;
+  }
+
+  /**
    * D203 (user: "inside, the guards in the street vanished, only their sight cones went on moving"): is a ground point in
    * the picture shown now — a level of scenes: in the hero's area (in no zone — the open air's); a level of floors: on
    * his floor (D149). Everything drawn of the people, their cones, the effects and the pickups asks it.
@@ -1682,7 +1727,7 @@ export class Renderer3D {
     this.fx.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, (x, y) => this._onScreen(x, y, 120) && this._shown(x, y), /* (D203: his scene's) */ (x, y) => this._elevAt(run, x, y), FACE_CAM, { x: hx, y: hy }, this.rig, this.camera); // (D151: the helicopter in the view's corner)
     this.hazardFx.sync(run, time); // D210
     if (this.rain) this.rain.sync(time, this.rig.x, this.rig.y, this.camera.projectionMatrix.elements[5] * this.renderer.domElement.height * 0.5); // D151 (D165: the flakes' px scale)
-    if (this.areaLight) { const ar = this._areaAt(p.x, p.y); if (ar !== this._litArea) { this._litArea = ar; this._applyLight({ ...this.baseLight, ...(this.areaLight[ar] || {}) }); } } // D176
+    if (this.areaLight) this._areaLightSync(p); // D176 (D224: a zone's own light area, faded)
     // D165: the blackout scene — the level's light goes out (the picture's exposure), the HUD stays as it is
     // D210: the level's own dark (its generator cut — a flash of lightning lifts it and whitens the picture a moment)
     const fl = run.mode && run.mode.flash ? run.mode.flash() : 0;
