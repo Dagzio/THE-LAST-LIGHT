@@ -946,14 +946,20 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
   }
   for (const [k, list] of pb.parts) for (const g of list) put(k, g);
   // D79: a soft contact shadow under every standing object (ambient occlusion look)
+  // D226 (the lighting audit C2: always at 0.45 — the lab's test tubes on their tables darkened the floor under the
+  // tables over the tables' own, the bazaar's roof finials laid dark squares on the street): on its floor (a raised
+  // deck's); none for a thing standing on another (its elev over its floor's)
+  const floorOf = (x, y) => { const z = level.zones.find((q) => { const r = q.rect; return x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]; }); return z ? zoneElev(z, x, y) : 0; };
   for (const p of level.props) {
     const t = PROP_TYPES[p.type];
     if (!t || t.flat || t.wall || t.decor || t.noAo || p.solid === false || p.when || p.unless || !(t.h > 2)) continue; // (D148: noAo — a lattice / legs: no dark slab under it; D151: not under a thing shown by a fact)
+    const base = p.elev || 0;
+    if (base > floorOf(p.x, p.y) + 1) continue;
     const pad = 6 + Math.min(16, t.h * 0.22);
     for (const [x0, y0, x1, y1] of [propBox(p)]) { // (one soft quad — overlapping quads under parts would stack darker)
       const ao = new THREE.PlaneGeometry(x1 - x0 + 2 * pad, y1 - y0 + 2 * pad);
       ao.rotateX(-Math.PI / 2);
-      ao.translate((x0 + x1) / 2, 0.45, (y0 + y1) / 2);
+      ao.translate((x0 + x1) / 2, base + 0.45, (y0 + y1) / 2);
       put('aoBox', ao.toNonIndexed());
     }
   }

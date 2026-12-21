@@ -20,6 +20,7 @@ import { GRENADES, GRENADE_RULES } from '../data/grenades.js';
 import { TASKS } from '../data/tasks.js';
 import { photoSpotAt } from '../systems/MissionTasks.js';
 import { CameraRig, distanceFor } from './CameraRig.js';
+import { shadowBounds } from './shadowFit.js'; // D226
 import { dodgeOf, AIM_HEIGHT, DOOR_SWING } from '../data/player.js';
 import { STEALTH } from '../data/stealth.js';
 import { StealthOverlay } from './StealthOverlay.js';
@@ -53,6 +54,9 @@ const SUN_Y = SUN_Z.clone().cross(SUN_X);
 // hard to see"): exposure 1.0 → 1.3 (ACES keeps the lamps from blowing out), a brighter fill; the characters get a
 // little self-light of their own texture and a rim along the silhouette (hero cool, enemies warm) — readable in any room
 const LIGHTING = { hemi: 0.68, key: 1.2, exposure: 1.3 };
+// D226 (the audit C3 / C6): the blob shadows — their darkness under no key light (of the full), the contact spot under a
+// character with a real shadow (of the blob's darkness, its size); the blobs' room (the crowd, the actors)
+const BLOB = { dark: 0.55, contact: 0.5, contactSize: 24, size: 36, max: 64 };
 // the colours a level's light leaves out (_applyLight) — the night office's
 const LIGHT_COLOURS = { sky: 0xc9d6ec, ground: 0x2b2722, sun: 0xffe6c8, background: 0x07090d };
 const MIX_A = new THREE.Color(), MIX_B = new THREE.Color();
@@ -196,8 +200,10 @@ export class Renderer3D {
     this.sun = new THREE.DirectionalLight(0xffe6c8, LIGHTING.key); // D79: the key light — the furniture shadows read
     this.sun.shadow.camera.near = 50;
     this.sun.shadow.camera.far = 2000;
-    this.sun.shadow.bias = -0.0005;
-    this.sun.shadow.radius = 3;
+    // D226 (the lighting audit SC1 / SC4): PCFSoft takes no `radius` (the softness is the texel's) — the line is gone; a
+    // smaller depth bias (the shadows stood off their casters' feet ~3 units under a low sun) and a normal offset of
+    // 1.3 texels (_fitShadow: the texel's size there), not one number for every texel and every sun
+    this.sun.shadow.bias = -0.0002;
     this.sun.shadow.normalBias = 0.5;
     this.scene.add(this.hemi, this.sun, this.sun.target);
 
@@ -347,6 +353,16 @@ export class Renderer3D {
     // D199: the colours the alarm's red pulse returns to
     this._baseSky = this.hemi.color.clone(); this._baseGround = this.hemi.groundColor.clone(); this._baseSun = this.sun.color.clone();
     this._alarmK = 0;
+    // D226 (the lighting audit C3: the blob shadows round, still, as dark under any light): a blob lies away from the sun
+    // — stretched and moved along its fall on the ground (a man's 60 units: up to 54 more, as much as the key light
+    // outweighs the fill); as dark as the key light is strong against the fill — but always a little (the contact)
+    const hz = Math.hypot(d.x, d.z), kk = Lt.key / Math.max(1e-3, Lt.key + Lt.hemi), fall = d.y > 1e-3 ? (60 * hz) / d.y : 999;
+    const stretch = hz > 1e-3 ? Math.min(54, fall * 0.5) * Math.min(1, kk * 2) : 0, sx = hz > 1e-3 ? -d.x / hz : 1, sz = hz > 1e-3 ? -d.z / hz : 0;
+    this._blobLen = 36 + stretch; this._blobDx = sx * stretch * 0.4; this._blobDz = sz * stretch * 0.4;
+    (this._blobQ || (this._blobQ = new THREE.Quaternion())).setFromAxisAngle(UP, Math.atan2(-sz, sx)).multiply(FLAT_X);
+    this.mats.blob.opacity = BLOB.dark + (1 - BLOB.dark) * Math.min(1, kk * 1.6);
+    this.contactMat.opacity = this.mats.blob.opacity * BLOB.contact;
+    if (this.rig) this._fitShadow(); // D226: the shadow camera's frame turns with the sun
   }
 
   /**
@@ -532,6 +548,31 @@ export class Renderer3D {
     for (const g of Object.values(v.guns)) g.castShadow = on;
   }
 
+  /**
+   * D226 (the lighting audit C3–C7): a character's mark on the ground, on his floor's height — no real shadow (Low, the
+   * crowd on Medium, the civilians, the actors): the blob, stretched away from the sun (_applyLight); a real shadow:
+   * a small weak contact spot at his feet (the real one falls off along the sun). `s` — his type's scale.
+   */
+  _mark(x, gy, z, s, real) {
+    if (real) {
+      if (this._nContacts >= BLOB.max) return;
+      P.set(x, gy + 0.6, z); S.set(BLOB.contactSize * s, BLOB.contactSize * s, 1); M.compose(P, FLAT_X, S);
+      this.contacts.setMatrixAt(this._nContacts++, M);
+      return;
+    }
+    if (this._nBlobs >= BLOB.max) return;
+    P.set(x + (this._blobDx || 0) * s, gy + 0.6, z + (this._blobDz || 0) * s); S.set((this._blobLen || BLOB.size) * s, BLOB.size * s, 1);
+    M.compose(P, this._blobQ || FLAT_X, S);
+    this.blobs.setMatrixAt(this._nBlobs++, M);
+  }
+
+  /** D226: this frame's ground marks drawn (none — no draw call). */
+  _finishMarks() {
+    const b = this._nBlobs | 0, c = this._nContacts | 0;
+    this.blobs.count = b; this.blobs.visible = b > 0; if (b) this.blobs.instanceMatrix.needsUpdate = true;
+    this.contacts.count = c; this.contacts.visible = c > 0; if (c) this.contacts.instanceMatrix.needsUpdate = true;
+  }
+
   // ---------------- scene objects ----------------
   _buildDynamic() {
     const m = this.mats;
@@ -697,14 +738,23 @@ export class Renderer3D {
     this.prints = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ map: sole, transparent: true, depthWrite: false, opacity: 0.85 }), TASKS.snow.max); // (lit: darker than the snow round them, as dents are)
     this.prints.frustumCulled = false;
     this.prints.renderOrder = 1;
+    this.prints.receiveShadow = true; // D226 (the audit M4: in a building's shadow the prints stood lighter than the snow round them)
     this.prints.count = 0;
     this.prints.setColorAt(0, new THREE.Color(1, 1, 1)); // (makes its instance colour buffer)
     this.scene.add(this.prints);
-    // blob shadows (Low preset: no shadow map)
-    this.blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), m.blob, MAX_BARS + 1);
+    // blob shadows (Low preset: no shadow map). D226 (the audit C5): drawn after the light pools and the blood (order 2,
+    // as the AO) — a lamp's pool drawn later no longer lit them away; room for the crowd and the actors (C7)
+    this.blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), m.blob, BLOB.max);
     this.blobs.frustumCulled = false;
-    this.blobs.renderOrder = 1;
+    this.blobs.renderOrder = 2;
     this.blobs.count = 0;
+    // D226 (the audit C6: on High no contact at the feet — the blobs hidden, the real shadow off along the sun): a small
+    // weak spot under each character with a real shadow (one draw call while there is one)
+    this.contactMat = m.blob.clone();
+    this.contacts = new THREE.InstancedMesh(this.blobs.geometry, this.contactMat, BLOB.max);
+    this.contacts.frustumCulled = false;
+    this.contacts.renderOrder = 2;
+    this.contacts.count = 0;
     // D88: rounds on a body (taken by walking over it) — a small glowing magazine bobbing over him
     const magGeo = new THREE.BoxGeometry(4, 9, 2.4);
     magGeo.translate(0, 0, 0);
@@ -719,7 +769,7 @@ export class Renderer3D {
     this.particles = new THREE.Points(this.particleGeo, new THREE.PointsMaterial({ size: 4, vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true }));
     this.particles.frustumCulled = false;
     this.scene.add(this.bullets, this.reticle, this.aimDots, this.aimRing, this.grenadeMesh, ...this.blastRings, this.hpBack, this.hpFill,
-      this.iconAlert, this.iconCombat, this.iconArmor, this.iconTied, this.heroRing, this.objMarker, this.objRing, this.reachRing, this.hlBars, this.hlRings, this.hlArrows, this.pools, this.blobs, this.particles);
+      this.iconAlert, this.iconCombat, this.iconArmor, this.iconTied, this.heroRing, this.objMarker, this.objRing, this.reachRing, this.hlBars, this.hlRings, this.hlArrows, this.pools, this.blobs, this.contacts, this.particles);
     this.fx = new LevelFx(this.scene); // D148: torches, searchlights, the sniper's laser
     this.hazardFx = new HazardFx(this.scene); // D210: the sea's wave, the steam jets
     this.rain = new Rain(this.scene);  // D151: Marseille's rain over the open air
@@ -861,7 +911,7 @@ export class Renderer3D {
         spin.position.y = 30;
         root.add(spin);
       }
-      root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      root.traverse((o) => { if (o.isMesh) o.castShadow = !o.material.transparent; }); // (D226, the audit S3: not a search spot's halo nor a charge's glow — a round shadow bobbed under them)
       g.add(root);
       return { def, root, lid, spin, dot, charge };
     });
@@ -1045,6 +1095,7 @@ export class Renderer3D {
     }
     v.fadeMat.opacity = Math.max(0, Math.min(1, k));
     for (const g of Object.values(v.guns)) if (k < 0.6) g.visible = false;
+    if (k < 0.6) v.mesh.castShadow = false; // D226 (the audit S4: a body fading away kept its whole shadow — as its gun)
     v.group.visible = v.group.visible && k > 0.01;
   }
 
@@ -1110,6 +1161,7 @@ export class Renderer3D {
     // `areaLighting` over the level's light — set when the hero's floor changes (the stairs' fade hides the switch)
     this.baseLight = Lt; this.areaLight = level.areaLighting || null; this._litArea = undefined;
     this._litNow = Lt; this._lightFade = null; // D224: the light shown now; the fade to an area's (level.areaLightFade s)
+    this._recvAt = null; this._recvH = null; // D226: the floors in sight measured again (_shadowFloors)
     this.office = buildOfficeScene(level, { aniso: pr.aniso, shadows: true });
     this._sceneNow = undefined; this._sceneOut = true; // D203: a level of scenes — the hero's area shown (_showScene)
     this.zoneById = new Map(level.zones.map((z) => [z.id, z])); // D148: raised platforms, the camera's zoom by zone
@@ -1195,9 +1247,11 @@ export class Renderer3D {
       ACTOR_ST.busy = !!a.busy; ACTOR_ST.unarmed = !a.gun; ACTOR_ST.aim = !!a.aim; ACTOR_ST.crouch = !!a.crouch;
       ACTOR_ST.act = a.gun ? null : a.act || null; // D222: what he does (the civil set: talking, seated, at his work…)
       v.update(dt, ACTOR_ST);
-      v.group.position.set(a.x, a.elev || this._elevAt(run, a.x, a.y), a.y);
+      const gy = a.elev || this._elevAt(run, a.x, a.y);
+      v.group.position.set(a.x, gy, a.y);
       v.group.rotation.y = -(a.angle - v.aimYaw);
       v.settleLegs();
+      this._mark(a.x, gy, a.y, 1, v.mesh.castShadow); // D226 (the audit C7: the actors stood on nothing on Low / Medium)
     }
   }
 
@@ -1233,13 +1287,17 @@ export class Renderer3D {
     this.renderer.shadowMap.enabled = pr.shadows;
     this.sun.castShadow = pr.shadows;
     sh.mapSize.set(pr.shadowSize, pr.shadowSize);
-    this.blobs.visible = !pr.shadows || !pr.crowdShadows; // enemies without a real shadow get a soft blob
-    this.heroBlob = !pr.shadows;
+    // (D226: who gets a blob and who a contact spot — each frame by his real shadow: _mark)
     if (this.hero) this._castShadow(this.hero);
     for (const v of this.views.values()) this._castShadow(v);
+    for (const v of this.actorViews) if (v) this._castShadow(v); // D226 (the audit S5: the actors kept the old preset's shadow)
     setOfficeAnisotropy(pr.aniso);
     for (const mat of Object.values(this.mats)) mat.needsUpdate = true;
-    for (const mat of Object.values(officeMaterials())) mat.needsUpdate = true;
+    const om = officeMaterials();
+    for (const mat of Object.values(om)) mat.needsUpdate = true;
+    // D226 (the lighting audit C1: the AO under things and along the walls darkened one spot with the real shadow twice
+    // over on Medium / High, as dark on Low with no shadows at all): its strength by the preset
+    om.aoBox.opacity = pr.ao[0]; om.aoEdge.opacity = pr.ao[1];
     this.sizeDirty = true;
     this.pausedDrawn = false;
     return this.guard.warmUp();
@@ -1270,13 +1328,45 @@ export class Renderer3D {
     this._fitShadow();
   }
 
-  /** The sun's shadow camera covers the view (+ a margin) — after a resize or a zoom (D148). */
+  /**
+   * D148: the sun's shadow camera covers the view — after a resize, a zoom, a new sun or new floors in sight. D226 (the
+   * lighting audit SC2 / SC3 / SC4): only what is seen — the view's corners on the lowest and the highest floor in
+   * sight (_shadowFloors) in the light's frame: asymmetric bounds (was a square round the view + 160: 1.3–4× the texels
+   * spent), its sides in steps of 8 % (a smooth zoom kept the texel's size moving — the edges swam; now they jump
+   * a whole step now and then), its middle on a whole texel; each axis its own texel (_placeCamera snaps by them);
+   * the normal offset 1.3 texels.
+   */
   _fitShadow() {
-    const ext = this.rig.view;
-    const half = Math.max(ext.w, ext.h) / 2 + 160;
-    const sc = this.sun.shadow.camera;
-    sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half;
+    const sh = this.sun.shadow, sc = sh.camera, cam = this.camera, [h0, h1] = this._recvH || [0, 110];
+    const b = shadowBounds(this.sunX || SUN_X, this.sunY || SUN_Y, this.rig.view.h, cam.aspect, cam.fov, TILT, h0, h1, sh.mapSize.x || 1024);
+    sc.left = b.left; sc.right = b.right; sc.bottom = b.bottom; sc.top = b.top;
     sc.updateProjectionMatrix();
+    sh.normalBias = b.normalBias;
+    this._texR = b.texR; this._texU = b.texU;
+  }
+
+  /**
+   * D226: the lowest and the highest floor round the camera (its zones' heights, a stair's ends; the walls' tops and
+   * the props on them over the highest; the scenes' roofs from outside) — in steps of 30 units; a change refits the
+   * shadow camera. Checked as the camera goes (every 64 units).
+   */
+  _shadowFloors(x, z) {
+    if (this._recvAt && Math.abs(x - this._recvAt[0]) < 64 && Math.abs(z - this._recvAt[1]) < 64) return;
+    this._recvAt = [x, z];
+    const L = this.map, v = this.rig.view;
+    if (!L) return;
+    const x0 = x - v.w / 2 - 200, x1 = x + v.w / 2 + 200, z0 = z - v.h / 2 - 320, z1 = z + v.h / 2 + 200;
+    let lo = 0, hi = L.wallHeight || 80;
+    for (const zn of L.zones) {
+      const r = zn.rect;
+      if (r[2] < x0 || r[0] > x1 || r[3] < z0 || r[1] > z1) continue;
+      const s = zn.steps, a = s ? Math.min(s.from, s.to) : zn.elev || 0, b = s ? Math.max(s.from, s.to) : zn.elev || 0;
+      if (a < lo) lo = a;
+      if (b + 40 > hi) hi = b + 40;
+    }
+    if (L.scenes && L.scenes.shells) for (const s of L.scenes.shells) hi = Math.max(hi, (L.wallHeight || 80) + (s.rise || 0));
+    const rec = [Math.floor(lo / 30) * 30, Math.ceil((hi + 30) / 30) * 30];
+    if (!this._recvH || rec[0] !== this._recvH[0] || rec[1] !== this._recvH[1]) { this._recvH = rec; this._fitShadow(); }
   }
 
   _placeCamera(time = -1) {
@@ -1289,11 +1379,13 @@ export class Renderer3D {
     }
     this.camera.position.set(x, d * Math.cos(TILT), z + d * Math.sin(TILT));
     this.camera.lookAt(x, 0, z);
+    if (this.renderer.shadowMap.enabled) this._shadowFloors(x, z); // D226
     // D81: the shadow map moves in whole texels (shadow edges no longer crawl / flicker while the camera follows)
-    const sh = this.sun.shadow, texel = (sh.camera.right - sh.camera.left) / Math.max(1, sh.mapSize.x);
+    // (D226: each axis by its own texel — the shadow camera is no longer square)
+    const tr = this._texR || 1, tu = this._texU || 1;
     const SX = this.sunX || SUN_X, SY = this.sunY || SUN_Y, SD = this.sunDir || SUN_DIR;
     const r = x * SX.x + z * SX.z, u = x * SY.x + z * SY.z;
-    const dr = Math.round(r / texel) * texel - r, du = Math.round(u / texel) * texel - u;
+    const dr = Math.round(r / tr) * tr - r, du = Math.round(u / tu) * tu - u;
     const tx = x + SX.x * dr + SY.x * du, ty = SX.y * dr + SY.y * du, tz = z + SX.z * dr + SY.z * du;
     this.sun.target.position.set(tx, ty, tz);
     this.sun.position.set(tx + SD.x, ty + SD.y, tz + SD.z);
@@ -1594,7 +1686,8 @@ export class Renderer3D {
     if (h.flash.visible) h.flash.rotation.x = (w.lastShotAt * 97.3) % (Math.PI * 2);
 
     // ---- enemies
-    let bars = 0, alerts = 0, combats = 0, pools = 0, blobs = 0, mags = 0, shields = 0, tieds = 0;
+    let bars = 0, alerts = 0, combats = 0, pools = 0, mags = 0, shields = 0, tieds = 0;
+    this._nBlobs = this._nContacts = 0; // D226: the ground marks (_mark) — the enemies, the hero, the actors (_finishMarks)
     const seen = this._seen || (this._seen = new Set());
     seen.clear();
     this._scenes = !!(this.map && this.map.scenes && this.office && this.office.scenes); // D203
@@ -1700,10 +1793,10 @@ export class Renderer3D {
         const n = icon === this.iconCombat ? combats++ : alerts++;
         if (n < MAX_BARS) { P.set(ex, top + 16 + Math.sin(time * 5 + e.id) * 1.5, ey); S.set(1, 1, 1); M.compose(P, FACE_CAM, S); icon.setMatrixAt(n, M); }
       }
-      if (this.blobs.visible && blobs < MAX_BARS) { P.set(ex, gy + 0.6, ey); S.set(36, 36, 1); M.compose(P, FLAT_X, S); this.blobs.setMatrixAt(blobs++, M); }
+      this._mark(ex, gy, ey, e.type.scale || 1, v.mesh.castShadow); // D226
     }
     for (const [id, v] of this.views) if (!seen.has(id)) { v.dispose(); this.views.delete(id); } // bodies removed by the run
-    if (this.blobs.visible && this.heroBlob && p.alive) { P.set(hx, 0.6, hy); S.set(36, 36, 1); M.compose(P, FLAT_X, S); this.blobs.setMatrixAt(blobs++, M); }
+    if (p.alive && this.hero) this._mark(hx, this._elevAt(run, hx, hy), hy, 1, this.hero.mesh.castShadow); // (D226, the audit C4: on his floor's height)
     this.hpBack.count = this.hpFill.count = bars;
     this.iconAlert.count = Math.min(MAX_BARS, alerts);
     this.iconCombat.count = Math.min(MAX_BARS, combats);
@@ -1714,11 +1807,10 @@ export class Renderer3D {
     this.heroRing.visible = p.alive;
     if (p.alive) this.heroRing.position.set(hx, this._elevAt(run, hx, hy) + 0.7, hy);
     this.pools.count = pools;
-    this.blobs.count = blobs;
     this._syncPrints(run, time); // D165
     this.ammoMarks.count = mags;
     this.ammoMarks.instanceMatrix.needsUpdate = true;
-    for (const im of [this.hpBack, this.hpFill, this.iconAlert, this.iconCombat, this.pools, this.blobs]) im.instanceMatrix.needsUpdate = true;
+    for (const im of [this.hpBack, this.hpFill, this.iconAlert, this.iconCombat, this.pools]) im.instanceMatrix.needsUpdate = true;
 
     // D148: the cleaners' torches, the searchlights, the crane sniper's laser
     const fxAt = this._fxAt || (this._fxAt = { x: 0, y: 0 });
@@ -1739,6 +1831,7 @@ export class Renderer3D {
     this._syncTargets(run, time);
     this._syncPickups(run, time);
     this._syncActors(run, dt); // D151
+    this._finishMarks();       // D226
     this._syncFlagged(run);    // D151
     if (this.stealthOverlay) {
       // D87: the cones follow the drawn (interpolated) enemy, not the last simulation step

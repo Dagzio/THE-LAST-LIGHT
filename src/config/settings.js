@@ -14,6 +14,7 @@ export const QUALITY_PRESETS = {
     maxPR: Math.min(DPR, TOUCH ? 1.5 : 2), minPR: 1, // 3D render resolution (max / floor of adaptation)
     shadows: true, shadowSize: TOUCH ? 1024 : 2048,
     crowdShadows: true, // D52: enemies cast real shadows (the textured grunt doubles its triangles in the shadow pass)
+    ao: [0.45, 0.4],    // D226 (the lighting audit C1): the contact shadows under things / along walls — lighter where real shadows fall
     particles: 1.0, trails: 'on', aniso: 4, fpsCap: TOUCH ? 60 : 0, lantern: true,
   },
   medium: {
@@ -21,6 +22,7 @@ export const QUALITY_PRESETS = {
     maxPR: Math.min(DPR, 1.25), minPR: 0.8,
     shadows: true, shadowSize: 1024,
     crowdShadows: false, // D52: the keeper / beacon / turrets keep shadows, the enemy crowd gets blob shadows
+    ao: [0.45, 0.4],
     particles: 0.65, trails: 'reduced', aniso: 2, fpsCap: 60, lantern: true,
   },
   low: {
@@ -28,6 +30,7 @@ export const QUALITY_PRESETS = {
     maxPR: Math.min(DPR, 0.9), minPR: 0.6,
     shadows: false, shadowSize: 512,   // no shadow map — blob shadows under characters instead
     crowdShadows: false,
+    ao: [0.78, 0.6],    // (no shadow map: the contact shadows carry the depth — H5's Low: a stronger AO)
     texturedCrowd: false, // D52: the old procedural grunt (1.2k triangles) instead of the textured model (2.3k) in a crowd
     particles: 0.35, trails: 'off', aniso: 1, fpsCap: 60, lantern: false,
   },
