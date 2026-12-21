@@ -11,7 +11,7 @@ import { PROP_TYPES, propBox } from '../data/props.js';
 import { doorSwing } from '../core/LevelWorld.js'; // D216: a hinged door's side and hinge (its body's too)
 import { TILE, tileUV } from './officeAtlas.js';
 import { buildPropCards, hasSprite, propAtlasTexture, preloadPropAtlas } from './propSprites.js';
-import { levelLights, LIGHT_KINDS, LAMP_GLOWS } from './officeLights.js';
+import { levelLights, LIGHT_KINDS, LAMP_GLOWS, WALL_WASH } from './officeLights.js';
 import { CAMERA } from '../config/camera.js';
 import { buildPropViews, buildTargetViews, buildFlagViews, hasView, propViewTexture, preloadPropViews, VIEW_ATLASES, loadedViewAtlases, releaseViewAtlases } from './propViews.js';
 import { PROP_MODELS } from '../data/propModels.js';
@@ -23,6 +23,8 @@ import { buildConsoles } from './securityConsole.js';
 import { buildPropModels } from './propModels3d.js';
 
 const POOL_GAIN = 0.9;    // D83: floor pool brightness per unit of light power
+const POOL_PEAK = 0.55;   // D225: the pool picture's middle, (1 − r²)² (the old gradient's 0.55 / 0.18 / 0; the soft addition gives less over a lit floor)
+const WASH_GAIN = 0.75;   // D225: a wall lamp's wash on its wall per unit of light power (data/lighting.js WALL_WASH)
 // D83: floor decal kinds → atlas tiles (render3d/officeAtlas.js)
 const DECAL_TILES = { blood: TILE.blood, bloodSmear: TILE.bloodSmear, coffee: TILE.coffee, scuff: TILE.scuff, hazard: TILE.hazard, marking: TILE.marking, prints: TILE.prints, dirt: TILE.dirt };
 
@@ -259,6 +261,45 @@ export function poolPieces(level, l) {
   }
   return out;
 }
+
+/**
+ * D225 (the lighting audit L7: a sconce lit the floor, never its own wall): where a wall lamp's wash lies —
+ * `{ x, z, ry, a0, a1, y0, y1, u0, u1, v0, v1 }`: a plane just off the wall face, turned (ry) to the lamp's front; a0…a1
+ * along the wall, y0…y1 up it; its part of the pools' picture (u along its local x, v up) — or null. The wall: a drawn
+ * solid one (not glass, a fence, an edge) whose face is within 5 of where the lamp says (data/lighting.js WALL_WASH
+ * `back`); the wash cut to that wall's piece (no light hanging in a doorway), to the room in front of it (none through
+ * a partition into the next room) and to the wall's height.
+ */
+export function wallWash(level, p, [back, at, wide, tall]) {
+  if (p.yaw) return null;
+  const rot = (p.rot | 0) & 3, fx = [0, -1, 0, 1][rot], fz = [1, 0, -1, 0][rot], horiz = fz !== 0, out = horiz ? fz : fx;
+  const T = level.wallThickness || 20, along = horiz ? p.x : p.y, faceAt = horiz ? p.y + fz * back : p.x + fx * back;
+  let w = null, face = 0;
+  for (const q of level.walls || []) {
+    if ((q.y0 === q.y1) !== horiz || q.style === 'glass' || HIDDEN_WALLS.has(q.style) || SPRITE_WALLS[q.style]) continue;
+    const lo = horiz ? Math.min(q.x0, q.x1) : Math.min(q.y0, q.y1), hi = horiz ? Math.max(q.x0, q.x1) : Math.max(q.y0, q.y1);
+    if (along <= lo || along >= hi) continue;
+    const f = (horiz ? q.y0 : q.x0) + (out * (q.thick || T)) / 2;
+    if (Math.abs(f - faceAt) < 5) { w = q; face = f; break; } // (the flat's sconces stand 3.2 off their thin walls)
+  }
+  if (!w) return null;
+  const piece = drawPieces(level, w, T / 2).find(([a, b]) => along > a && along < b);
+  if (!piece) return null;
+  let [lo, hi] = piece;
+  const zx = horiz ? p.x : face + out * 10, zy = horiz ? face + out * 10 : p.y;
+  const room = level.zones.find((z) => { const r = z.rect; return zx >= r[0] && zx <= r[2] && zy >= r[1] && zy <= r[3]; });
+  if (room) { lo = Math.max(lo, horiz ? room.rect[0] : room.rect[1]); hi = Math.min(hi, horiz ? room.rect[2] : room.rect[3]); }
+  const c = (p.elev || 0) + at, EL = w.elev || 0, WH = WALL_H[w.style] || level.wallHeight;
+  const a0 = Math.max(lo, along - wide / 2), a1 = Math.min(hi, along + wide / 2);
+  const y0 = Math.max(EL + 0.5, c - tall / 2), y1 = Math.min(EL + WH - 0.5, c + tall / 2);
+  if (a1 - a0 < 6 || y1 - y0 < 6) return null;
+  // (turned to face its front, the plane's local +x runs along +x / +z for a lamp facing south / west, back for north / east)
+  const s = rot <= 1 ? 1 : -1, ua = (v) => (v - (along - wide / 2)) / wide, mid = (a0 + a1) / 2, off = face + out * 0.25;
+  return {
+    x: horiz ? mid : off, z: horiz ? off : mid, ry: Math.atan2(fx, fz), a0, a1, y0, y1,
+    u0: ua(s > 0 ? a0 : a1), u1: ua(s > 0 ? a1 : a0), v0: (y0 - (c - tall / 2)) / tall, v1: (y1 - (c - tall / 2)) / tall,
+  };
+}
 // plain colours with a sheen (merged into the vcShiny mesh); the rest of COLORS are dull (vc mesh)
 const SHINY = { leather: 0x34373d, cushion: 0x41444a, chrome: 0xbfc5cc, black: 0x17191d, metal: 0x7f858d, metalDark: 0x2c3037, stone: 0x36373c, alu: 0xaeb5bd }; // (D173: alu — the glass walls' frames)
 const COLORS = {
@@ -362,14 +403,24 @@ export function officeMaterials(aniso = 4) {
   for (const [k, [file]] of Object.entries(FLOORS)) if (!isLocationTex(file)) m[`floor_${k}`] = new THREE.MeshLambertMaterial({ map: officeTexture(file, aniso) });
   for (const [k, [file]] of Object.entries(WALLS)) if (!isLocationTex(file)) m[`wall_${k}`] = new THREE.MeshLambertMaterial({ map: officeTexture(file, aniso) });
   m.outside = new THREE.MeshLambertMaterial({ color: 0x0c0f14 });
-  // soft light pools (ceiling lights seen on the floor), additive
-  const { canvas, g } = cpuCanvas(128, 128);
-  const gr = g.createRadialGradient(64, 64, 2, 64, 64, 63);
-  gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  // soft light pools (ceiling lights seen on the floor). D225 (the lighting audit L5): the falloff (1 − r²)² — the stealth
+  // light map's own (data/lighting.js lightAt: where the picture is lit, the guards see the hero lit), drawn per texel
+  // (the three stops of a canvas gradient left a kink and 8-bit steps); its peak keeps the old pool's light in all
+  const PN = 256, { canvas, g } = cpuCanvas(PN, PN), img = g.createImageData(PN, PN);
+  for (let y = 0; y < PN; y++) for (let x = 0; x < PN; x++) {
+    const dx = (2 * x + 1) / PN - 1, dy = (2 * y + 1) / PN - 1, t = Math.min(1, dx * dx + dy * dy), i = (y * PN + x) * 4;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+    img.data[i + 3] = Math.round(255 * POOL_PEAK * (1 - t) * (1 - t));
+  }
+  g.putImageData(img, 0, 0);
   const pool = new THREE.CanvasTexture(canvas);
   // D83: every light's pool carries its own colour / strength (vertex colours, render3d/officeLights.js)
-  m.lightPool = new THREE.MeshBasicMaterial({ map: pool, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  // D225 (user, the audit's option B: "soft addition"): src + dst·(1 − src) — one lamp as before, but where pools overlap
+  // (or over a lit floor) each adds less: no white patches; dithered — no bands on the dark floors
+  m.lightPool = new THREE.MeshBasicMaterial({
+    map: pool, vertexColors: true, transparent: true, depthWrite: false, dithering: true, premultipliedAlpha: true,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor,
+  });
   m.lampShade = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
   m.alarm = new THREE.MeshBasicMaterial({ color: 0xff3a2a });
   // D83: floor decals (blood, stains, scuffs, floor markings) — soft edges over the floor, under everything else
@@ -971,6 +1022,16 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
       g.translate(x, 0.38, zg + hy * Math.tan(TILT) + size * 0.3);
       glow(g, K.color, 0.22);
     }
+  }
+  // D225 (the lighting audit L7): a wall lamp's wash on its wall (wallWash) — the pools' mesh: no draw call more
+  for (const p of allProps) {
+    const W = WALL_WASH[p.type], q = W && p.lit !== false ? wallWash(level, p, W) : null;
+    if (!q) continue;
+    const K = LIGHT_KINDS[W[4]], g = new THREE.PlaneGeometry(q.a1 - q.a0, q.y1 - q.y0), uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, q.u0 + (q.u1 - q.u0) * uv.getX(i), q.v0 + (q.v1 - q.v0) * uv.getY(i));
+    g.rotateY(q.ry);
+    g.translate(q.x, (q.y0 + q.y1) / 2, q.z);
+    glow(g, K.color, K.power * WASH_GAIN * (level.lampGain ?? 1));
   }
 
   // D162 (user: a realistic road): painted markings (level.paint — the road's lines, its crossing): flat strips of a

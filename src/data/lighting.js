@@ -132,6 +132,30 @@ export const LAMP_GLOWS = {
   tq_beacon_post_on: [0, 0, 42, 16, 'red', true], tq_inset_pad_light_on: [0, 0, 3, 14, 'lamp'], tq_twin_worklight_on: [4, 0, 72, 30, 'flood', true],
   tq_rail_floodlight_on: [4, 0, 3, 16, 'flood'],
   sk_work_light_on: [3, 0, 2, 16, 'lamp'], sk_entry_light_on: [3, 0, 3, 14, 'lamp'], sk_stair_light_on: [3, 0, 4, 12, 'lamp'], sk_mast_beacon_on: [0, 0, 6, 20, 'red'], // D213
+  // D225 (the lighting audit L8: indoors the lamps' shades were lit, their light not seen): the rooms' lamps glow too —
+  // the sconces and wall strips at their mounts (render3d/propViews: `at`), the floor and table lamps at their shades
+  wall_light: [1, 0, 66, 30, 'wall'], floor_lamp: [0, 0, 45, 24, 'lamp'], desk_lamp: [2.6, 0, 11, 12, 'desk'],
+  em_interior_sconce_on: [4, 0, 61, 18, 'wall'], em_shaded_lamp_on: [0, 0, 11, 14, 'desk'], em_brass_desk_lamp_on: [0, 0, 11, 12, 'desk'],
+  em_study_floor_lamp_on: [0, 0, 44, 24, 'lamp'], em_candelabrum_lit: [0, 0, 12, 10, 'desk'], em_chandelier_on: [0, 0, 10, 40, 'ceiling'],
+  em_billiard_light_on: [0, 0, 3, 34, 'ceiling'], em_garage_pendant_on: [0, 0, 4, 18, 'lamp'],
+  rs_interior_sconce_lit: [4, 0, 60, 16, 'wall'], rs_floor_lamp_lit: [0, 0, 41, 22, 'lamp'], rs_desk_lamp_lit: [0, 0, 10, 12, 'desk'],
+  av_villa_wall_sconce_on: [3, 0, 56, 16, 'wall'], av_compact_table_lamp_on: [0, 0, 9, 12, 'desk'], av_lounge_table_lamp_on: [0, 0, 13, 14, 'desk'],
+  ee_lamp: [5, 0, 70, 20, 'lamp'], ee_desk_lamp: [0, 0, 9, 10, 'desk'], tq_desk_lamp_on: [0, 0, 10, 12, 'desk'], ib_table_lamp_on: [0, 0, 7, 10, 'desk'],
+};
+
+/**
+ * D225 (the lighting audit L7: a sconce lit the floor, never its own wall): a wall lamp's wash on its wall — render only
+ * (render3d/OfficeScene.js: a soft patch just off the wall face, cut to the wall's piece and its room, under its top).
+ * [back, height, width, tall, kind] — back: the wall face behind the prop's spot (along its front; a model's spot is on
+ * the face, the code-built wall_light stands 1.5 off it), height: the lamp's over its floor, width × tall: the wash.
+ */
+export const WALL_WASH = {
+  wall_light: [-1.5, 66, 130, 96, 'wall'],
+  mf_sconce: [0, 58, 76, 90, 'wall'], em_interior_sconce_on: [0, 60, 76, 90, 'wall'], rs_interior_sconce_lit: [0, 58.5, 76, 90, 'wall'],
+  av_villa_wall_sconce_on: [0, 54, 70, 84, 'wall'],
+  // (the wall strips: a wide low wash)
+  strip_light: [0, 70, 110, 70, 'cool'], em_garage_strip_on: [0, 84, 100, 70, 'cool'], rs_garage_strip_lit: [0, 78, 90, 64, 'cool'],
+  tq_interior_strip_on: [0, 68, 104, 70, 'cool'], al_lab_horizontal_light_on: [0, 74, 96, 64, 'cool'],
 };
 
 /**
