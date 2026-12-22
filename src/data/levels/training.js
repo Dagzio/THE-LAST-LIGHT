@@ -116,7 +116,7 @@ export const TRAINING = {
     { type: 'tent', x: 245, y: 1290 }, { type: 'tent', x: 245, y: 1395 },
     { type: 'crate_wood_tall', x: 596, y: 1252 }, { type: 'crate_wood', x: 562, y: 1252 }, { type: 'crate_wood', x: 596, y: 1286 },
     { type: 'supply_chest', x: 520, y: 1375, rot: 0 }, { type: 'equipment_case', x: 580, y: 1378 }, { type: 'barrel', x: 480, y: 1250 },
-    { type: 'sandbags', x: 535, y: 1590 }, { type: 'grass_tuft', x: 185, y: 1232 }, { type: 'grass_tuft', x: 330, y: 1345 }, { type: 'flowers', x: 618, y: 1425 },
+    { type: 'sandbags', x: 535, y: 1590 }, // (D228, user: no small bushes on the yard's sand — its two tufts and flowers gone)
     ...canopy(250, 1555), // D89: over the cases, not over the SMG chest (it hid the chest)
     { type: 'workbench', x: 600, y: 1480, rot: 1 }, { type: 'ammo_box', x: 600, y: 1460, rot: 1, elev: 24 }, { type: 'ammo_box', x: 600, y: 1500, rot: 1, elev: 24 },
     { type: 'equipment_case', x: 345, y: 1600 }, { type: 'crate_wood', x: 600, y: 1610 }, { type: 'barrel', x: 182, y: 1450 }, { type: 'barrel', x: 182, y: 1480 }, // (D181: out of the armory's west wall) // (D172, the audit: the case was hidden under the canopy, a drum half under it)

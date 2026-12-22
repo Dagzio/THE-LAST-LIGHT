@@ -94,7 +94,9 @@ const TILT = (CAMERA.tilt * Math.PI) / 180;
 const ENEMY_GUN_SCALE = { pistol: 1.32 };
 /** D199: the alarm's red pulse — towards these colours by `mix`, `rate` pulses a second; a camera's alarm with no
  * alarm of the level to ring — `flash` s of it. */
-const ALARM_RED = { sky: new THREE.Color(0xff2216), ground: new THREE.Color(0x5a0804), mix: 0.62, rate: 0.85, flash: 6 };
+// D228 (user: the red read as the hero hurt — softer and lighter): a light warm red, about half as strong (was 0xff2216 /
+// 0x5a0804 at 0.62)
+const ALARM_RED = { sky: new THREE.Color(0xff8a6c), ground: new THREE.Color(0x7a3a2c), mix: 0.34, rate: 0.85, flash: 6 };
 const HT_A = { x: 0, y: 0 }, HT_B = { x: 0, y: 0 }; // (D168: highTargetAt)
 const SHOT_FLASH = 0.05;
 // D151: the pose state of a render-only person (level.actors): standing still, no gun work (`busy` set per actor)
@@ -1119,11 +1121,16 @@ export class Renderer3D {
 
   /** D90: frames / rings / chevrons over the highlighted objects (pulsing). */
   _syncHighlights(hl, time) {
-    let bars = 0, rings = 0, arrows = 0, groundArrow = false;
+    let bars = 0, rings = 0, arrows = 0, groundArrow = false, dots = 0;
     const pulse = 0.55 + 0.45 * Math.sin(time * 5), T = 2.2;
     if (hl) {
       for (const h of hl) {
         if (arrows >= MAX_HL) break;
+        if (h.dot) { // D228 (user: the alarm's switch — a blue dot over it, as the search spots' white one; no square frame)
+          const d = this._blueDot(dots++);
+          if (d) { d.visible = true; d.position.set(h.x, (h.h || 52) + Math.sin(time * 3.2) * 1.5, h.y); }
+          continue;
+        }
         if (h.arrow) { // D92: the ground arrow (no chevron)
           const [x0, y0, x1, y1] = h.arrow, len = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0);
           const g = this.hlGroundArrow, k = 0.5 + 0.5 * Math.sin(time * 4);
@@ -1154,8 +1161,26 @@ export class Renderer3D {
     }
     this.hlBars.count = bars; this.hlRings.count = rings; this.hlArrows.count = arrows;
     if (!groundArrow) this.hlGroundArrow.visible = false;
+    for (let i = dots; i < (this._blueDots ? this._blueDots.length : 0); i++) this._blueDots[i].visible = false;
     for (const im of [this.hlBars, this.hlRings, this.hlArrows]) im.instanceMatrix.needsUpdate = true;
     this.hlBars.material.opacity = 0.55 + 0.4 * pulse;
+  }
+
+  /** D228: the i-th blue dot (a sphere and its halo — the search spot's, blue; made when first wanted, at most 4). */
+  _blueDot(i) {
+    const list = this._blueDots || (this._blueDots = []);
+    if (i >= 4) return null;
+    if (!list[i]) {
+      const g = new THREE.Group();
+      this._blueMat = this._blueMat || new THREE.MeshBasicMaterial({ color: 0x3fa4ff });
+      this._blueHalo = this._blueHalo || new THREE.MeshBasicMaterial({ color: 0x5cb4ff, transparent: true, opacity: 0.28, depthWrite: false });
+      g.add(new THREE.Mesh(this._dotGeo || (this._dotGeo = new THREE.SphereGeometry(3.2, 12, 8)), this._blueMat));
+      g.add(new THREE.Mesh(this._haloGeo || (this._haloGeo = new THREE.SphereGeometry(6, 12, 8)), this._blueHalo));
+      g.visible = false;
+      this.scene.add(g);
+      list[i] = g;
+    }
+    return list[i];
   }
 
   // ---------------- level lifecycle ----------------
@@ -1180,7 +1205,8 @@ export class Renderer3D {
     this.baseLight = Lt; this.areaLight = level.areaLighting || null; this._litArea = undefined;
     this._litNow = Lt; this._lightFade = null; // D224: the light shown now; the fade to an area's (level.areaLightFade s)
     this._recvAt = null; this._recvH = null; // D226: the floors in sight measured again (_shadowFloors)
-    this.office = buildOfficeScene(level, { aniso: pr.aniso, shadows: true });
+    // (D228: a level's `scenery` — things drawn only, round the walk: no body, no light in the stealth map)
+    this.office = buildOfficeScene(level.scenery ? { ...level, props: level.props.concat(level.scenery) } : level, { aniso: pr.aniso, shadows: true });
     this._sceneNow = undefined; this._sceneOut = true; // D203: a level of scenes — the hero's area shown (_showScene)
     this.zoneById = new Map(level.zones.map((z) => [z.id, z])); // D148: raised platforms, the camera's zoom by zone
     this.zoom = 1; this.rig.setZoom(1); this._heroAt = null;
@@ -1692,7 +1718,10 @@ export class Renderer3D {
     let seatYaw = null;
     if (run.chase) {
       const ch = run.chase, th = (ch.prevHeading ?? ch.heading) + Math.atan2(Math.sin(ch.heading - (ch.prevHeading ?? ch.heading)), Math.cos(ch.heading - (ch.prevHeading ?? ch.heading))) * this.alpha;
-      const lean = TASKS.chase.seat.lean, psi = h.group.rotation.y;
+      // D228 (user: hidden in the car, leaning out to fire): `outK` 0 — upright, down under its roof by the seat's middle;
+      // 1 — leant out of the window (as before)
+      const H = TASKS.chase.hide, ok = ch.outK ?? 1;
+      const lean = TASKS.chase.seat.lean * ok, psi = h.group.rotation.y;
       h.group.rotation.order = 'YXZ';
       h.group.rotation.x = lean * Math.cos(th + psi); h.group.rotation.z = lean * Math.sin(th + psi);
       seatYaw = -th; // (D199: his legs sit along the car)
@@ -1700,12 +1729,12 @@ export class Renderer3D {
       // they go where the turned hips come out there — inside the car, under its roof)
       const S = TASKS.chase.seat, hv = this._hipV || (this._hipV = new THREE.Vector3());
       hv.set(0, S.hipUp, 0).applyQuaternion(h.group.quaternion);
-      const off = S.hipSide - S.side, base = this._elevAt(run, hx, hy) + (ch.air || 0) + (ch.walkLift || 0) + S.hip;
+      const off = H.hipSide + (S.hipSide - H.hipSide) * ok - S.side, base = this._elevAt(run, hx, hy) + (ch.air || 0) + (ch.walkLift || 0) + S.hip - H.drop * (1 - ok);
       h.group.position.set(hx - Math.sin(th) * off - hv.x, base - hv.y, hy + Math.cos(th) * off - hv.z);
     } else if (h.group.rotation.x || h.group.rotation.z) { h.group.rotation.x = 0; h.group.rotation.z = 0; }
     if (seatYaw !== null) h.seatLegs(seatYaw); // D199 (user: in the car no steps on the spot — seated)
     else h.settleLegs(); // D124: the legs turn on the spot in steps (after the model is placed)
-    if (h.xray) h.xray.visible = p.alive && !(this.map && this.map.noXray); // D86; D90: off where the level says so
+    if (h.xray) h.xray.visible = p.alive && !(this.map && this.map.noXray) && !(run.chase && (run.chase.outK ?? 1) < 0.5); // D86; D90: off where the level says so (D228: not hidden in the car)
     h.flash.visible = p.alive && time - w.lastShotAt >= 0 && time - w.lastShotAt < SHOT_FLASH;
     if (h.flash.visible) h.flash.rotation.x = (w.lastShotAt * 97.3) % (Math.PI * 2);
 
@@ -1730,7 +1759,7 @@ export class Renderer3D {
       if (e.boss && v.gunFor !== e.gun.stats.id) { v.gunFor = e.gun.stats.id; v.setGun(gunModelOf(v.gunFor)); } // D210: his phase's gun
       v.group.visible = vis;
       if (v.outline) v.outline.visible = e.alive && !!e.active; // D203: the sniper's outline while he is awake
-      if (!e.alive && pools < MAX_POOLS && vis) {
+      if (!e.alive && pools < MAX_POOLS && vis && e.killedBy !== 'takedown') { // (D228, user: no blood under a man taken down silently)
         const age = time - e.deathAt, s = Math.min(1, Math.max(0, (age - 0.8) / 2.5)) * 34;
         if (s > 0.5) { P.set(ex + Math.cos(e.faceAngle) * 16, gy + 0.5, ey + Math.sin(e.faceAngle) * 16); S.set(s, s, 1); M.compose(P, FLAT_X, S); this.pools.setMatrixAt(pools++, M); }
       }

@@ -145,12 +145,14 @@ export const GUN_MODELS = {
   // pictures, painted with them): built in game units at their real length (need.txt), the barrel +X — grip / tip on the
   // bore line, `hand` the palm under it (the pistol grip's top / the stock's wrist). The bolt-action rifle is every
   // sniper rifle's (the M24; the DMR and the AM-50 until their own; the enemy marksman's).
-  sniper: { file: `${DIR}guns/sniperBolt.glb`, rotY: 0, grip: [9.32, 2.22, 0], tip: [34.5, 2.22, 0], length: 25.18, hand: [0, -0.3], size: 1 },
-  shotgunPump: { file: `${DIR}guns/shotgunPump.glb`, rotY: 0, grip: [9.9, 5.43, 0], tip: [30, 5.43, 0], length: 20.1, hand: [0, -2.17], size: 1 },
-  shotgunDouble: { file: `${DIR}guns/shotgunDouble.glb`, rotY: 0, grip: [5.99, 2.81, 0], tip: [31.5, 2.81, 0], length: 25.52, hand: [0, -0.95], size: 1 },
-  shotgunAuto: { file: `${DIR}guns/shotgunAuto.glb`, rotY: 0, grip: [10.88, 9.03, 0], tip: [29.4, 9.03, 0], length: 18.52, hand: [0, -3.96], size: 1 },
-  rifleAk: { file: `${DIR}guns/rifleAk.glb`, rotY: 0, grip: [8.74, 8.75, 0], tip: [28.2, 8.75, 0], length: 19.46, hand: [0, -1.77], size: 1 },
-  rifleCarbine: { file: `${DIR}guns/rifleCarbine.glb`, rotY: 0, grip: [8.57, 6.25, 0], tip: [25.2, 6.25, 0], length: 16.63, hand: [0, -2.96], size: 1 },
+  // D228 (user: "some rifles look far too big in his hands"): at their real length they stood a third taller and thicker
+  // than the M4 in his hands (the AK 10.9 / 4.3 against its 8.1, the drum shotgun 13.3 / 6.1) — `size` brings them to it
+  sniper: { file: `${DIR}guns/sniperBolt.glb`, rotY: 0, grip: [9.32, 2.22, 0], tip: [34.5, 2.22, 0], length: 25.18, hand: [0, -0.3], size: 0.92 },
+  shotgunPump: { file: `${DIR}guns/shotgunPump.glb`, rotY: 0, grip: [9.9, 5.43, 0], tip: [30, 5.43, 0], length: 20.1, hand: [0, -2.17], size: 0.9 },
+  shotgunDouble: { file: `${DIR}guns/shotgunDouble.glb`, rotY: 0, grip: [5.99, 2.81, 0], tip: [31.5, 2.81, 0], length: 25.52, hand: [0, -0.95], size: 0.88 },
+  shotgunAuto: { file: `${DIR}guns/shotgunAuto.glb`, rotY: 0, grip: [10.88, 9.03, 0], tip: [29.4, 9.03, 0], length: 18.52, hand: [0, -3.96], size: 0.78 },
+  rifleAk: { file: `${DIR}guns/rifleAk.glb`, rotY: 0, grip: [8.74, 8.75, 0], tip: [28.2, 8.75, 0], length: 19.46, hand: [0, -1.77], size: 0.82 },
+  rifleCarbine: { file: `${DIR}guns/rifleCarbine.glb`, rotY: 0, grip: [8.57, 6.25, 0], tip: [25.2, 6.25, 0], length: 16.63, hand: [0, -2.96], size: 0.85 },
 };
 
 /**

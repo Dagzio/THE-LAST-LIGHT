@@ -128,6 +128,11 @@ export const TASKS = {
     // window (`hipSide` to the right, `hip` up), his body leant out from them (`hipUp` — the hips' height in his model) —
     // his shoulders, head and arms out of the window, his legs inside under the roof; `side` — where he aims and is hit
     seat: { fwd: 4, side: 29, hipSide: 18, hip: 23, hipUp: 30, lean: 0.78 },
+    // D228 (user: "he hides in the car and leans out to shoot — hidden, the rounds hit the car a quarter weaker; out, as
+    // now"): out while he fires and `hold` s after his last shot — out in `out` s, back in `in` s; hidden the rounds he
+    // takes × `damage` (the knocks and the rams as ever); his picture down in the car (`hipSide` / `drop`: the hips by the
+    // middle of the seat, `drop` lower — under the roof)
+    hide: { damage: 0.75, hold: 0.9, out: 0.22, in: 0.45, hipSide: 8, drop: 21 },
     // D212 (user: riders must sit on their bikes properly — he knelt in the seat, his legs through the frame, both
     // hands on the pistol, none near the handlebar): a chaser astride his bike. Places in the bike's own frame — units
     // for a man 56 tall: [forward of the bike's middle, up from the road, out to a side]; turns in rad.

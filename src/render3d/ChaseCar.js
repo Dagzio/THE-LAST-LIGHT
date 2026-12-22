@@ -24,10 +24,101 @@ export const SEDAN_SIZE = { len: 140, wide: 58, high: 44 };
 /** The wheels' places: [x, z] of the front pair's middles (the rear's: −x). */
 export const SEDAN_WHEEL = { x: 42, z: 25.5, y: 10.5, r: 10.5 };
 
-/** The deck's height at x (between the body's stations). */
-function deckY(x) {
-  for (let i = 1; i < BODY.length; i++) if (x <= BODY[i][0]) { const a = BODY[i - 1], b = BODY[i], t = (x - a[0]) / (b[0] - a[0]); return a[3] + (b[3] - a[3]) * t; }
-  return BODY[BODY.length - 1][3];
+/**
+ * D228: the body's numbers at x — [x, half width, bottom, deck] eased between its stations (Catmull-Rom: no corners
+ * where two stations meet).
+ */
+function prof(x) {
+  const B = BODY, n = B.length;
+  x = Math.max(B[0][0], Math.min(B[n - 1][0], x));
+  let i = 1;
+  while (i < n - 1 && x > B[i][0]) i++;
+  const p0 = B[Math.max(0, i - 2)], p1 = B[i - 1], p2 = B[i], p3 = B[Math.min(n - 1, i + 1)], L = p2[0] - p1[0] || 1, t = (x - p1[0]) / L;
+  const t2 = t * t, t3 = t2 * t, out = [x];
+  for (let k = 1; k < 4; k++) {
+    const m1 = ((p2[k] - p0[k]) / (p2[0] - p0[0] || 1)) * L, m2 = ((p3[k] - p1[k]) / (p3[0] - p1[0] || 1)) * L;
+    out.push((2 * t3 - 3 * t2 + 1) * p1[k] + (t3 - 2 * t2 + t) * m1 + (-2 * t3 + 3 * t2) * p2[k] + (t3 - t2) * m2);
+  }
+  return out;
+}
+
+/** The deck's height at x (D228: on the eased body). */
+function deckY(x) { return prof(x)[3]; }
+
+/** D228: the body's stations along its length — denser at the rounded nose and tail. */
+function bodyStations(n = 18) {
+  const out = [];
+  for (let i = 0; i <= n; i++) out.push(prof(70 * Math.sin((i / n - 0.5) * Math.PI)));
+  return out;
+}
+
+/**
+ * D228: the body's section from the sill up to the deck's middle: [z / half width, y / its height] — the sill tucked
+ * under, the flank, its soft tumble to the shoulder, the deck's crown; and each point's shade (0 the sill's dark … 4 the
+ * deck's light — the light lies on it).
+ */
+const BODY_SECTION = [[0.84, 0], [0.94, 0.05], [0.99, 0.14], [1, 0.3], [1, 0.56], [0.993, 0.74], [0.975, 0.85], [0.935, 0.925], [0.855, 0.975], [0.7, 1.0], [0.46, 1.016], [0.22, 1.024], [0, 1.027]];
+const BODY_SHADE = [0, 0, 1, 1, 2, 2, 3, 3, 3, 3, 4, 4, 4];
+
+/**
+ * D228 (user: "more rounding, realistic"): the cabin — a loft on the deck from the rear window's foot (XA) to the
+ * windscreen's (XC): its top line rising from the deck to the roof (the rear window, a little convex), the roof, falling
+ * to the deck (the windscreen); each section from the belt up the side (leaning in: HB → HT) round its rounded corner to
+ * the roof's crown. Its stations at the pillars' edges and its section's points at the windows' edges: each triangle one
+ * kind — the roof and the pillars painted, the glass (a gradient up it), the open window dark (`openWindow`: the front
+ * passenger's, Lyra's car). Smooth normals.
+ */
+function buildCabin(M, S, openWindow, REAR, REAR_HI, mid) {
+  const { XA, X1, XB, X2, XC, YR, HB, HT } = S;
+  const slope = (x, from, to) => { const y0 = deckY(from) - 0.4, t = Math.min(1, Math.max(0, (x - from) / (to - from || 1))); return y0 + (YR - y0) * Math.sin((t * Math.PI) / 2); };
+  const topY = (x) => (x <= X1 ? slope(x, XA, X1) : x >= X2 ? slope(x, XC, X2) : YR);
+  const xs = new Set(), span = (a, b, n) => { for (let i = 0; i <= n; i++) xs.add(+(a + ((b - a) * i) / n).toFixed(3)); };
+  span(XA, X1, 4); span(X1, X1 + 1.6, 1); span(X1 + 1.6, XB - 2, 3); span(XB - 2, XB + 2, 1); span(XB + 2, X2 - 1.2, 3); span(X2 - 1.2, X2, 1); span(X2, XC, 4);
+  const X = [...xs].sort((a, b) => a - b);
+  const sec = X.map((x) => {
+    const y0 = deckY(x) - 0.4, y1 = Math.max(y0 + 0.05, topY(x)), h = y1 - y0, k = Math.min(1, h / Math.max(1, YR - y0)), ht = HB + (HT - HB) * k, low = Math.min(1.2, h * 0.5);
+    const side = [[HB, 0], [HB - 0.05, low], [ht + 0.3, Math.max(low, h - 1.6)], [ht - 0.6, h - 0.6], [ht - 2.4, h + 0.2 * k], [ht * 0.5, h + 0.75 * k], [0, h + 0.9 * k]].map(([z, y]) => [x, y0 + y, z]);
+    return [...side, ...side.slice(0, -1).reverse().map(([a, b, c]) => [a, b, -c])];
+  });
+  const NR = sec.length, NJ = sec[0].length;
+  const N = sec.map((r, i) => r.map((p, j) => {
+    const a = sec[Math.max(0, i - 1)][j], b = sec[Math.min(NR - 1, i + 1)][j], c = r[Math.max(0, j - 1)], d = r[Math.min(NJ - 1, j + 1)];
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - c[0], vy = d[1] - c[1], vz = d[2] - c[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    nx /= l; ny /= l; nz /= l;
+    if (nx * (p[0] - mid[0]) * 0.2 + ny * (p[1] - mid[1] + 14) + nz * p[2] < 0) { nx = -nx; ny = -ny; nz = -nz; }
+    return [nx, ny, nz];
+  }));
+  const glassAt = (y, y0, y1) => new THREE.Color(GLASS_HI).lerp(new THREE.Color(GLASS_LO), Math.min(1, Math.max(0, (y - y0) / Math.max(1, y1 - y0))));
+  const kindOf = (cx, cy, cz) => {
+    const az = Math.abs(cz), y0 = deckY(cx) - 0.4, y1 = topY(cx);
+    if (cx > X1 + 0.5 && cx < X2 - 0.5 && cy > y1 - 0.3) return 'paint';                       // the roof
+    if (cx >= X2 && az < HB - 3) return 'glass';                                               // the windscreen
+    if (cx <= X1 && az < HB - 3) return 'rear';                                                // the rear window
+    if (cy > y0 + 1.1 && cy < y1 - 1.5 && cx > X1 + 1.6 && cx < X2 - 1.2 && !(cx > XB - 2 && cx < XB + 2)) { // the side windows
+      if (openWindow && cz > 0 && cx > XB + 2) return 'open';
+      return cx < XB && S.panels ? 'paint' : 'glass';
+    }
+    return 'paint';
+  };
+  const colourOf = (kind, p) => {
+    const y0 = deckY(p[0]) - 0.4, y1 = topY(p[0]);
+    if (kind === 'glass') return glassAt(p[1], y0, y1);
+    if (kind === 'rear') return S.panels ? REAR : glassAt(p[1], y0, y1);
+    if (kind === 'open') return CABIN;
+    return p[1] > y1 - 0.2 && Math.abs(p[2]) < HT - 3 ? PAINT_HI : PAINT;
+  };
+  const face = (a, b, c, na, nb, nc) => {
+    const kind = kindOf((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3);
+    // (the glass flat — a pane: its long triangles' smooth normals drew the sky's sheen across them in diagonal stripes)
+    M.tri(a, b, c, colourOf(kind, a), colourOf(kind, b), colourOf(kind, c), [(a[0] + b[0] + c[0]) / 3, mid[1] - 14, 0], kind === 'paint' ? [na, nb, nc] : null);
+  };
+  for (let i = 0; i + 1 < NR; i++) for (let j = 0; j + 1 < NJ; j++) {
+    const a = sec[i][j], b = sec[i + 1][j], c = sec[i + 1][j + 1], d = sec[i][j + 1];
+    face(a, b, c, N[i][j], N[i + 1][j], N[i + 1][j + 1]);
+    face(a, c, d, N[i][j], N[i + 1][j + 1], N[i][j + 1]);
+  }
 }
 
 /**
@@ -99,15 +190,24 @@ class Mesher {
   }
 }
 
-/** A wheel round its own middle (its axle along z): the tyre, the rim's two faces, the hub (D222: `r` its radius). */
-function wheelParts(M, x, y, z, r = SEDAN_WHEEL.r) {
-  const k = r / SEDAN_WHEEL.r;
-  M.add(new THREE.CylinderGeometry(r, r, 9, 18).rotateX(Math.PI / 2).translate(x, y, z), TYRE);
-  M.add(new THREE.CylinderGeometry(6.6 * k, 6.6 * k, 9.5, 14).rotateX(Math.PI / 2).translate(x, y, z), RIM);
-  M.add(new THREE.CylinderGeometry(2.2 * k, 2.2 * k, 10, 8).rotateX(Math.PI / 2).translate(x, y, z), TRIM);
-  for (let n = 0; n < 5; n++) { // the spokes' gaps (dark, on both faces)
-    const a = (n / 5) * Math.PI * 2, sx = Math.cos(a) * 4.3 * k, sy = Math.sin(a) * 4.3 * k;
-    for (const sd of [-1, 1]) M.box(1.7 * k, 1.7 * k, 0.4, x + sx, y + sy, z + sd * 4.75, BLACK);
+/**
+ * A wheel round its own middle (its axle along z): the tyre, the rim, the hub (D222: `r` its radius). D228: rounder —
+ * the tread and its shoulder (a ring a little smaller, wider), the sidewall; `side` ±1 — only its outer face (a wheel
+ * in the body: its inner face is never seen from above — half its triangles), 0 — both (the front wheels' own mesh).
+ */
+function wheelParts(M, x, y, z, r = SEDAN_WHEEL.r, side = 0) {
+  const k = r / SEDAN_WHEEL.r, faces = side ? [side] : [-1, 1];
+  M.add(new THREE.CylinderGeometry(r, r, 7.4, 18, 1, true).rotateX(Math.PI / 2).translate(x, y, z), TYRE);
+  M.add(new THREE.CylinderGeometry(r - 0.9 * k, r - 0.9 * k, 9, 18, 1, true).rotateX(Math.PI / 2).translate(x, y, z), TYRE);
+  for (const f of faces) {
+    const flip = (g) => (f < 0 ? g.rotateY(Math.PI) : g);
+    M.add(flip(new THREE.RingGeometry(6.6 * k, r - 0.9 * k, 18)).translate(x, y, z + f * 4.5), TYRE);   // the sidewall
+    M.add(flip(new THREE.CircleGeometry(6.6 * k, 16)).translate(x, y, z + f * 4.75), RIM);              // the rim's face
+    M.add(flip(new THREE.CircleGeometry(2.2 * k, 8)).translate(x, y, z + f * 4.95), TRIM);              // the hub
+    for (let n = 0; n < 5; n++) { // the spokes' gaps (dark)
+      const a = (n / 5) * Math.PI * 2;
+      M.add(flip(new THREE.PlaneGeometry(1.7 * k, 1.7 * k)).translate(x + Math.cos(a) * 4.3 * k, y + Math.sin(a) * 4.3 * k, z + f * 4.9), BLACK);
+    }
   }
 }
 
@@ -125,14 +225,16 @@ export function buildCar(paint = SILVER, opts = {}) {
   const S = { ...SHAPE0, ...(opts.shape || {}) }, openWindow = !!opts.openWindow, lift = S.lift || 0, WR = S.wheelR;
   PAINT = paint.base; PAINT_HI = paint.hi; PAINT_LO = paint.lo; PAINT_DARK = paint.dark; FLANK = paint.flank;
   const M = new Mesher();
-  // ---- the body: rings along its length, smooth
-  const ring = ([x, hw, yb, yt]) => [
-    [x, yb, hw * 0.9], [x, yb + 4, hw], [x, yt - 6, hw], [x, yt - 1.5, hw * 0.96], [x, yt, hw * 0.62], [x, yt + 0.5, 0],
-    [x, yt, -hw * 0.62], [x, yt - 1.5, -hw * 0.96], [x, yt - 6, -hw], [x, yb + 4, -hw], [x, yb, -hw * 0.9],
-  ];
-  const R = BODY.map(ring), NR = R.length, NJ = R[0].length;
+  // ---- the body: rings along its length, smooth. D228 (user: "the cars too low-poly — more rounding, realistic"): its
+  // stations eased between the body's numbers (Catmull-Rom, denser at the rounded ends), each ring a rounded section
+  // (the sill tucked under, the flank's tumble, a soft shoulder, the deck's crown)
+  const ring = ([x, hw, yb, yt]) => {
+    const h = yt - yb, side = BODY_SECTION.map(([z, y]) => [x, yb + y * h, z * hw]);
+    return [...side, ...side.slice(0, -1).reverse().map(([px, py, pz]) => [px, py, -pz])];
+  };
+  const R = bodyStations().map(ring), NR = R.length, NJ = R[0].length;
   // (the sill dark, the flanks a shade down, the shoulders the paint, the deck's middle lighter: the light lies on it)
-  const ringCol = [PAINT_DARK, FLANK, PAINT_LO, PAINT, PAINT, PAINT_HI, PAINT, PAINT, PAINT_LO, FLANK, PAINT_DARK];
+  const half = BODY_SECTION.map((_, j) => BODY_SHADE[j]), ringCol = [...half, ...half.slice(0, -1).reverse()].map((k) => [PAINT_DARK, FLANK, PAINT_LO, PAINT, PAINT_HI][k]);
   // smooth normals: each point's, from its neighbours along and round the ring
   const N = R.map((r, i) => r.map((p, j) => {
     const a = R[Math.max(0, i - 1)][j], b = R[Math.min(NR - 1, i + 1)][j], c = r[Math.max(0, j - 1)], d = r[Math.min(NJ - 1, j + 1)];
@@ -149,30 +251,15 @@ export function buildCar(paint = SILVER, opts = {}) {
     M.tri(a, c, d, ringCol[j], ringCol[j + 1], ringCol[j + 1], from, [N[i][j], N[i + 1][j + 1], N[i][j + 1]]);
   }
   for (const [r, sg] of [[R[0], -1], [R[NR - 1], 1]]) { // the nose's and the tail's ends
-    const c = [r[0][0], (r[0][1] + r[5][1]) / 2, 0];
+    const c = [r[0][0], (r[0][1] + r[(NJ - 1) >> 1][1]) / 2, 0];
     for (let j = 0; j + 1 < NJ; j++) M.tri(c, r[j], r[j + 1], PAINT, ringCol[j], ringCol[j + 1], [c[0] - sg * 10, c[1], 0]);
   }
-  // ---- the cabin on it
+  // ---- the cabin on it. D228: a loft too — the rear window and the windscreen curving down onto the deck, the roof's
+  // corners rounded, the sides leaning in (tumblehome); its triangles each one colour (crisp glass / pillars / roof)
   const { XA, X1, XB, X2, XC, YR, HB, HT } = S, mid = [-8, (YR + 24) / 2, 0];
-  const base = (x, s) => [x, deckY(x) - 0.4, s * HB], top = (x, s) => [x, YR, s * HT], crown = (x) => [x, YR + 0.9, 0];
   const REAR = S.panels ? PAINT_LO : GLASS_LO, REAR_HI = S.panels ? PAINT : GLASS_HI; // (D222: a van's back doors, its load sides — panels)
-  for (const s of [-1, 1]) {
-    M.quad(top(X1, s), top(X2, s), crown(X2), crown(X1), PAINT, PAINT, PAINT_HI, PAINT_HI, mid);      // the roof (its crown)
-    M.quad(top(X2, s), [XC, deckY(XC) - 0.4, s * HB], [XC, deckY(XC) - 0.4, 0], crown(X2), GLASS_LO, GLASS_HI, GLASS_HI, GLASS_LO, mid); // the windscreen
-    M.quad(top(X1, s), [XA, deckY(XA) - 0.4, s * HB], [XA, deckY(XA) - 0.4, 0], crown(X1), REAR, REAR_HI, REAR_HI, REAR, mid); // the rear window
-    M.tri(base(XA, s), base(X1, s), top(X1, s), PAINT, PAINT, PAINT, mid);                                // the rear pillar
-    const open = openWindow && s > 0; // (the front passenger's window: down — the hero in it)
-    M.quad(base(X1, s), base(XB - 2, s), top(XB - 2, s), top(X1, s), REAR_HI, REAR_HI, REAR, REAR, mid); // the rear door's glass
-    M.quad(base(XB - 2, s), base(XB + 2, s), top(XB + 2, s), top(XB - 2, s), PAINT, PAINT, PAINT, PAINT, mid);     // the middle pillar
-    M.quad(base(XB + 2, s), base(X2, s), top(X2, s), top(XB + 2, s), open ? CABIN : GLASS_HI, open ? CABIN : GLASS_HI, open ? CABIN : GLASS_LO, open ? CABIN : GLASS_LO, mid);
-    M.tri(base(X2, s), base(XC, s), top(X2, s), open ? CABIN : GLASS_HI, open ? CABIN : GLASS_HI, open ? CABIN : GLASS_LO, mid);
-    // the windscreen's and the rear window's pillars: painted strips along their edges
-    for (const [xt, xb] of [[X2, XC], [X1, XA]]) {
-      const a = top(xt, s), b = [xb, deckY(xb) - 0.4, s * HB], lift = (p, k) => [p[0] + (xb > xt ? 0.25 : -0.25), p[1] + 0.3, p[2] - s * k];
-      M.quad(lift(a, 0), lift(b, 0), lift(b, 2.6), lift(a, 2.2), PAINT, PAINT, PAINT, PAINT, mid);
-    }
-    M.box(X2 - X1 + 1, 0.5, 1.4, (X1 + X2) / 2, YR + 0.25, s * (HT - 0.2), 0x8f959d); // the roof's rail
-  }
+  buildCabin(M, S, openWindow, REAR, REAR_HI, mid);
+  for (const s of [-1, 1]) M.box(X2 - X1 - 3, 0.5, 1.2, (X1 + X2) / 2, YR + 0.55, s * (HT - 1.6), 0x8f959d); // the roof's rails
   M.add(new THREE.CylinderGeometry(0.45, 0.45, 9, 5).rotateZ(0.5).translate(-25, YR + 5, 7), BLACK); // the aerial
   // ---- the details
   for (const s of [-1, 1]) {
@@ -204,8 +291,8 @@ export function buildCar(paint = SILVER, opts = {}) {
   // D222: a body on longer legs (an SUV, a van) — all of it raised, its wheels bigger
   if (lift) for (let i = 1; i < M.pos.length; i += 3) M.pos[i] += lift;
   for (const s of [-1, 1]) {
-    wheelParts(M, -SEDAN_WHEEL.x, WR, s * SEDAN_WHEEL.z, WR);                                             // the rear wheels
-    if (opts.wheelsAll) wheelParts(M, SEDAN_WHEEL.x, WR, s * SEDAN_WHEEL.z, WR);                          // (parked: the front pair too)
+    wheelParts(M, -SEDAN_WHEEL.x, WR, s * SEDAN_WHEEL.z, WR, s);                                          // the rear wheels
+    if (opts.wheelsAll) wheelParts(M, SEDAN_WHEEL.x, WR, s * SEDAN_WHEEL.z, WR, s);                       // (parked: the front pair too)
   }
   const body = M.build();
   PAINT = SILVER.base; PAINT_HI = SILVER.hi; PAINT_LO = SILVER.lo; PAINT_DARK = SILVER.dark; FLANK = SILVER.flank; // (the module's own silver back)
@@ -213,7 +300,8 @@ export function buildCar(paint = SILVER, opts = {}) {
   wheelParts(W, 0, 0, 0, WR);
   const wheel = W.build();
   const sky = skyTexture();
-  const material = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x4c525a, envMap: sky, combine: THREE.MixOperation, reflectivity: 0.12 });
+  // (D228, user: "work over their look too": a glossier clear coat — a tighter highlight, more of the sky in the paint)
+  const material = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 120, specular: 0x5a616a, envMap: sky, combine: THREE.MixOperation, reflectivity: 0.18 });
   return { body, wheel, material, sky, high: YR + lift + 0.9 };
 }
 

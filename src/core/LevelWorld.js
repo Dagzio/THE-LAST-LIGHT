@@ -7,6 +7,7 @@ import { PROP_TYPES, propBox, propBlocks, propParts } from '../data/props.js';
 
 export const DOOR = {
   openDist: 62,       // units from the door centre (+ half its width) at which a door opens for a character
+  stillDist: 26,      // D228: units from the doorway (+ half its width) within which one standing still opens it (else: coming to it)
   openTime: 0.28,     // s to slide open / shut
   closeDelay: 0.9,    // s with nobody near before it shuts
   passable: 0.65,     // open fraction from which it no longer blocks
@@ -99,9 +100,11 @@ export class LevelWorld {
       // from its hinge — that leaf is a body while it is open
       let openShape = null;
       if (d.swing) {
+        // (D228, user: "a door must not be shot through, open or shut, nor the enemies see him behind it at once"): the
+        // open leaf stops rounds and eyes as the shut door does (a glass one — only rounds, as its shut self)
         const [side, hg] = doorSwing(level, d), hx = d.axis === 'x' ? d.x + hg * hw : d.x, hy = d.axis === 'x' ? d.y : d.y + hg * hw;
-        const a = h + 1, b = d.width - 8, lo = Math.min(side * a, side * b), hi = Math.max(side * a, side * b);
-        openShape = d.axis === 'x' ? this.world.addBox(hx - hg * 4 - 2.5, hy + lo, hx - hg * 4 + 2.5, hy + hi, 'door', BLOCK.MOVE) : this.world.addBox(hx + lo, hy - hg * 4 - 2.5, hx + hi, hy - hg * 4 + 2.5, 'door', BLOCK.MOVE);
+        const a = h + 1, b = d.width - 8, lo = Math.min(side * a, side * b), hi = Math.max(side * a, side * b), leaf = DOOR_BLOCKS[d.kind] ?? BLOCK.ALL;
+        openShape = d.axis === 'x' ? this.world.addBox(hx - hg * 4 - 2.5, hy + lo, hx - hg * 4 + 2.5, hy + hi, 'door', leaf) : this.world.addBox(hx + lo, hy - hg * 4 - 2.5, hx + hi, hy - hg * 4 + 2.5, 'door', leaf);
         openShape.on = false;
       }
       return { def: d, id: d.id, shape, openShape, open: 0, target: 0, locked: !!d.lock, nearAt: -Infinity, lastChangeAt: 0 };
@@ -240,12 +243,15 @@ export class LevelWorld {
       const D = d.def;
       if (d.forced) d.nearAt = time; // D165: blown open (a breach) — it stays open
       if (!d.locked) {
-        const reach = DOOR.openDist + D.width / 2;
+        // D228 (user: the enemies saw him behind a door at once — it swung open for him lurking beside it): a door opens
+        // for one coming to it; one standing still — only from the doorway itself
+        const reach = DOOR.openDist + D.width / 2, still = DOOR.stillDist + D.width / 2;
         for (let i = 0; i < bodies.length; i++) {
           const b = bodies[i];
           if (!b.alive) continue;
-          const dx = b.x - D.x, dy = b.y - D.y;
-          if (dx * dx + dy * dy <= reach * reach) { d.nearAt = time; break; }
+          const dx = b.x - D.x, dy = b.y - D.y, d2 = dx * dx + dy * dy;
+          if (d2 > reach * reach) continue;
+          if (d2 <= still * still || -(b.vx || 0) * dx - (b.vy || 0) * dy > 0) { d.nearAt = time; break; }
         }
         const want = time - d.nearAt < DOOR.closeDelay ? 1 : 0;
         if (want === 0 && d.open > 0 && this._blocked(d, bodies)) d.nearAt = time; // someone in the doorway

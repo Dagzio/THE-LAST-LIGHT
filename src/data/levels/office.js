@@ -12,6 +12,7 @@
 import { OFFICE_STEALTH } from './office.stealth.js';
 import { OFFICE_SURVIVAL } from './office.survival.js';
 import { PARKING } from './office.parking.js';
+import { OFFICE_CITY } from './office.city.js';
 
 const W = (x0, y0, x1, y1, style, gaps = []) => ({ x0, y0, x1, y1, style, gaps });
 
@@ -37,7 +38,9 @@ export const OFFICE = {
   // was; the parking −35 %: its zones' `lightArea`, render only — the stealth LightMap is the lamps' and stays the same).
   // The parking's light fades in / out over 0.6 s at the archive's door (one floor: no stairs' fade to hide the switch)
   lighting: { hemi: 0.58, key: 1.02, exposure: 1.3 },
-  areaLighting: { parking: { hemi: 0.44, key: 0.78 } },
+  // D228 (user: the parking's floor as bright as before, its walls darker and flat): its floor darker (the key light,
+  // which falls on floors, lower; no ceiling pools — office.parking.js `pools`), its walls lit a little more (the fill)
+  areaLighting: { parking: { hemi: 0.5, key: 0.6 } },
   areaLightFade: 0.6,
   // D85: the modes of this demo level (data/modes.js resolveLevel): mission = this file as it is
   modes: { mission: {}, stealth: OFFICE_STEALTH, survival: OFFICE_SURVIVAL },
@@ -258,7 +261,12 @@ export const OFFICE = {
     { x: 1975, y: 920, kind: 'red', sx: 0.8, sz: 0.6 },
     ...PARKING.lights, // D145
   ],
-  overlays: PARKING.overlays, paint: PARKING.paint, // D222: the street's wear and its lines (as the terminal's road)
+  overlays: PARKING.overlays, paint: [...PARKING.paint, ...OFFICE_CITY.paint], // D222: the street's wear and its lines (as the terminal's road)
+  // D228 (user: "beyond the fence a full black void"): the city round the block — the pavement all round, the streets,
+  // the neighbours' houses (data/levels/office.city.js; render only)
+  outside: 'sidewalk',
+  blocks: OFFICE_CITY.blocks,
+  scenery: OFFICE_CITY.scenery, // (drawn only: its street lights, its trees — render3d/Renderer3D.loadMap)
 
   // enemies: type (data/humans.js), post, facing (rad: 0 east, π/2 south, π west, −π/2 north), optional patrol loop
   // D161 (user, the audit: level 1 was the densest of all — 16 on the floor): 5 taken off where two shared a room or a

@@ -57,6 +57,7 @@ export class Player {
     this.poisonEvery = 1;
     this.lastHitAt = -Infinity; // presentation: hurt flash
     this.damageTakenMult = 1;   // permanent ARMOR upgrade (−2% per rank), set from the loadout
+    this.roundTakenMult = 1;    // D228: the enemies' rounds only (hidden in the chase's car: systems/Chase.js _lean)
     this.god = false;           // D180: test cheats (CHEATS builds only, systems/Cheats.js): no damage
     this.ghost = false;         // D180: …the enemies neither see nor hear him
   }

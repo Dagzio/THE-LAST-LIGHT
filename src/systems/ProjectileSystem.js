@@ -66,7 +66,7 @@ export class ProjectileSystem {
       const cx = sx + ex * t - h.x, cy = sy + ey * t - h.y, rr = h.radius + p.radius;
       if (cx * cx + cy * cy <= rr * rr && t < wallT) {
         const stats = p.stats || this.getWeaponStats(p.weaponId);
-        const applied = h.applyDamage(stats.damage, time, PLAYER.hitInvulnerability);
+        const applied = h.applyDamage(stats.damage * (h.roundTakenMult > 0 ? h.roundTakenMult : 1), time, PLAYER.hitInvulnerability); // (D228: hidden in the chase's car — less)
         if (applied > 0) this.events.emit('playerHit', sx + ex * t, sy + ey * t, applied, p.weaponId, p.angle);
         this.pool.release(p);
         return;

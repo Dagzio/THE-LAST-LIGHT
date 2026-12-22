@@ -146,6 +146,7 @@ export class Chase {
     this.boostAsk = false; this.boostUntil = -Infinity; this.boosting = false; // D186: the ram's lunge
     this.nitro = TASKS.chase.boost.tank; this.nitroHeld = false; this.nitroIdle = TASKS.chase.boost.wait; this.nitroRoll = false; // D195: its tank (s of it left), its key held, s since it went out (to `wait`), rolling down from its speed
     this.inAir = false; this.landed = false; this.flight = 0; // D186: the jump onto the ferry
+    this.outK = 0; this.fireKey = false; // D228: out of his window (0 hidden in the car … 1 leant out to fire)
     this.air = 0;              // …its height (presentation)
     this.trafficNext = 0;      // the next of level.chase.traffic (sorted by s) to come in
     this._started = false;
@@ -178,6 +179,7 @@ export class Chase {
     // D186: the ram's lunge — D194: the nitro. D195: held (Shift / the DASH button — not Space) it burns on; a press
     // between two steps is not lost (`boostAsk`)
     this.nitroHeld = !!(input.isDown && input.isDown('run')) || !!(input.buttonDown && input.buttonDown('dash'));
+    this.fireKey = !!(input.isDown && input.isDown('fire')); // D228: the trigger held — he leans out
     if ((pressed && !keyTap) || this.nitroHeld) this.boostAsk = true;
     if (!Number.isFinite(this.stick.x) || !Number.isFinite(this.stick.y)) { this.stick.x = 0; this.stick.y = 0; }
     if (this._in && this._inOf === input) return this._in;
@@ -263,6 +265,7 @@ export class Chase {
       if (J && !this.landed && this.s >= J[0] && this.us > 0) this._takeOff();
     }
     this._place();
+    this._lean(live, dt, time);
     this._traffic(dt, time);
     this._debris(dt, time);
     if (!this.inAir && !this.landed) this._knocks(dt, time);
@@ -696,6 +699,18 @@ export class Chase {
     const p = this.run.player, S = TASKS.chase.seat, cs = Math.cos(this.heading), sn = Math.sin(this.heading);
     p.x = this.x + cs * S.fwd - sn * S.side; p.y = this.y + sn * S.fwd + cs * S.side;
     p.vx = this.vx; p.vy = this.vy;
+  }
+
+  /**
+   * D228 (user: "the hero hidden in the car, leaning out when he fires — hidden, the hits to the car a quarter weaker;
+   * out, as now"): out while the trigger is held and `hold` s after his last shot (the game clock); the rounds he takes
+   * hidden × `damage` (ProjectileSystem: `roundTakenMult`) — the knocks and the rams as ever. The renderer draws `outK`.
+   */
+  _lean(live, dt, time) {
+    const H = TASKS.chase.hide, w = this.run.weapon, p = this.run.player;
+    const fires = live && !this.landed && (this.fireKey || (!!w && Number.isFinite(w.lastShotAt) && time - w.lastShotAt < H.hold)); // (no shot yet: null)
+    this.outK = Math.max(0, Math.min(1, this.outK + (fires ? dt / H.out : -dt / H.in)));
+    p.roundTakenMult = this.landed || this.outK >= 0.5 ? 1 : H.damage;
   }
 
   /** A knock's hurt to the car: its closing speed over `hitFrom`. */

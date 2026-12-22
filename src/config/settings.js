@@ -17,7 +17,7 @@ export const QUALITY_PRESETS = {
     charShadows: true,  // D227 (the lighting audit S2, user: on High): the people take the shadows falling on them (a uniform — no new shader)
     wallShadows: false, // D227 (S1: a test flag, as the plan asks — the debug panel's switch; D81: the walls' faces drew moving stripes)
     ao: [0.45, 0.4],    // D226 (the lighting audit C1): the contact shadows under things / along walls — lighter where real shadows fall
-    particles: 1.0, trails: 'on', aniso: 4, fpsCap: TOUCH ? 60 : 0, lantern: true,
+    particles: 1.0, trails: 'on', aniso: TOUCH ? 4 : 8, fpsCap: TOUCH ? 60 : 0, lantern: true, // (D228: PC — the furniture's side pictures sharper at the camera's slant)
   },
   medium: {
     dprCap: 1.25,

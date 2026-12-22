@@ -25,6 +25,7 @@ import { buildPropModels } from './propModels3d.js';
 const POOL_GAIN = 0.9;    // D83: floor pool brightness per unit of light power
 const POOL_PEAK = 0.55;   // D225: the pool picture's middle, (1 − r²)² (the old gradient's 0.55 / 0.18 / 0; the soft addition gives less over a lit floor)
 const WASH_GAIN = 0.75;   // D225: a wall lamp's wash on its wall per unit of light power (data/lighting.js WALL_WASH)
+const NO_FLOOR_POOL = new Set(['screen', 'rack', 'vend', 'desk']); // D228: lights drawn with no floor pool (the stealth map keeps them)
 // D83: floor decal kinds → atlas tiles (render3d/officeAtlas.js)
 const DECAL_TILES = { blood: TILE.blood, bloodSmear: TILE.bloodSmear, coffee: TILE.coffee, scuff: TILE.scuff, hazard: TILE.hazard, marking: TILE.marking, prints: TILE.prints, dirt: TILE.dirt };
 
@@ -433,11 +434,11 @@ export function officeMaterials(aniso = 4) {
   // D81: the user's furniture sprites (pre-lit art: unlit, a touch darker to sit in the night office) and the
   // invisible material of their shadow casters
   // D83: lit by the baked lights near them (vertex colours: the night ambient + the lamps / screens around)
-  m.propCards = new THREE.MeshBasicMaterial({ map: propAtlasTexture(aniso), vertexColors: true, transparent: true, alphaTest: 0.04, depthWrite: true, side: THREE.DoubleSide });
+  m.propCards = sharpened(new THREE.MeshBasicMaterial({ map: propAtlasTexture(aniso), vertexColors: true, transparent: true, alphaTest: 0.04, depthWrite: true, side: THREE.DoubleSide }));
   m.shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   // D85: the furniture view boxes (the user's 5-view sheets): lit, cut out by alpha, both sides in the shadow map
-  m.propViews = new THREE.MeshLambertMaterial({ map: propViewTexture(aniso), vertexColors: true, alphaTest: 0.5, shadowSide: THREE.DoubleSide, side: THREE.DoubleSide }); // D93: outline walls seen through the gaps
-  m.propViewsTraining = new THREE.MeshLambertMaterial({ map: propViewTexture(aniso, 'training'), vertexColors: true, alphaTest: 0.5, shadowSide: THREE.DoubleSide, side: THREE.DoubleSide });
+  m.propViews = sharpened(new THREE.MeshLambertMaterial({ map: propViewTexture(aniso), vertexColors: true, alphaTest: 0.5, shadowSide: THREE.DoubleSide, side: THREE.DoubleSide })); // D93: outline walls seen through the gaps
+  m.propViewsTraining = sharpened(new THREE.MeshLambertMaterial({ map: propViewTexture(aniso, 'training'), vertexColors: true, alphaTest: 0.5, shadowSide: THREE.DoubleSide, side: THREE.DoubleSide }));
   sharedMats = m;
   return m;
 }
@@ -447,9 +448,22 @@ function viewMaterial(mats, atlas, aniso) {
   if (atlas === 'office') return mats.propViews;
   if (atlas === 'training') return mats.propViewsTraining;
   const key = `propViews_${atlas}`;
-  if (!mats[key]) mats[key] = new THREE.MeshLambertMaterial({ map: propViewTexture(aniso, atlas), vertexColors: true, alphaTest: 0.5, shadowSide: THREE.DoubleSide, side: THREE.DoubleSide });
+  if (!mats[key]) mats[key] = sharpened(new THREE.MeshLambertMaterial({ map: propViewTexture(aniso, atlas), vertexColors: true, alphaTest: 0.5, shadowSide: THREE.DoubleSide, side: THREE.DoubleSide }));
   return mats[key];
 }
+
+/**
+ * D228 (user: "work over the environment's sprite textures" — the filing cabinets soft as smudges): the things' pictures
+ * sampled `MIP_BIAS` mip levels sharper (drawn at a quarter of their size or less, the GPU took a blurred level); three's
+ * own map chunk with the bias in it — one shader variant for them all (the warm-up compiles it).
+ */
+export function sharpened(m) {
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', SHARP_MAP); };
+  m.customProgramCacheKey = () => 'mipSharp';
+  return m;
+}
+const MIP_BIAS = -0.7;
+const SHARP_MAP = THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', `texture2D( map, vMapUv, ${MIP_BIAS.toFixed(2)} )`);
 
 /** D145: a floor / wall material of a story location — made (and its texture loaded) the first time a level uses it. */
 function locationMat(mats, key, aniso) {
@@ -601,8 +615,23 @@ function buildGable(R, putTex) {
  * walls in the level's stone / plaster / brick from the street (the outside ground, `outY`) up to its eaves `h`, a
  * tiled gable roof (`ridge` 'x' | 'y', `rise`) or a flat bitumen roof with a low lip. Render only (never walked).
  */
-function buildBlock(B, putTex, outY) {
+function buildBlock(B, putTex, outY, put = null) {
   const [x0, y0, x1, y1] = B.rect, h = B.h, style = WALLS[B.wall] ? B.wall : 'limestone', [wf, wt] = WALLS[style], H = h - outY;
+  // D228 (user: "model the empty places round the levels"): `windows` — rows of windows (the office's night-window
+  // picture, unlit material: lit) down its front to the camera (its south face), a storey apart from under its eaves
+  if (B.windows > 0 && put) {
+    const [u0, v0, u1, v1] = tileUV(TILE.window), n = Math.max(1, Math.floor((x1 - x0 - 40) / 84)), step = (x1 - x0) / n;
+    for (let r = 0; r < B.windows; r++) {
+      const wy = h - 40 - r * 64;
+      if (wy < 30) break;
+      for (let k = 0; k < n; k++) {
+        const g = new THREE.PlaneGeometry(Math.min(54, step - 24), 34), uv = g.attributes.uv;
+        for (let q = 0; q < uv.count; q++) uv.setXY(q, uv.getX(q) ? u1 : u0, uv.getY(q) ? v1 : v0);
+        g.translate(x0 + step * (k + 0.5), wy, y1 + 0.4);
+        put('screen', g.toNonIndexed());
+      }
+    }
+  }
   const side = (cx, cz, len, ry, y = outY, hh = H) => {
     const g = new THREE.PlaneGeometry(len, hh), uv = g.attributes.uv;
     for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * len / wt, uv.getY(k) * hh / wt);
@@ -754,7 +783,7 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
   // D212 (the platform over the sea): `outY` — the ground round the level lies that far below its floors (the sea under
   // the deck and the catwalks; per scene: level.scenes.outY[area])
   const outY = Number.isFinite(level.outY) ? level.outY : Math.min(outKey ? -0.6 : -2, pit < 0 ? pit - 4 : 0);
-  for (const B of level.blocks || []) buildBlock(B, putTex, outY); // D157: the houses round the level
+  for (const B of level.blocks || []) buildBlock(B, putTex, outY, put); // D157: the houses round the level
   if (!level.noGround) { // (D203: a scene inside a building — nothing round its walls: the street is gone)
     const outRect = floorRect(-pad, -pad, level.width + pad, level.height + pad, outKey ? FLOORS[outKey][1] : 100, outY);
     if (outKey) putTex('floorArr', FLOORS[outKey][0], `floor_${outKey}`, outRect); else put('outside', outRect);
@@ -966,7 +995,11 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
 
   // D83: the baked lights — a soft additive pool per light, in its own colour / strength (render3d/officeLights.js)
   // D224 (L6): each piece of it on the floor it lights (poolPieces)
-  const lights = levelLights({ ...level, props: allProps });
+  // D228 (user: "no glowing spots under the things — under the desks, low down in random places"): no floor pool for a
+  // screen, a rack, a vending machine, a lamp on a table — the picture only (their glows stay; the stealth light map
+  // keeps them: data/lighting.js levelLights)
+  // (a room with `pools: false` — the office's parking with no ceiling over it — draws no pools of its ceiling grid)
+  const lights = levelLights({ ...level, zones: level.zones.map((z) => (z.pools === false ? { ...z, light: 'dark' } : z)), props: allProps }).filter((l) => !NO_FLOOR_POOL.has(l.kind));
   for (const l of lights) {
     const K = LIGHT_KINDS[l.kind];
     const k = K.power * POOL_GAIN * (level.lampGain ?? 1); // (D189: a level by daylight — its lamps hardly show yet)

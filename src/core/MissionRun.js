@@ -572,7 +572,7 @@ export class MissionRun {
     if (this.modeId !== 'mission') return out;
     // D146: while the alarm rings — its panels (lit, the second arrow to the nearest)
     const panels = this.mode && this.mode.alarmPanels ? this.mode.alarmPanels() : null;
-    if (panels) for (const pk of panels) out.push({ x: pk.def.x, y: pk.def.y, w: 34, d: 20 });
+    if (panels) for (const pk of panels) out.push({ x: pk.def.x, y: pk.def.y, w: 34, d: 20, dot: true, h: pk.def.h }); // (D228: drawn as a blue dot over it)
     for (const ptr of this.level.pointers || []) {
       const pk = this.pickups.find((x) => x.def.id === ptr.pickup);
       if (pk && !pk.taken && pk.openedAt < 0) out.push({ x: pk.def.x, y: pk.def.y, w: ptr.w || 46, d: ptr.d || 26 });
