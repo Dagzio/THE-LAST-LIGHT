@@ -546,6 +546,24 @@ export class Renderer3D {
     const on = !!pr.shadows && !v.noShadow && (v.isHero || !!pr.crowdShadows); // (D176: the bazaar's passers-by — none: the crowd's cost)
     v.mesh.castShadow = on;
     for (const g of Object.values(v.guns)) g.castShadow = on;
+    // D227 (the lighting audit S2, user: on High): the people take the shadows falling on them — the walls', the trees',
+    // each other's (r166: a uniform, the same shader — no compile; its cost: the shadow map read on their pixels)
+    const recv = !!pr.shadows && !!pr.charShadows;
+    v.mesh.receiveShadow = recv;
+    for (const g of Object.values(v.guns)) g.receiveShadow = recv;
+  }
+
+  /**
+   * D227 (the lighting audit S1: a test flag of High, as the plan asks): the walls' faces take shadows — the preset's
+   * `wallShadows`, or the debug panel's switch (CHEATS) while the preset is High. Their tops always do (OfficeScene).
+   */
+  setWallShadows(on) { this.wallShadowTest = !!on; this._applyWallShadows(); }
+
+  _applyWallShadows() {
+    if (!this.office || !this.office.group) return;
+    const pr = QUALITY_PRESETS[this.quality], on = !!pr.shadows && (!!pr.wallShadows || (!!this.wallShadowTest && this.quality === 'high'));
+    this.office.group.traverse((o) => { if (o.isMesh && o.userData.wallFace) o.receiveShadow = on; });
+    this.pausedDrawn = false;
   }
 
   /**
@@ -1167,6 +1185,7 @@ export class Renderer3D {
     this.zoneById = new Map(level.zones.map((z) => [z.id, z])); // D148: raised platforms, the camera's zoom by zone
     this.zoom = 1; this.rig.setZoom(1); this._heroAt = null;
     this.scene.add(this.office.group);
+    this._applyWallShadows(); // D227
     this._buildPickups(level);
     if (level.chase) this.chaseVis = new ChaseVehicles(this.scene, level.chase); // D177: the chase's cars and bikes
     if (level.chase && level.props.some((p) => p.knock)) this.chasePosts = new ChasePosts(this.scene, level); // D205: its knockable posts
@@ -1291,6 +1310,7 @@ export class Renderer3D {
     if (this.hero) this._castShadow(this.hero);
     for (const v of this.views.values()) this._castShadow(v);
     for (const v of this.actorViews) if (v) this._castShadow(v); // D226 (the audit S5: the actors kept the old preset's shadow)
+    this._applyWallShadows(); // D227
     setOfficeAnisotropy(pr.aniso);
     for (const mat of Object.values(this.mats)) mat.needsUpdate = true;
     const om = officeMaterials();
@@ -1479,6 +1499,10 @@ export class Renderer3D {
     this._placeCamera(time);
     this._alarmTint(run, time); // D199
     this._sync(run, time);
+    // D227: the frame's own counters, the shadow pass's draws included (three resets them after that pass on its own:
+    // the debug stats showed the main pass alone — the shadows' cost unseen; the lens adds its draws)
+    this.renderer.info.autoReset = false;
+    this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);
     if (this.scope && this.scope.on) this._renderLens(frameDt); // D175: the scope's magnifier over it
     if (this.loadState && this.loadState.warmed && TEX.started === TEX.done) this.loadState.frames++; // D93

@@ -1077,7 +1077,11 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
     if (layered && !shared) { mesh.userData.ownMaterial = true; mesh.userData.ownTexture = arr; }
     const flat = k.startsWith('floor') || k === 'outside' || k === 'lightPool' || k === 'rug' || k === 'stain';
     // D81: walls take no shadows — at the grazing angles of their sides the shadow map drew moving stripes (acne)
-    mesh.receiveShadow = shadows && k !== 'lightPool' && k !== 'screen' && !k.startsWith('wall');
+    // D227 (the lighting audit S1): their tops do (flat, facing the sun — a shadow over a wall no longer stops at its
+    // foot); their faces — a test of High (Renderer3D.setWallShadows: QUALITY_PRESETS.wallShadows / the debug switch)
+    const wallFace = k === 'wallArr' || k.startsWith('wall_');
+    mesh.receiveShadow = shadows && k !== 'lightPool' && k !== 'screen' && (k.startsWith('wallTop') || !k.startsWith('wall'));
+    if (wallFace) mesh.userData.wallFace = true;
     mesh.castShadow = shadows && !flat && k !== 'glass' && k !== 'screen' && k !== 'decal' && k !== 'vcUnlit';
     if (k === 'lightPool') mesh.renderOrder = 1;
     if (k === 'stain') { mesh.renderOrder = 1; mesh.castShadow = false; }

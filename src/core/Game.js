@@ -250,6 +250,13 @@ export class Game {
     return true;
   }
 
+  /** D227 (CHEATS only): the walls' faces take shadows — the lighting audit's test of High (presentation only). */
+  setWallShadowsTest(on) {
+    if (!CHEATS || !this.renderer3d) return false;
+    this.renderer3d.setWallShadows(on);
+    return true;
+  }
+
   selectMap(id) { if (getLevel(id) && this.isMapUnlocked(id)) this.selectedMapId = id; }
 
   /** D85: the modes the selected level offers, and the chosen one (a UI preference, kept in Prefs). */

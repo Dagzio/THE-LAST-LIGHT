@@ -84,6 +84,7 @@ export class CheatPanel {
           <section class="cheat-sec"><h4>Level</h4><div class="cheat-acts" id="dbgActs"></div>
             <h4>Camera</h4><div class="cheat-seg" id="dbgZoom"></div>
             <button class="check-row cheat-row" role="switch" id="dbgStatsBtn"><span class="check"></span><span>Stats<small>fps, draw calls, position</small></span></button>
+            <button class="check-row cheat-row" role="switch" id="dbgWallsBtn"><span class="check"></span><span>Wall shadows (test)<small>the walls' faces take shadows — High only</small></span></button>
           </section>
           <section class="cheat-sec cheat-wide"><h4>Weapons <small>(two slots: a pistol + one gun — a new one swaps the gun in its slot)</small></h4><div class="cheat-guns" id="dbgGuns"></div></section>
         </div>
@@ -126,6 +127,10 @@ export class CheatPanel {
     }
     this.statsBtn = pop.querySelector('#dbgStatsBtn');
     this.statsBtn.addEventListener('click', () => { this.statsOn = !this.statsOn; this.stats.hidden = !this.statsOn; this._refresh(); });
+    // D227 (the lighting audit S1): the walls' shadows — a test of High (Game.setWallShadowsTest)
+    this.wallsOn = false;
+    this.wallsBtn = pop.querySelector('#dbgWallsBtn');
+    this.wallsBtn.addEventListener('click', () => { this.wallsOn = !this.wallsOn; this.game.setWallShadowsTest(this.wallsOn); this._refresh(); });
 
     const guns = pop.querySelector('#dbgGuns');
     this.gunBtns = new Map();
@@ -169,6 +174,7 @@ export class CheatPanel {
     for (const [flag, b] of this.toggleBtns) b.setAttribute('aria-checked', g.cheats[flag] ? 'true' : 'false');
     for (const [k, b] of this.zoomBtns) b.classList.toggle('on', k === this.zoom);
     this.statsBtn.setAttribute('aria-checked', this.statsOn ? 'true' : 'false');
+    this.wallsBtn.setAttribute('aria-checked', this.wallsOn ? 'true' : 'false');
     for (const [id, b] of this.gunBtns) {
       b.querySelector('span').textContent = weaponTitle(id, T);
       b.classList.toggle('on', !!run && run.inventory.includes(id));
@@ -186,7 +192,8 @@ export class CheatPanel {
     this.stats.hidden = false;
     const i = r3.info(), p = run.player, zone = run.levelWorld.zoneAt(p.x, p.y) || '-';
     const o = run.objective;
-    this.stats.textContent = `${fps} fps · ${i.calls} draw calls · ${Math.round(i.triangles / 1000)}k tris · pr ${i.pixelRatio.toFixed(2)}\n`
+    // (D227: the calls / triangles of the whole frame — the shadow pass's included; the preset shown for the device checks)
+    this.stats.textContent = `${fps} fps · ${i.calls} draw calls · ${Math.round(i.triangles / 1000)}k tris · pr ${i.pixelRatio.toFixed(2)} · ${r3.quality}\n`
       + `x ${Math.round(p.x)}  y ${Math.round(p.y)} · ${zone} · hp ${Math.ceil(p.hp)}/${p.maxHp} · ${o ? o.id || '' : '-'} · t ${g.clock.time.toFixed(1)}s`;
   }
 }

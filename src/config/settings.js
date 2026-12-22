@@ -14,6 +14,8 @@ export const QUALITY_PRESETS = {
     maxPR: Math.min(DPR, TOUCH ? 1.5 : 2), minPR: 1, // 3D render resolution (max / floor of adaptation)
     shadows: true, shadowSize: TOUCH ? 1024 : 2048,
     crowdShadows: true, // D52: enemies cast real shadows (the textured grunt doubles its triangles in the shadow pass)
+    charShadows: true,  // D227 (the lighting audit S2, user: on High): the people take the shadows falling on them (a uniform — no new shader)
+    wallShadows: false, // D227 (S1: a test flag, as the plan asks — the debug panel's switch; D81: the walls' faces drew moving stripes)
     ao: [0.45, 0.4],    // D226 (the lighting audit C1): the contact shadows under things / along walls — lighter where real shadows fall
     particles: 1.0, trails: 'on', aniso: 4, fpsCap: TOUCH ? 60 : 0, lantern: true,
   },
