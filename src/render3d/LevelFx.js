@@ -422,13 +422,15 @@ export class LevelFx {
     this._strobes(run, time, faceCam, onScreen); // D173
     this._fires(run, time, faceCam, onScreen);   // D173
     this._smoke(run, time, faceCam, onScreen);   // D198
-    const counts = { lasers, glints };
+    // (D229, the lighting audit E5: the counts' object and the meshes' list made once, not each frame)
+    const counts = this._counts || (this._counts = { lasers: 0, glints: 0 });
+    counts.lasers = lasers; counts.glints = glints;
     this._lab(run, time, faceCam, hero, counts); // D198
     this._cameraHeads(run, time, faceCam, onScreen, counts); // D199
     lasers = counts.lasers; glints = counts.glints;
     this.cones.count = cones; this.lasers.count = lasers; this.glints.count = glints;
     this.discs.count = this.beams.count = lights;
-    for (const im of [this.cones, this.lasers, this.glints, this.discs, this.beams]) im.instanceMatrix.needsUpdate = true;
+    for (const im of this._ims || (this._ims = [this.cones, this.lasers, this.glints, this.discs, this.beams])) im.instanceMatrix.needsUpdate = true;
     if (lights) this.discs.instanceColor.needsUpdate = true;
   }
 

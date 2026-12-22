@@ -71,7 +71,7 @@ export class UIManager {
       }, wait);
     });
     const enter = () => {
-      if (!el.classList.contains('ready-tap')) return; // early tap = no-op
+      if (!el.classList.contains('ready-tap') || el.classList.contains('gl-blocked')) return; // early tap = no-op (D229: nor while it says the graphics stopped)
       el.removeEventListener('click', enter);
       AC.unlock();               // first real gesture unlocks audio (D53: no sound on TAP TO PLAY — user decision)
       this.game.enterMainMenu();

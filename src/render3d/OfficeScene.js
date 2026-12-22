@@ -263,6 +263,47 @@ export function poolPieces(level, l) {
   return out;
 }
 
+// D229 (the lighting audit E4): the octagon round a pool's circle in its picture's (u, v) — the picture is nothing past the
+// circle, the square's corners (17 % of its pixels, 2–3 pools deep in a lit room) drew nothing at a cost
+const OCT_D = 0.5 - 0.5 * (Math.SQRT2 - 1); // (its slanted sides touch the circle)
+const POOL_OCT = [[1, OCT_D], [1, 1 - OCT_D], [1 - OCT_D, 1], [OCT_D, 1], [0, 1 - OCT_D], [0, OCT_D], [OCT_D, 0], [1 - OCT_D, 0]];
+/** Sutherland–Hodgman: the polygon's part on the side of u[axis] = at given by sign (+1: ≥, −1: ≤). */
+function clipPoly(poly, axis, at, sign) {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], da = (a[axis] - at) * sign, db = (b[axis] - at) * sign;
+    if (da >= 0) out.push(a);
+    if ((da >= 0) !== (db >= 0)) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+  }
+  return out;
+}
+/**
+ * D229: a pool piece (poolPieces) as the part of the octagon inside it — a fan of triangles facing up (position, normal,
+ * uv; non-indexed, as merge wants), or null where the piece lies in the empty corner.
+ */
+export function poolGeometry(p) {
+  let poly = POOL_OCT;
+  poly = clipPoly(poly, 0, Math.min(p.u0, p.u1), 1); poly = clipPoly(poly, 0, Math.max(p.u0, p.u1), -1);
+  poly = clipPoly(poly, 1, Math.min(p.v0, p.v1), 1); poly = clipPoly(poly, 1, Math.max(p.v0, p.v1), -1);
+  if (poly.length < 3) return null;
+  const X = (u) => p.x0 + ((u - p.u0) / (p.u1 - p.u0)) * (p.x1 - p.x0), Z = (v) => p.z0 + ((v - p.v0) / (p.v1 - p.v0)) * (p.z1 - p.z0);
+  // facing up: counter-clockwise seen from above (the uv's v runs against z — the order flips with it)
+  const [a, b, c] = poly, cy = (Z(b[1]) - Z(a[1])) * (X(c[0]) - X(a[0])) - (X(b[0]) - X(a[0])) * (Z(c[1]) - Z(a[1]));
+  if (cy < 0) poly = poly.slice().reverse();
+  const n = (poly.length - 2) * 3, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+  let k = 0;
+  for (let i = 1; i + 1 < poly.length; i++) for (const q of [poly[0], poly[i], poly[i + 1]]) {
+    pos[k * 3] = X(q[0]); pos[k * 3 + 1] = p.y; pos[k * 3 + 2] = Z(q[1]); nor[k * 3 + 1] = 1;
+    uv[k * 2] = q[0]; uv[k * 2 + 1] = q[1];
+    k++;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+
 /**
  * D225 (the lighting audit L7: a sconce lit the floor, never its own wall): where a wall lamp's wash lies —
  * `{ x, z, ry, a0, a1, y0, y1, u0, u1, v0, v1 }`: a plane just off the wall face, turned (ry) to the lamp's front; a0…a1
@@ -1004,15 +1045,12 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
     const K = LIGHT_KINDS[l.kind];
     const k = K.power * POOL_GAIN * (level.lampGain ?? 1); // (D189: a level by daylight — its lamps hardly show yet)
     for (const p of poolPieces(level, l)) {
-      const g = new THREE.PlaneGeometry(p.x1 - p.x0, p.z1 - p.z0), uv = g.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, p.u0 + (p.u1 - p.u0) * uv.getX(i), p.v1 + (p.v0 - p.v1) * uv.getY(i));
-      g.rotateX(-Math.PI / 2);
-      g.translate((p.x0 + p.x1) / 2, p.y, (p.z0 + p.z1) / 2);
-      const ng = g.toNonIndexed(), n = ng.attributes.position.count, a = new Float32Array(n * 3);
+      const ng = poolGeometry(p); // (D229: the octagon round its circle — the square's empty corners not drawn)
+      if (!ng) continue;
+      const n = ng.attributes.position.count, a = new Float32Array(n * 3);
       const pk = k * p.k;
       for (let i = 0; i < n; i++) { a[i * 3] = K.color[0] * pk; a[i * 3 + 1] = K.color[1] * pk; a[i * 3 + 2] = K.color[2] * pk; }
       ng.setAttribute('color', new THREE.BufferAttribute(a, 3));
-      g.dispose();
       put('lightPool', ng);
     }
   }
@@ -1115,7 +1153,10 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
     const wallFace = k === 'wallArr' || k.startsWith('wall_');
     mesh.receiveShadow = shadows && k !== 'lightPool' && k !== 'screen' && (k.startsWith('wallTop') || !k.startsWith('wall'));
     if (wallFace) mesh.userData.wallFace = true;
-    mesh.castShadow = shadows && !flat && k !== 'glass' && k !== 'screen' && k !== 'decal' && k !== 'vcUnlit';
+    // (D229, the lighting audit E4: the walls' flat caps — one quad facing up each — cast nothing the wall does not: the
+    // depth pass drew their back faces, i.e. none; a draw call less there. The stone copings are boxes — they stay)
+    const capOnly = k.startsWith('wallTop') && k !== 'wallTopStone';
+    mesh.castShadow = shadows && !flat && !capOnly && k !== 'glass' && k !== 'screen' && k !== 'decal' && k !== 'vcUnlit';
     if (k === 'lightPool') mesh.renderOrder = 1;
     if (k === 'stain') { mesh.renderOrder = 1; mesh.castShadow = false; }
     if (k === 'aoEdge' || k === 'aoBox') { mesh.renderOrder = 2; mesh.receiveShadow = false; mesh.castShadow = false; }
@@ -1372,6 +1413,7 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
     return key;
   };
   lockKey = placeLocks((id) => !!level.doors.find((d) => d.id === id).lock);
+  let stateRun = null, lockStates = []; // (D229: update — the run whose door states are looked up)
   const bridges = level.zones.filter((z) => z.bridge && z.steps).map((z) => buildBridge(z, shadows));
   for (const b of bridges) group.add(b.pivot);
 
@@ -1380,19 +1422,30 @@ function buildOneScene(level, { aniso = 4, shadows = true, keepAtlases = null, s
     meshes,
     targets, // D128: [{ prop, pivot, hitAt }] the range targets (Renderer3D drops / raises them)
     flagged, // D151: [{ prop, mesh }] shown by the run's facts (Renderer3D._syncFlagged)
-    /** Door leaves follow the run's door state (only changed doors are written). */
+    /**
+     * Door leaves follow the run's door state (only changed doors are written). D229: true when a leaf / a bridge moved
+     * (Renderer3D._shadowPass: their shadows); each door's state found once per run (was a search per door per frame),
+     * the lamps' red / green compared without a string made each frame (the audit E5).
+     */
     update(run) {
-      if (!run || !run.doors) return;
-      for (const b of bridges) b.update(run);
+      if (!run || !run.doors) return false;
+      let moved = false;
+      for (const b of bridges) if (b.update(run)) moved = true;
+      if (stateRun !== run) {
+        stateRun = run;
+        for (const v of doorViews) v.st = run.doors.find((x) => x.def === v.def) || null;
+        lockStates = lockDoors.map((d) => run.doors.find((x) => x.def === d) || null);
+      }
       for (const v of doorViews) {
-        const st = run.doors.find((x) => x.def === v.def);
+        const st = v.st;
         if (!st) continue;
         const o = Math.round(st.open * 100) / 100;
-        if (o !== v.shown) { v.shown = o; placeLeaf(v, o); }
+        if (o !== v.shown) { v.shown = o; placeLeaf(v, o); moved = true; }
       }
-      let key = '';
-      for (const d of lockDoors) { const st = run.doors.find((x) => x.def === d); key += st && st.locked ? '1' : '0'; }
-      if (key !== lockKey) lockKey = placeLocks((id) => { const st = run.doors.find((x) => x.id === id); return !!(st && st.locked); });
+      let same = lockKey.length === lockStates.length;
+      for (let i = 0; same && i < lockStates.length; i++) if ((lockKey.charCodeAt(i) === 49) !== !!(lockStates[i] && lockStates[i].locked)) same = false;
+      if (!same) lockKey = placeLocks((id) => { const st = run.doors.find((x) => x.id === id); return !!(st && st.locked); });
+      return moved;
     },
     dispose() {
       for (const m of meshes) { if (!m.userData.sharedGeometry) m.geometry.dispose(); if (m.userData.ownMaterial) m.material.dispose(); } // (D122: the shared crown model stays)
@@ -1439,7 +1492,7 @@ export function buildOfficeScene(level, opts = {}) {
     flagged: all.flatMap((o) => o.flagged),
     /** The hero's area: its picture alone (an unknown area — the picture stays). */
     show(a) { if (a === shown || !parts.has(a)) return; for (const [k, o] of parts) o.group.visible = k === a; shown = a; },
-    update(run) { for (const o of all) o.update(run); },
+    update(run) { let moved = false; for (const o of all) if (o.update(run)) moved = true; return moved; }, // (D229: true — something moved)
     dispose() {
       for (const o of all) o.dispose();
       for (const m of Object.values(shared.mats)) m.dispose();
@@ -1566,7 +1619,8 @@ function buildBridge(z, shadows) {
       let k = run.has && run.has[B.fact] === true ? 1 : 0;
       if (!k && o && o.id === B.task && run.mode && o.duration > 0) k = Math.min(1, Math.max(0, (run.mode.defendTime || 0) / o.duration));
       k = Math.round(k * 200) / 200;
-      if (k !== shown) { shown = k; place(k); }
+      if (k !== shown) { shown = k; place(k); return true; } // (D229: it moved)
+      return false;
     },
     dispose() { geo.dispose(); mesh.material.dispose(); },
   };

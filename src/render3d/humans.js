@@ -413,6 +413,12 @@ const LEGS = ['back', 'backRun', 'strafeL', 'strafeR', 'pWalk', 'pRun', 'pStrafe
 const UPPER = ['fire', 'throw', 'pIdle', 'pWalk', 'pRun'];
 const FIRE_POSE_T = 0.33;   // the aim pose = "Firing Rifle" held at this time (the gun mount is measured on it)
 const _pt = new THREE.Vector3();
+// D229 (the lighting audit E5: ~10 vectors and 2 turns made per armed man per frame): the two-bone IK's own scratch —
+// _leftGrip and _reach only (never one inside the other; _rotateWorld uses none of them; a caller's target is not one)
+const _ikA = new THREE.Vector3(), _ikB = new THREE.Vector3(), _ikC = new THREE.Vector3(), _ikT = new THREE.Vector3();
+const _ikBA = new THREE.Vector3(), _ikBC = new THREE.Vector3(), _ikN = new THREE.Vector3(), _ikC2 = new THREE.Vector3();
+const _ikAT = new THREE.Vector3(), _ikAx = new THREE.Vector3(), _ikE = new THREE.Vector3();
+const _ikRQ = new THREE.Quaternion(), _ikHQ = new THREE.Quaternion();
 
 /**
  * One character on screen. update(dt, st) — st: { speed (units/s), moveRel (movement direction minus facing, rad, sim
@@ -1176,24 +1182,24 @@ export class HumanView {
     const gq = this.group.getWorldQuaternion(_q2);
     // the target: the right wrist, moved to the character's left (−Z of its frame) and a little down / back
     const s = this.tpl.height / 56;
-    const T = R.getWorldPosition(new THREE.Vector3()).add(_v.set(-1.3 * s, -1.3 * s, -2.1 * s).applyQuaternion(gq)); // (D199: lower and further back — cupping the grip under the right hand, the slide clear)
-    const A = UA.getWorldPosition(new THREE.Vector3()), B = FA.getWorldPosition(new THREE.Vector3()), C = H.getWorldPosition(new THREE.Vector3());
+    const T = R.getWorldPosition(_ikT).add(_v.set(-1.3 * s, -1.3 * s, -2.1 * s).applyQuaternion(gq)); // (D199: lower and further back — cupping the grip under the right hand, the slide clear)
+    const A = UA.getWorldPosition(_ikA), B = FA.getWorldPosition(_ikB), C = H.getWorldPosition(_ikC);
     T.lerp(C, 1 - k);
     const a = A.distanceTo(B), b = B.distanceTo(C), d = Math.min(a + b - 1e-3, Math.max(Math.abs(a - b) + 1e-3, A.distanceTo(T)));
     // 1) the elbow: its angle for that reach
-    const BA = A.clone().sub(B), BC = C.clone().sub(B);
+    const BA = _ikBA.copy(A).sub(B), BC = _ikBC.copy(C).sub(B);
     const cur = BA.angleTo(BC), want = Math.acos(Math.min(1, Math.max(-1, (a * a + b * b - d * d) / (2 * a * b))));
-    const n = new THREE.Vector3().crossVectors(BA, BC);
+    const n = _ikN.crossVectors(BA, BC);
     if (n.lengthSq() < 1e-8) n.set(0, 1, 0).applyQuaternion(gq);
     this._rotateWorld(FA, n.normalize(), want - cur);
     // 2) the upper arm: the wrist onto the target
-    const C2 = H.getWorldPosition(new THREE.Vector3()), AC = C2.sub(A), AT = T.clone().sub(A);
-    const ax = new THREE.Vector3().crossVectors(AC, AT);
+    const C2 = H.getWorldPosition(_ikC2), AC = C2.sub(A), AT = _ikAT.copy(T).sub(A);
+    const ax = _ikAx.crossVectors(AC, AT);
     if (ax.lengthSq() > 1e-10) this._rotateWorld(UA, ax.normalize(), AC.angleTo(AT));
     // 2b) D160 (user: the elite enemies' arms with the pistol — the left arm crossed into the chest / vest): the elbow
     // swung round the shoulder → wrist line towards his left and down (the hand stays on the grip), out of the torso
     {
-      const axis = T.clone().sub(A).normalize(), E = FA.getWorldPosition(new THREE.Vector3()).sub(A);
+      const axis = _ikAT.copy(T).sub(A).normalize(), E = FA.getWorldPosition(_ikE).sub(A);
       const P = _pt.set(0, -1, -1.3).applyQuaternion(this.group.getWorldQuaternion(_tp)); // (his frame: −Z — his left; gq's _q2 is reused by _rotateWorld)
       E.addScaledVector(axis, -E.dot(axis)); P.addScaledVector(axis, -P.dot(axis));
       if (E.lengthSq() > 1e-6 && P.lengthSq() > 1e-6) {
@@ -1202,7 +1208,7 @@ export class HumanView {
       }
     }
     // 3) the hand: turned as the right one (blended)
-    const rq = R.getWorldQuaternion(new THREE.Quaternion()), hq = H.getWorldQuaternion(new THREE.Quaternion());
+    const rq = R.getWorldQuaternion(_ikRQ), hq = H.getWorldQuaternion(_ikHQ);
     hq.slerp(rq, 0.6 * k);
     H.parent.updateMatrixWorld(true);
     H.quaternion.copy(H.parent.getWorldQuaternion(_q3).invert().multiply(hq));
@@ -1211,15 +1217,15 @@ export class HumanView {
 
   /** D124: two-bone IK — the end of A → B → C (thigh → shin → foot, …) onto the world point T, blended by k. */
   _reach(UA, FA, H, T, k) {
-    const A = UA.getWorldPosition(new THREE.Vector3()), B = FA.getWorldPosition(new THREE.Vector3()), C = H.getWorldPosition(new THREE.Vector3());
-    const tgt = T.clone().lerp(C, 1 - k);
+    const A = UA.getWorldPosition(_ikA), B = FA.getWorldPosition(_ikB), C = H.getWorldPosition(_ikC);
+    const tgt = _ikT.copy(T).lerp(C, 1 - k); // (D229: the IK's scratch — T, the caller's, is not changed)
     const a = A.distanceTo(B), b = B.distanceTo(C), d = Math.min(a + b - 1e-3, Math.max(Math.abs(a - b) + 1e-3, A.distanceTo(tgt)));
-    const BA = A.clone().sub(B), BC = C.clone().sub(B);
+    const BA = _ikBA.copy(A).sub(B), BC = _ikBC.copy(C).sub(B);
     const cur = BA.angleTo(BC), want = Math.acos(Math.min(1, Math.max(-1, (a * a + b * b - d * d) / (2 * a * b))));
-    const n = new THREE.Vector3().crossVectors(BA, BC);
+    const n = _ikN.crossVectors(BA, BC);
     if (n.lengthSq() > 1e-8) this._rotateWorld(FA, n.normalize(), want - cur); // (the joint bends in its own plane)
-    const C2 = H.getWorldPosition(new THREE.Vector3()), AC = C2.sub(A), AT = tgt.sub(A);
-    const ax = new THREE.Vector3().crossVectors(AC, AT);
+    const C2 = H.getWorldPosition(_ikC2), AC = C2.sub(A), AT = tgt.sub(A);
+    const ax = _ikAx.crossVectors(AC, AT);
     if (ax.lengthSq() > 1e-10) this._rotateWorld(UA, ax.normalize(), AC.angleTo(AT));
   }
 

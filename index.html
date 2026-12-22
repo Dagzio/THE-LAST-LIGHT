@@ -39,6 +39,8 @@
       var HANDHELD = isHandheld();                               // one answer for the whole game, never asked again
       var root = document.documentElement;
       root.classList.add(HANDHELD ? 'handheld' : 'desktop');
+      // D229 (H5 3d-threejs §5.6): Android — no CSS filters over the WebGL canvas (styles/game.css, html.ll-android)
+      if (/Android/i.test(navigator.userAgent || '')) root.classList.add('ll-android');
       var ROTATE = { blocked: false, hook: null, timers: [] };   // hook(blocked) — set by the game: the pause / the sound
       function wrongSide() {                                     // a landscape game: the window taller than wide
         var vv = window.visualViewport;

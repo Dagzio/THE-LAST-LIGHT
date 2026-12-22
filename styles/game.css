@@ -2217,3 +2217,25 @@ body.map-over .dbg-btn { visibility: hidden; }
   .comic-page.move .comic-spot { transition: none; }
   .comic-cap { transition: none; }
 }
+
+/* ===================== D229: WebGL robustness on phones (H5 engines/3d-threejs.md §5) ===================== */
+/* §5.5: the browser refuses WebGL to the page (src/platform/GlBlocked.js) — the splash over everything, the message in
+   place of the bar / TAP TO PLAY */
+#screen-splash.gl-blocked { opacity: 1; visibility: visible; pointer-events: auto; z-index: 200; transition: none; }
+#screen-splash.gl-blocked .load-bar, #screen-splash.gl-blocked .tap-prompt, #screen-splash.gl-blocked .load-pct { visibility: hidden; }
+.gl-msg { display: none; }
+#screen-splash.gl-blocked .gl-msg {
+  display: block; width: min(560px, 80vw); margin: 0; text-align: center;
+  font-size: calc(clamp(14px, min(2.2vw, 4.4vh), 19px) * var(--fs, 1)); font-weight: 800; line-height: 1.35;
+  color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9), 0 0 14px rgba(4, 8, 16, 0.8);
+}
+/* §5.6 / §4.7: Android — no CSS filter in the interface over the canvas (index.html adds ll-android). Drop-shadows over
+   SVG icons and masks crashed Chrome's GPU process on Mali-G52 (the company's Sky Golf, GitLab #22), even in the pause
+   with WebGL drawing nothing. The buttons keep their own edges; what a filter carried is redone without one */
+html.ll-android body *, html.ll-android body *::before, html.ll-android body *::after { filter: none !important; }
+html.ll-android #screen-game.dash-cooling .dash-neon, html.ll-android #screen-game.dash-cooling .act-dash { opacity: 0.6; }
+html.ll-android #screen-game.in-car.dash-cooling:not(.nitro-out) .dash-neon,
+html.ll-android #screen-game.in-car.dash-cooling:not(.nitro-out) .act-dash { opacity: 1; }
+html.ll-android .map-card.locked canvas { opacity: 0.32; }
+html.ll-android .brush-cta:disabled { opacity: 0.55; }
+html.ll-android .ll-bg { opacity: 0.62; }

@@ -3,6 +3,8 @@
 import { installBrowserHygiene } from './platform/BrowserHygiene.js';
 import { applyTranslations } from './i18n/i18n.js';
 import { startPreload, onProgress, loaded, gameStarted, gameReady, warmProgress } from './loader.js';
+import { canWebGL, whenWebGL } from './render3d/render-guard.js';
+import { showGlBlocked } from './platform/GlBlocked.js';
 
 installBrowserHygiene();
 applyTranslations();
@@ -23,7 +25,8 @@ const ART = { w: 1672, h: 941, x: 0.7, y: 0.16, ground: 0.42, gap: 0.44, gapMobi
 const inner = document.getElementById('splashInner');
 const bg = document.getElementById('splashBg');
 // D70: the mobile version has a 20 % bigger logo (styles/ui.css) — it may reach a little past the lamp-moon gap
-const MOBILE = typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
+// (D229: a phone by index.html's isHandheld(), as the rest of the game — not the media query alone)
+const MOBILE = typeof window.HANDHELD === 'boolean' ? window.HANDHELD : typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
 function placeSplash() {
   if (!splash.classList.contains('active')) return;
   const W = innerWidth, H = innerHeight, k = Math.max(W / ART.w, H / ART.h);
@@ -61,7 +64,19 @@ onProgress((p) => {
   bar.setAttribute('aria-valuenow', String(n));
 });
 
+// D229 (H5 3d-threejs §5.5): right after the GPU lost a context Chrome can hold WebGL back — a renderer made then fails and
+// the splash would stand still. The game (three.js) is imported once WebGL can be made: 5 s of waiting quietly, then the
+// splash says so (close and reopen the game) and keeps checking — WebGL back, the game starts after all
+async function webglReady() {
+  const until = performance.now() + 5000;
+  while (!canWebGL()) {
+    if (performance.now() > until) { showGlBlocked(true); await whenWebGL(); showGlBlocked(false); return; }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
+
 startPreload()
+  .then(webglReady)
   .then(() => import('./main.js'))
   .then((m) => { gameStarted(); m.startGame({ loaded, shownAt, warmProgress }); gameReady(); })
   .catch((e) => console.error('Game failed to start', e));

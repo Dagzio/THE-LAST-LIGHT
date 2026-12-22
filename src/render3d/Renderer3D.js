@@ -5,6 +5,7 @@
 // shared materials, instancing for the many small things (draw calls stay low on weak phones).
 import * as THREE from '../../lib/three.module.js';
 import { createRenderGuard, cpuCanvas } from './render-guard.js';
+import { showGlBlocked } from '../platform/GlBlocked.js'; // D229
 import { createMaterials } from './materials.js';
 import { buildOfficeScene, officeMaterials, preloadOfficeTextures, setOfficeAnisotropy, zoneElev, sceneAreaAt, sceneOutdoor } from './OfficeScene.js';
 import { LevelFx } from './LevelFx.js';
@@ -111,6 +112,11 @@ const DEATH_FADE_AT = 1.1; // s: no room anywhere — he fades out after the fal
 const DEATH_FADE = 0.5;    // …this fast (and every body this fast before the run removes it)
 const smooth01 = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
 
+// D229 (_warmDepth): the side a caster's depth is drawn with (three's WebGLShadowMap: the far side of a one-sided one)
+const SHADOW_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+// D229 (_shadowPass, Medium): the hero's points whose move redraws the shadow map (hands, head) and how far (≈ a shadow
+// texel at 1024: less than that is not seen); the map redrawn at least this often anyway (s)
+const SHADOW_MOVE = { bones: ['RightHand', 'LeftHand', 'Head'], dist: 1.5, turn: 0.04, every: 1 };
 const M = new THREE.Matrix4();
 const Q = new THREE.Quaternion();
 const S = new THREE.Vector3();
@@ -123,6 +129,7 @@ const HERO_TRACER = new THREE.Color(1.6, 1.45, 1.0);
 const ENEMY_TRACER = new THREE.Color(1.8, 0.75, 0.35);
 const V = new THREE.Vector3();
 const NDC = new THREE.Vector2();
+const SIZE_NOW = new THREE.Vector2(); // (D229: _resize)
 const AIM_PT = { x: 0, y: 0 };
 const OBJ_PT = { x: 0, y: 0 };
 const colorCache = new Map();
@@ -232,12 +239,17 @@ export class Renderer3D {
     const markDirty = () => { this.sizeDirty = true; this.pausedDrawn = false; };
     window.addEventListener('resize', markDirty);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', markDirty);
-    this.pixelRatio = 1;
+    // D229 (the lighting audit P3 / P4, H5 3d-threejs §3 / §5.4): a phone's render resolution is set once per launch — by
+    // the preset it starts with (a buffer made anew mid-game is a weak GPU's moment to crash); a preset switch changes
+    // it from the next launch. The PC keeps the live preset resolution and its adaptation (_adapt)
+    this.pixelRatio = QUALITY_PRESETS[quality].maxPR;
     this.fpsAcc = 0;
     this.fpsFrames = 0;
+    this.shadowDirty = true; // D229: the shadow map to be redrawn on the next frame (Medium: on demand — _shadowPass)
     this.guard = createRenderGuard(THREE, this.renderer, this.scene, this.camera, {
       qualityKey: 'kl.quality',
-      onRestored: () => { this.pausedDrawn = false; },
+      onRestored: () => { this.pausedDrawn = false; this.shadowDirty = true; setTimeout(() => this._afterRestore(), 0); },
+      onBlocked: (on) => showGlBlocked(on), // D229: the browser refuses WebGL — the splash says so (10 languages)
     });
     this.applyQuality(quality);
   }
@@ -978,7 +990,7 @@ export class Renderer3D {
 
   _syncPickups(run, time) {
     for (let i = 0; i < this.pickupViews.length; i++) {
-      const v = this.pickupViews[i], st = run.pickups[i];
+      const v = this.pickupViews[i], st = run.pickups[i], was = v.root.visible, lid0 = v.lid ? v.lid.rotation.x : 0, door0 = v.door ? v.door.hinge.rotation.y + v.door.hinge.position.x : 0;
       v.root.visible = !st.taken && this._pickupShown(v.def); // (D203: his scene's — a door: its own side's)
       if (v.dot) { // D141: shown near the hero only, pulsing
         const p = run.player, d = Math.hypot(p.x - v.def.x, p.y - v.def.y);
@@ -1021,6 +1033,9 @@ export class Renderer3D {
         v.door.halo.material.opacity = (lead ? 0.16 : 0.07) + (lead ? 0.14 : 0.05) * pulse;
         v.door.sill.material.opacity = lead ? 0.3 + 0.25 * pulse : 0; // (D203; D205: only on the way the marker leads — no pale slab by every door)
       }
+      // D229 (_shadowPass): a pickup's shadow moves — shown / taken, its lid opening, a stairs door swinging, a turning
+      // item in view
+      if (v.root.visible !== was || (v.lid && v.lid.rotation.x !== lid0) || (v.door && v.door.hinge.rotation.y + v.door.hinge.position.x !== door0) || (v.spin && v.root.visible && this._onScreen(v.def.x, v.def.y))) this._shMoved = true;
     }
     const it = run.interactTarget;
     const ring = !!it && it.def.kind !== 'door' && it.def.kind !== 'photo'; // (D150: a stairs door has its gold frame instead; D165: the photo is the hero's own spot)
@@ -1060,7 +1075,7 @@ export class Renderer3D {
     const reset = run.mode && Number.isFinite(run.mode.targetsResetAt) ? run.mode.targetsResetAt : -Infinity;
     const FALL = 0.24, KNOCK = 0.2, DOWN = 1.3, RISE = 0.75, ANGLE = 1.45; // s, s, s, s, rad (≈ 83°: lying back)
     for (const t of tg) {
-      const at = hits ? hits.get(`${t.prop.x},${t.prop.y}`) : undefined;
+      const at = hits ? hits.get(t.hitKey || (t.hitKey = `${t.prop.x},${t.prop.y}`)) : undefined; // (D229: the key made once)
       const age = at === undefined ? Infinity : time - at;
       // D130: a new lesson (the next gun) stands a fallen target up at once — right after its fall, if still falling
       let down = DOWN;
@@ -1071,7 +1086,7 @@ export class Renderer3D {
       else if (age >= FALL + KNOCK && age < FALL + KNOCK + down) k = 1;
       else if (age >= FALL + KNOCK + down && age < FALL + KNOCK + down + RISE) { const u = (age - FALL - KNOCK - down) / RISE; k = 1 - u * u * (3 - 2 * u); }
       const a = -k * ANGLE; // (back: away from the shooters south of the line — its top towards −z)
-      if (t.pivot.rotation.x !== a) t.pivot.rotation.x = a;
+      if (t.pivot.rotation.x !== a) { t.pivot.rotation.x = a; this._shMoved = true; } // (D229: its shadow moves — _shadowPass)
     }
   }
 
@@ -1086,7 +1101,7 @@ export class Renderer3D {
     for (const f of list) {
       const p = f.prop, r = p.hideInside; // (D160: a container's roof — gone while the hero is in it)
       const on = (!p.when || run.has[p.when] === true) && (!p.unless || run.has[p.unless] !== true) && !(r && hx > r[0] && hx < r[2] && hy > r[1] && hy < r[3]);
-      if (f.mesh.visible !== on) f.mesh.visible = on;
+      if (f.mesh.visible !== on) { f.mesh.visible = on; this._shMoved = true; } // (D229: its shadow comes / goes)
     }
   }
 
@@ -1205,6 +1220,7 @@ export class Renderer3D {
     this.baseLight = Lt; this.areaLight = level.areaLighting || null; this._litArea = undefined;
     this._litNow = Lt; this._lightFade = null; // D224: the light shown now; the fade to an area's (level.areaLightFade s)
     this._recvAt = null; this._recvH = null; // D226: the floors in sight measured again (_shadowFloors)
+    this.shadowDirty = true; this._shSig = null; this._shPend = false; // D229: a new level — its shadow map drawn at once
     // (D228: a level's `scenery` — things drawn only, round the walk: no body, no light in the stealth map)
     this.office = buildOfficeScene(level.scenery ? { ...level, props: level.props.concat(level.scenery) } : level, { aniso: pr.aniso, shadows: true });
     this._sceneNow = undefined; this._sceneOut = true; // D203: a level of scenes — the hero's area shown (_showScene)
@@ -1237,7 +1253,7 @@ export class Renderer3D {
     const warm = [];
     for (const type of this._levelTypes(this.map)) { const v = this._enemyView({ id: -1 - warm.length, typeId: type, type: HUMAN_TYPES[type] || ENEMY_LOOK.thug }); if (v) warm.push(v); }
     for (const v of warm) for (const g of Object.values(v.guns)) g.visible = true;
-    return this.guard.warmUp().then(() => { for (const v of warm) v.dispose(); });
+    return this._warm().then(() => { for (const v of warm) v.dispose(); }); // (D229: the shadows' programs too — before the warm-up views go)
   }
 
   /** D148: the ground height at a point (a raised platform / a stair of the level), else 0. */
@@ -1303,7 +1319,7 @@ export class Renderer3D {
   /** D85: a noise of the run (event 'noise') → an expanding ring on the floor (stealth runs only). */
   noise(x, y, r) { if (this.stealthOverlay && this.map && (this.map.modeId === 'stealth' || this.map.water)) this.stealthOverlay.addNoise(x, y, r, this.lastSyncTime); } // D90: not on the training ground (D176: the cistern's splashes)
 
-  busy() { return this.guard.busy(); }
+  busy() { return this.guard.busy() || !!this._warming; } // (D229: the shadows' programs still building too)
 
   /**
    * D93: the level's load — progress 0…1 and whether it is ready to play (shaders warmed, no texture downloading,
@@ -1323,13 +1339,16 @@ export class Renderer3D {
   applyQuality(quality) {
     this.quality = quality;
     const pr = QUALITY_PRESETS[quality];
-    this.pixelRatio = pr.maxPR;
-    this.renderer.setPixelRatio(this.pixelRatio);
+    // D229 (H5 §3 / §5.4): the PC — the preset's resolution now (the buffer made once, by _resize); a phone keeps the
+    // launch's resolution (the new one from the next launch)
+    if (!TOUCH) { this.pixelRatio = pr.maxPR; this.sizeDirty = true; }
     this.fpsAcc = 0;
     this.fpsFrames = 0;
     const sh = this.sun.shadow;
     if (sh.map) { sh.map.dispose(); sh.map = null; }
     this.renderer.shadowMap.enabled = pr.shadows;
+    this.renderer.shadowMap.autoUpdate = !!pr.liveShadows; // D229: Medium — on demand (_shadowPass)
+    this.shadowDirty = true;
     this.sun.castShadow = pr.shadows;
     sh.mapSize.set(pr.shadowSize, pr.shadowSize);
     // (D226: who gets a blob and who a contact spot — each frame by his real shadow: _mark)
@@ -1344,9 +1363,91 @@ export class Renderer3D {
     // D226 (the lighting audit C1: the AO under things and along the walls darkened one spot with the real shadow twice
     // over on Medium / High, as dark on Low with no shadows at all): its strength by the preset
     om.aoBox.opacity = pr.ao[0]; om.aoEdge.opacity = pr.ao[1];
-    this.sizeDirty = true;
     this.pausedDrawn = false;
-    return this.guard.warmUp();
+    return this._warm();
+  }
+
+  /** D229: the shaders built off the frame — the main pass's (render-guard, a few objects at a time), then the shadows'. */
+  _warm() { return this._afterWarm(this.guard.warmUp()); }
+
+  /** D229: a restored context — the guard rebuilds the main programs (after 1.5 s), then the shadows' here. */
+  _afterRestore() { this._afterWarm(this.guard.ready()); }
+
+  _afterWarm(main) {
+    const job = main.then(() => this._warmVariants()).then(() => this._warmDepth());
+    const w = this._warming = job.catch(() => {}).then(() => { if (this._warming === w) this._warming = null; });
+    return w;
+  }
+
+  /**
+   * D229: the guard warms one object per material — a material shared by two kinds of object (the office's glass: the
+   * merged panes and the doors' instanced leaves) needs a program per kind; the other kinds built here, 3 at a time.
+   */
+  async _warmVariants() {
+    const R = this.renderer, first = new Map(), done = new Set(), extra = [];
+    if (this.guard.lost()) return;
+    this.scene.traverse((o) => {
+      if (!o.material) return;
+      const kind = o.isSkinnedMesh ? 's' : o.isInstancedMesh ? (o.instanceColor ? 'ic' : 'i') : o.isPoints ? 'p' : o.isLine ? 'l' : 'm';
+      for (const m of [].concat(o.material)) {
+        if (!first.has(m)) { first.set(m, kind); continue; }
+        const key = `${m.uuid}|${kind}`;
+        if (first.get(m) !== kind && !done.has(key)) { done.add(key); extra.push(o); }
+      }
+    });
+    for (let i = 0; i < extra.length; i += 3) {
+      if (this.guard.lost()) return;
+      try { await Promise.all(extra.slice(i, i + 3).map((o) => R.compileAsync(o, this.camera, this.scene))); } catch (e) { /* built on its first frame, as before */ }
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+
+  /**
+   * D229 (the lighting audit SC7): the shadow pass's depth programs (plain / skinned / instanced; each side; cut-out
+   * pictures) built off the frame as well — compileAsync builds the main pass's only, the depth ones were compiled
+   * inside the first frame with shadows (a Low → Medium switch mid-game: a hitch on a weak phone). One stand-in per
+   * program variant: the caster's geometry (its skeleton) with the depth material three would give it, compiled as the
+   * shadow map draws (into a render target: no tone mapping, linear output — the same program), 3 at a time.
+   */
+  async _warmDepth() {
+    const R = this.renderer;
+    if (!R.shadowMap.enabled || !this.sun.castShadow || this.guard.lost()) return;
+    const t0 = performance.now(), keys = new Set(), stand = [];
+    this.scene.traverse((o) => {
+      if (!o.castShadow || !o.isMesh || !o.material || !o.geometry) return;
+      for (const m of [].concat(o.material)) {
+        // (three's getDepthMaterial: the depth material takes the caster's side, map, alpha map and alpha test — each a
+        // program of its own; a cut-out picture gets its own material instance, the rest share one)
+        const side = m.shadowSide ?? SHADOW_SIDE[m.side];
+        const kind = o.isSkinnedMesh ? 's' : o.isInstancedMesh ? (o.instanceColor ? 'ic' : 'i') : 'm';
+        const key = `${kind}|${side}|${m.map ? m.map.channel : '-'}|${m.alphaMap ? m.alphaMap.channel : '-'}|${m.alphaTest > 0}|${Object.keys(o.geometry.morphAttributes).join()}`;
+        if (keys.has(key)) continue;
+        keys.add(key);
+        const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+        dm.side = side; dm.map = m.map; dm.alphaMap = m.alphaMap; dm.alphaTest = m.alphaTest;
+        let s;
+        if (o.isSkinnedMesh) { s = new THREE.SkinnedMesh(o.geometry, dm); s.bind(o.skeleton, o.bindMatrix); } else if (o.isInstancedMesh) { s = new THREE.InstancedMesh(o.geometry, dm, 1); s.instanceColor = o.instanceColor; } else s = new THREE.Mesh(o.geometry, dm);
+        stand.push(s);
+      }
+    });
+    const rt = new THREE.WebGLRenderTarget(1, 1), prev = R.getRenderTarget();
+    try {
+      for (let i = 0; i < stand.length && performance.now() - t0 < 3000; i += 3) {
+        if (this.guard.lost()) break;
+        R.setRenderTarget(rt);
+        let job;
+        try { job = Promise.all(stand.slice(i, i + 3).map((s) => R.compileAsync(s, this.camera, this.scene))); } finally { R.setRenderTarget(prev); }
+        try { await job; } catch (e) { /* a failed one is built on its first frame, as before */ }
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    } finally {
+      rt.dispose();
+      // (a program no material uses is destroyed: the stand-ins are kept till the next warm-up — by then the shadow
+      // pass's own materials hold the programs they drew with; the unused ones go with the old stand-ins)
+      const old = this._depthStand;
+      this._depthStand = stand;
+      if (old) for (const s of old) s.material.dispose();
+    }
   }
 
   // ---------------- sizing & camera ----------------
@@ -1359,6 +1460,14 @@ export class Renderer3D {
     if (hidden) { this.sizeDirty = true; this.pausedDrawn = false; if (this.cssW > 1) return; }
     const w = Math.max(1, this.canvas.clientWidth), h = Math.max(1, this.canvas.clientHeight);
     if (!this.sizeDirty && !force && w === this.cssW && h === this.cssH) return;
+    // D229 (H5 3d-threejs §5.4): a new size waits for 150 ms of quiet — a turn, the browser's bars sliding, the full
+    // screen come as bursts of events, and every new drawing buffer is a weak GPU's moment to crash (meanwhile the last
+    // picture is stretched)
+    if (!force && this.cssW > 1 && (w !== this.cssW || h !== this.cssH)) {
+      const now = performance.now();
+      if (w !== this._sizeW || h !== this._sizeH) { this._sizeW = w; this._sizeH = h; this._sizeAt = now; }
+      if (now - this._sizeAt < 150) { this.sizeDirty = true; return; }
+    }
     this.cssW = w;
     this.cssH = h;
     const r = this.canvas.getBoundingClientRect();
@@ -1366,8 +1475,9 @@ export class Renderer3D {
     this.viewTop = r.top;
     this.sizeDirty = hidden;
     this.pausedDrawn = false; // (a new size: a paused frame is drawn again)
-    this.renderer.setPixelRatio(this.pixelRatio);
-    this.renderer.setSize(w, h, false);
+    // D229: the buffer made anew only when its size really changes (setPixelRatio + setSize made it twice, each time)
+    const R = this.renderer, cur = R.getSize(SIZE_NOW);
+    if (cur.x !== w || cur.y !== h || R.getPixelRatio() !== this.pixelRatio) R.setDrawingBufferSize(w, h, this.pixelRatio);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.rig.setAspect(w / h);
@@ -1385,6 +1495,7 @@ export class Renderer3D {
   _fitShadow() {
     const sh = this.sun.shadow, sc = sh.camera, cam = this.camera, [h0, h1] = this._recvH || [0, 110];
     const b = shadowBounds(this.sunX || SUN_X, this.sunY || SUN_Y, this.rig.view.h, cam.aspect, cam.fov, TILT, h0, h1, sh.mapSize.x || 1024);
+    if (sc.left !== b.left || sc.right !== b.right || sc.bottom !== b.bottom || sc.top !== b.top) this.shadowDirty = true; // D229 (Medium: on demand)
     sc.left = b.left; sc.right = b.right; sc.bottom = b.bottom; sc.top = b.top;
     sc.updateProjectionMatrix();
     sh.normalBias = b.normalBias;
@@ -1485,7 +1596,7 @@ export class Renderer3D {
    * @param {number} time simulation clock (all animation reads it, so a pause freezes everything)
    */
   render(run, frameDt, time, paused, alpha = 1) {
-    if (!run || !this.map || !this.hero || this.guard.busy()) return false;
+    if (!run || !this.map || !this.hero || this.busy()) return false;
     this._resize(false);
     this.frameDt = frameDt;
     const falling = !run.player.alive && this.heroDeadAge < 3;
@@ -1529,12 +1640,62 @@ export class Renderer3D {
     // the debug stats showed the main pass alone — the shadows' cost unseen; the lens adds its draws)
     this.renderer.info.autoReset = false;
     this.renderer.info.reset();
+    this._shadowPass(run); // D229
     this.renderer.render(this.scene, this.camera);
     if (this.scope && this.scope.on) this._renderLens(frameDt); // D175: the scope's magnifier over it
     if (this.loadState && this.loadState.warmed && TEX.started === TEX.done) this.loadState.frames++; // D93
     this.pausedDrawn = paused && !falling;
-    if (!paused) this._adapt(frameDt);
+    if (!paused && !TOUCH) this._adapt(frameDt); // (D229, H5 §3: the adaptive resolution — the PC's only)
+    this._shMoved = false;
     return true;
+  }
+
+  /**
+   * D229 (the lighting audit SC6, H5 3d-threejs §4.3): whether this frame draws the shadow map.
+   * - No key light (the cistern under the bazaar: key 0) — never: the depth pass would show nothing.
+   * - High (`liveShadows`) — every frame, as before.
+   * - Medium — after a change (a new level, preset, light, the light's frame refitted, the context restored), or while
+   *   something with a real shadow moves — the light's frame following the camera, the hero (his spot, his turn, his
+   *   hands / head further than about a shadow texel since the last redraw: his idle sway is not a move), a door, a
+   *   bridge, a pickup's lid / a stairs door, a range target, a prop shown / hidden, the chase's vehicles — at most every
+   *   other frame (the map keeps its own light frame: the still shadows stay put between two redraws, a moving one is a
+   *   frame late), and once a second anyway.
+   * Presentation only: no game state read is changed.
+   */
+  _shadowPass(run) {
+    const sm = this.renderer.shadowMap, pr = QUALITY_PRESETS[this.quality];
+    if (!sm.enabled) return;
+    const keyOn = this.sun.intensity > 0.01;
+    if (keyOn && !this._shKeyOn) this.shadowDirty = true; // (the key light back: the map is old)
+    this._shKeyOn = keyOn;
+    if (!keyOn) { sm.autoUpdate = false; sm.needsUpdate = false; return; }
+    if (pr.liveShadows) { sm.autoUpdate = true; this.shadowDirty = false; return; }
+    sm.autoUpdate = false;
+    const now = performance.now(), s = this.sun.position, h = this.hero, sig = this._shSig || (this._shSig = { sx: NaN, sy: NaN, sz: NaN, hx: NaN, hz: NaN, yaw: NaN, b: [] });
+    let moved = this._shMoved || !!run.chase || s.x !== sig.sx || s.y !== sig.sy || s.z !== sig.sz;
+    const g = h && h.group, hm = h && h.mesh && h.mesh.castShadow;
+    if (!moved && hm) {
+      moved = Math.abs(g.position.x - sig.hx) > SHADOW_MOVE.dist || Math.abs(g.position.z - sig.hz) > SHADOW_MOVE.dist || Math.abs(g.rotation.y - sig.yaw) > SHADOW_MOVE.turn || g.visible !== sig.vis;
+      for (let i = 0; !moved && i < SHADOW_MOVE.bones.length; i++) {
+        const b = h.bones && h.bones.get(SHADOW_MOVE.bones[i]), e = b && b.matrixWorld.elements, o = sig.b[i];
+        if (e && (!o || Math.abs(e[12] - o[0]) > SHADOW_MOVE.dist || Math.abs(e[13] - o[1]) > SHADOW_MOVE.dist || Math.abs(e[14] - o[2]) > SHADOW_MOVE.dist)) moved = true;
+      }
+    }
+    // (a move seen on a frame skipped is drawn on the next one, even if all stands still by then)
+    const want = moved || this._shPend;
+    this._shTick = (this._shTick || 0) + 1;
+    const draw = this.shadowDirty || (want && (this._shTick & 1) === 0) || now - (this._shAt || 0) > SHADOW_MOVE.every * 1000;
+    if (!draw) { if (want) this._shPend = true; return; }
+    sm.needsUpdate = true;
+    this.shadowDirty = false; this._shPend = false; this._shAt = now; this.shadowDraws = (this.shadowDraws || 0) + 1;
+    sig.sx = s.x; sig.sy = s.y; sig.sz = s.z;
+    if (g) { sig.hx = g.position.x; sig.hz = g.position.z; sig.yaw = g.rotation.y; sig.vis = g.visible; }
+    for (let i = 0; h && h.bones && i < SHADOW_MOVE.bones.length; i++) {
+      const b = h.bones.get(SHADOW_MOVE.bones[i]);
+      if (!b) continue;
+      const e = b.matrixWorld.elements, o = sig.b[i] || (sig.b[i] = [0, 0, 0]);
+      o[0] = e[12]; o[1] = e[13]; o[2] = e[14];
+    }
   }
 
   /**
@@ -1632,6 +1793,7 @@ export class Renderer3D {
   /** D203: the hero's area's picture alone (its rooms / the open air with the buildings' roofs); the road and the rain only outside. */
   _showScene(a) {
     this._sceneNow = a; this._sceneOut = sceneOutdoor(this.map, a);
+    this.shadowDirty = true; // (D229: another area's things in the shadow map)
     if (this.office && this.office.show) this.office.show(a);
     if (this.chaseRoad) this.chaseRoad.group.visible = this._sceneOut;
     if (this.rain && this.rain.mesh) this.rain.mesh.visible = this._sceneOut;
@@ -1670,10 +1832,11 @@ export class Renderer3D {
     const wear = p.disguise && this.map.disguiseModel && this.templates && this.templates[this.map.disguiseModel] ? this.map.disguiseModel : 'hero';
     if (wear !== (this.heroWear || 'hero')) {
       const nv = this._newView(wear, wear === 'hero' ? 0xffffff : this.map.disguiseTint ?? 0xffffff, gunModelOf(run.weapon.weaponId), 1, 7, wear === 'hero' ? null : CHAR_LOOK.hero, true);
-      if (nv) { this.hero.dispose(); this.hero = nv; this.heroWear = wear; this.heroModelSwapped = true; }
+      if (nv) { this.hero.dispose(); this.hero = nv; this.heroWear = wear; this.heroModelSwapped = true; this.shadowDirty = true; }
     }
     const h = this.hero;
     h.setGun(gunModelOf(run.weapon.weaponId));
+    if (this._shGun !== run.weapon.weaponId) { this._shGun = run.weapon.weaponId; this._shMoved = true; } // (D229: another gun's shadow)
     const speed = p.alive && !run.chase ? Math.hypot(p.vx, p.vy) : 0; // (D186, user: in the car he ran on the spot — the car carries him: he stands)
     const moveDir = Math.atan2(p.vy, p.vx);
     const w = run.weapon;
@@ -1863,13 +2026,16 @@ export class Renderer3D {
     this._syncPrints(run, time); // D165
     this.ammoMarks.count = mags;
     this.ammoMarks.instanceMatrix.needsUpdate = true;
-    for (const im of [this.hpBack, this.hpFill, this.iconAlert, this.iconCombat, this.pools]) im.instanceMatrix.needsUpdate = true;
+    for (const im of this._barIMs || (this._barIMs = [this.hpBack, this.hpFill, this.iconAlert, this.iconCombat, this.pools])) im.instanceMatrix.needsUpdate = true; // (D229: the list made once)
 
     // D148: the cleaners' torches, the searchlights, the crane sniper's laser
-    const fxAt = this._fxAt || (this._fxAt = { x: 0, y: 0 });
+    // (D229, the lighting audit E5: the callbacks and the points handed over made once — read during the call only)
+    const F = this._fxFns || (this._fxFns = this._makeFxFns());
+    this._runNow = run;
     if (this.chasePosts && run.chase) this.chasePosts.sync(run, time, FACE_CAM); // D205
-    if (this.chaseVis && run.chase) this.chaseVis.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, { x: this._lx(run.chase), y: this._ly(run.chase) }, FACE_CAM, this.alpha); // D177 (D186: the in-between for the traffic's turn)
-    this.fx.sync(run, time, (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; }, (x, y) => this._onScreen(x, y, 120) && this._shown(x, y), /* (D203: his scene's) */ (x, y) => this._elevAt(run, x, y), FACE_CAM, { x: hx, y: hy }, this.rig, this.camera); // (D151: the helicopter in the view's corner)
+    if (this.chaseVis && run.chase) { F.car.x = this._lx(run.chase); F.car.y = this._ly(run.chase); this.chaseVis.sync(run, time, F.posOf, F.car, FACE_CAM, this.alpha); } // D177 (D186: the in-between for the traffic's turn)
+    F.hero.x = hx; F.hero.y = hy;
+    this.fx.sync(run, time, F.posOf, F.fxShown, /* (D203: his scene's) */ F.elevAt, FACE_CAM, F.hero, this.rig, this.camera); // (D151: the helicopter in the view's corner)
     this.hazardFx.sync(run, time); // D210
     if (this.rain) this.rain.sync(time, this.rig.x, this.rig.y, this.camera.projectionMatrix.elements[5] * this.renderer.domElement.height * 0.5); // D151 (D165: the flakes' px scale)
     if (this.areaLight) this._areaLightSync(p); // D176 (D224: a zone's own light area, faded)
@@ -1880,7 +2046,7 @@ export class Renderer3D {
     if (this.levelExposure) this.renderer.toneMappingExposure = this.levelExposure * (1 - bo) * (1 + 0.85 * fl);
 
     // ---- level: doors, pickups, objective
-    this.office.update(run);
+    if (this.office.update(run)) this._shMoved = true; // (D229: a door / a bridge moved — _shadowPass)
     this._syncTargets(run, time);
     this._syncPickups(run, time);
     this._syncActors(run, dt); // D151
@@ -1888,8 +2054,7 @@ export class Renderer3D {
     this._syncFlagged(run);    // D151
     if (this.stealthOverlay) {
       // D87: the cones follow the drawn (interpolated) enemy, not the last simulation step
-      const at = this._coneAt || (this._coneAt = { x: 0, y: 0 });
-      this.stealthOverlay.sync(run, time, (x, y) => this._onScreen(x, y, 60) && this._shown(x, y), (e) => { at.x = this._lx(e); at.y = this._ly(e); return at; });
+      this.stealthOverlay.sync(run, time, F.coneShown, F.conePos);
     }
 
     // ---- reticle (live cursor with this frame's camera)
@@ -1960,6 +2125,22 @@ export class Renderer3D {
     this.particles.visible = pr.particles > 0;
   }
 
+  /**
+   * D229 (the audit E5): the callbacks _sync hands the effects each frame, made once. Their points are read inside the
+   * call only (LevelFx, ChaseVehicles, StealthOverlay keep none), so one each is reused; the run — the frame's (_runNow).
+   */
+  _makeFxFns() {
+    const fxAt = { x: 0, y: 0 }, coneAt = { x: 0, y: 0 };
+    return {
+      car: { x: 0, y: 0 }, hero: { x: 0, y: 0 },
+      posOf: (e) => { fxAt.x = this._lx(e); fxAt.y = this._ly(e); return fxAt; },
+      fxShown: (x, y) => this._onScreen(x, y, 120) && this._shown(x, y),
+      elevAt: (x, y) => this._elevAt(this._runNow, x, y),
+      coneShown: (x, y) => this._onScreen(x, y, 60) && this._shown(x, y),
+      conePos: (e) => { coneAt.x = this._lx(e); coneAt.y = this._ly(e); return coneAt; },
+    };
+  }
+
   _syncGrenades(run, time) {
     const pv = run.grenadePreview, gs = run.grenades, p = run.player;
     this.aimDots.visible = this.aimRing.visible = pv.active;
@@ -2023,7 +2204,7 @@ export class Renderer3D {
    * @returns {HTMLCanvasElement|null}
    */
   renderMapPreview(level, size = 640) {
-    if (this.guard.busy() || this.office) return null;
+    if (this.busy() || this.office) return null;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0c0f14);
     scene.add(new THREE.HemisphereLight(0xe2ebff, 0x2b2722, 1.7));
@@ -2047,8 +2228,7 @@ export class Renderer3D {
     out.width = out.height = size;
     out.getContext('2d').drawImage(this.renderer.domElement, 0, 0);
     this.renderer.shadowMap.enabled = prevShadow;
-    this.renderer.setPixelRatio(this.pixelRatio);
-    this.sizeDirty = true;
+    this.sizeDirty = true; // (D229: _resize makes the view's buffer again, once — its ratio with it)
     this.cssW = this.cssH = -1;
     office.dispose();
     this.pausedDrawn = false;

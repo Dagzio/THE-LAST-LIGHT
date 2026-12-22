@@ -13,6 +13,8 @@ export const LANG_NAMES = {
 const ROWS = [
   ['tap.toPlay', 'TAP TO PLAY', 'ТОРКНИСЯ, ЩОБ ГРАТИ', 'НАЖМИ, ЧТОБЫ ИГРАТЬ', 'TIPPEN ZUM SPIELEN', 'TOCCA PER GIOCARE', 'TOUCHE POUR JOUER', 'TOCA PARA JUGAR', 'TOQUE PARA JOGAR', 'المس للعب', 'タップしてプレイ'],
   ['load.level', 'LOADING LEVEL…', 'ЗАВАНТАЖЕННЯ РІВНЯ…', 'ЗАГРУЗКА УРОВНЯ…', 'LEVEL WIRD GELADEN…', 'CARICAMENTO LIVELLO…', 'CHARGEMENT DU NIVEAU…', 'CARGANDO NIVEL…', 'CARREGANDO NÍVEL…', 'جارٍ تحميل المستوى…', 'レベルを読み込み中…'], // D93
+  // D229 (H5 3d-threejs §5.5): the browser refuses WebGL to the page (after its GPU process crashed) — on the splash
+  ['gl.blocked', 'The browser’s graphics stopped responding. Close the game and open it again.', 'Графіка браузера перестала відповідати. Закрийте гру та відкрийте її знову.', 'Графика браузера перестала отвечать. Закройте игру и откройте её снова.', 'Die Grafik des Browsers reagiert nicht mehr. Schließe das Spiel und öffne es erneut.', 'La grafica del browser non risponde più. Chiudi il gioco e riaprilo.', 'Les graphismes du navigateur ne répondent plus. Fermez le jeu et rouvrez-le.', 'Los gráficos del navegador dejaron de responder. Cierra el juego y vuelve a abrirlo.', 'Os gráficos do navegador pararam de responder. Feche o jogo e abra-o novamente.', 'توقفت رسومات المتصفح عن الاستجابة. أغلق اللعبة ثم افتحها مرة أخرى.', 'ブラウザのグラフィックが応答しなくなりました。ゲームを閉じて、もう一度開いてください。'],
 
   ['menu.newGame', 'NEW GAME', 'НОВА ГРА', 'НОВАЯ ИГРА', 'NEUES SPIEL', 'NUOVA PARTITA', 'NOUVELLE PARTIE', 'NUEVA PARTIDA', 'NOVO JOGO', 'لعبة جديدة', 'ニューゲーム'],
   ['menu.settings', 'SETTINGS', 'НАЛАШТУВАННЯ', 'НАСТРОЙКИ', 'EINSTELLUNGEN', 'IMPOSTAZIONI', 'PARAMÈTRES', 'AJUSTES', 'CONFIGURAÇÕES', 'الإعدادات', '設定'],
